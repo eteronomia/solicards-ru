@@ -417,6 +417,7 @@ var Climb = (() => {
 if (typeof module !== 'undefined') module.exports = Climb;
 // SoliCards: climbing table. The same legal plays drive taps, declarations and hints.
 (() => {
+  const localStorage = Soli.store;
   const $ = (id) => document.getElementById(id), cfg = JSON.parse($('cfg').textContent), G = cfg.game, T = cfg.t;
   const R = Climb[G], { spec } = R, { rk, su, top, same } = Climb, pack = cfg.decks[0];
   const board = $('board'), KEY = 'solicards-' + G, RKEY = KEY + '-rules', OPTS = cfg.options;
@@ -516,7 +517,7 @@ if (typeof module !== 'undefined') module.exports = Climb;
     return m ? T[spec.reason(S, m)] : T.invalid;
   }
   function render() {
-    const w = board.clientWidth, room = innerHeight - board.getBoundingClientRect().top - scrollY - 68;
+    const w = board.clientWidth, room = Soli.height() - board.getBoundingClientRect().top - scrollY - 68;
     size = Math.max(54, Math.min(90, Math.floor((room - 287) / (2 * pack.ratio))));
     const cw = Math.min(w < 660 ? 75 : size, Math.floor(w * .17));
     board.style.setProperty('--cw', cw + 'px'); board.style.setProperty('--ch', cw * pack.ratio + 'px');
@@ -580,9 +581,10 @@ if (typeof module !== 'undefined') module.exports = Climb;
     flash = setTimeout(() => { $('event').textContent = ''; }, 1050);
   }
   function move(a) {
-    const before = S.phase, pile = S.pile, passed = S.passed;
+    const human = mine(), before = S.phase, pile = S.pile, passed = S.passed;
     clearTimeout(pause); cleared = null;
     if (!R.play(S, a)) return say(T.invalid);
+    if (human) Soli.played();
     // The engine clears immediately. Let the last pass or the eight be seen
     // until the next lead, even when it comes from the same player.
     if (pile.length && !S.pile.length) {

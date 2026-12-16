@@ -279,8 +279,8 @@ if(typeof module!=='undefined') module.exports=Backgammon;
 (() => {
   const B=Backgammon, $=id=>document.getElementById(id), cfg=JSON.parse($('cfg').textContent), T=cfg.t;
   const root=document.documentElement, key='solicards-backgammon-'+root.lang, board=$('board'), panel=$('rulesBox'), sty=$('sty');
-  const read=(k,d)=>{ try { return JSON.parse(localStorage.getItem(k))??d; } catch { return d; } };
-  const write=(k,v)=>{ try { localStorage.setItem(k,JSON.stringify(v)); } catch {} };
+  const read=(k,d)=>{ try { return JSON.parse(Soli.store.getItem(k))??d; } catch { return d; } };
+  const write=(k,v)=>{ try { Soli.store.setItem(k,JSON.stringify(v)); } catch {} };
   const rules={game:T.variant,...Object.fromEntries(cfg.options.map(o=>[o.id,o.def])),...read(key+'-rules',{})};
   const look={table:'green',...read('solicards-look',{})}, quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let {S,undo}=read(key,{S:B.start({...rules}),undo:[]}), level=read(key+'-opt',2), timer, pick, hint, moves, plan;
@@ -369,7 +369,7 @@ if(typeof module!=='undefined') module.exports=Backgammon;
     else {
       const i=+(b.dataset.i||0), m=moves.find(m=>m.i===pick && (i===pick || i===m.j));
       if(!m) { pick=i; hint=null; return paint(); }
-      undo.push(structuredClone(S)); B.move(S,m);
+      undo.push(structuredClone(S)); B.move(S,m); Soli.played();
     }
     update();
   };

@@ -1209,6 +1209,7 @@ if (typeof module === 'object') module.exports = Duel;
 // SoliCards: Briscola and Scopa against the computer. The rules and the computer player live in duel-rules.js (the build
 // joins the two files); this part lays out the table, moves the cards and takes taps. The words come from the page (cfg.t).
 (() => {
+  const localStorage = Soli.store;
   const cfg = JSON.parse(document.getElementById('cfg').textContent), G = cfg.game, T = cfg.t, $ = (id) => document.getElementById(id);
   const R = Duel[G], PY = G === 'pisyedili', AT = G === 'schnapsen', SIX = AT || G === 'santase', PILE = G === 'pisti' || G === 'xeri', DK = G === 'durak', CK = G === 'chkobba', ES = G === 'escoba', BR = G === 'brisca', BS = SIX || BR || G === 'briscola', SC = G === 'scopa' || CK || ES, SH = !!R.spec, TR = !PILE && !DK && !SC && !SH, TS = G === 'tressette', MATCH = G !== 'briscola', N = R.size || 40;
   const suit = R.suit || Duel.suit, kk = R.rank || Duel.kk, BIG = N >= 52, board = $('board'), quiet = matchMedia('(prefers-reduced-motion: reduce)').matches, KEY = `solicards-${G}`;
@@ -1347,7 +1348,7 @@ if (typeof module === 'object') module.exports = Duel;
 
   function layout() {
     const W = board.clientWidth, g = Math.max(6, Math.min(14, W * 0.012)), top = board.getBoundingClientRect().top + scrollY;
-    const room = Math.max(380, innerHeight - top - 58 - (PY ? 86 : 0)), B = BS || PILE || DK || SH, many = SIX || TS || DK || SH || G === 'xeri'; // ten or six cards in hand (Durak: often more)
+    const room = Math.max(380, Soli.height() - top - 58 - (PY ? 86 : 0)), B = BS || PILE || DK || SH, many = SIX || TS || DK || SH || G === 'xeri'; // ten or six cards in hand (Durak: often more)
     const fit = (cw) => { const ch = cw * (pack.ratio || 1.454), gy = SIX ? 58 : Math.max(12, ch * 0.13), mid = SC && Math.floor((W + g) / (cw + g)) < 7 ? 2 : 1; return { ch, gy, mid, h: ch * (2 + mid) + gy * 2 + (mid - 1) * g + (TR ? ch * 0.12 : DK ? ch * 0.22 : 0) }; };
     // Briscola: the pack and its turned-up briscola lie in the middle, left of the trick. Scopa: the pack sits top left and
     // the middle is all table.
@@ -1601,7 +1602,7 @@ if (typeof module === 'object') module.exports = Duel;
       float = { c: m.c, over: PILE ? m.take[m.take.length - 1] : m.take[0] }; render(); await hold(p ? 560 : 300);
       glow(m.take, true); await hold(p ? 520 : 260); glow(m.take, false); float = null;
     }
-    const sc = R.play(S, p, m); render(); save();
+    const sc = R.play(S, p, m); if (!p) Soli.played(); render(); save();
     if (sc) {
       if (ES) announceEscoba(p); else tell(T.scopa, true);
       await hold(1100); tell('');
@@ -1630,7 +1631,7 @@ if (typeof module === 'object') module.exports = Duel;
   }
   /** A shedding game: one move; drawn cards fly from the stock, a call is made at one card left ("Makao!"). */
   async function shStep(m) {
-    const p = S.turn, before = S.hand[p].length, got = R.play(S, m); render(); save();
+    const p = S.turn, before = S.hand[p].length, got = R.play(S, m); if (!p) Soli.played(); render(); save();
     if (got.length) { await hold(280); await dealFrom(got.map((x) => x[1])); save(); } else await hold(320);
     if (!PY && m.c !== undefined && S.suit >= 0 && R.spec.wild(m.c) && S.res < 0) { tell(`${T.suitNow}: ${SUIT[S.suit]}`, true); await hold(900); tell(''); }
     if (S.res < 0 && S.hand[p].length === 1 && (before > 1 || PY && (before === 0 && S.phase !== 'drawn' || m.pass)) && T.call && S.phase !== 'tek') { tell(T.call, true); await hold(1000); tell(''); }
@@ -1673,6 +1674,7 @@ if (typeof module === 'object') module.exports = Duel;
   }
   /** Durak: one move with its pauses; at the end of a bout the drawn cards fly from the pack. */
   async function step(m) {
+    if (!S.turn) Soli.played();
     const drawn = R.play(S, m); render(); save();
     if (drawn.length) { await hold(420); await dealFrom(drawn.map((x) => x[1])); save(); } else await hold(260);
   }
@@ -1700,7 +1702,7 @@ if (typeof module === 'object') module.exports = Duel;
       busy = true; return run(async () => { await step(m); await next(); });
     }
     if (TS && !R.legal(S, 0).includes(c)) { tell(T.follow); return flash(R.legal(S, 0).map((x) => els[x])); } // you must follow suit
-    if (TR) { busy = true; R.play(S, 0, c); render(); save(); return run(next); }
+    if (TR) { busy = true; R.play(S, 0, c); Soli.played(); render(); save(); return run(next); }
     const opts = take ? [take] : R.takes(c, S.table, S.o, S);
     if (opts.length > 1) return pick(c, opts);
     busy = true; await run(async () => { await show(0, { c, take: opts[0] || [] }); await next(); });

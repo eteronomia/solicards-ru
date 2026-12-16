@@ -242,6 +242,7 @@ var Truco = (() => {
 if (typeof module !== 'undefined') module.exports = Truco;
 // SoliCards: two seats, one column per trick. Leave the last trick up until the next deal.
 (() => {
+  const localStorage = Soli.store;
   const $ = (id) => document.getElementById(id), cfg = JSON.parse($('cfg').textContent), T = cfg.t, R = Truco;
   const br = cfg.game === 'trucobr', key = 'solicards-'+cfg.game, board = $('board'), pack = cfg.decks[0];
   const read = (k,d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -346,7 +347,7 @@ if (typeof module !== 'undefined') module.exports = Truco;
     if (S.turn && !S.done) timer = setTimeout(() => move(R.choose(S,level)),delay);
   }
   function deal(fresh) { S = fresh ? R.start({ ...rules,br }) : R.start(S.o,S); update(); }
-  function move(a) { if (R.play(S,a)) update(typeof a === 'string' ? 1550 : 780); }
+  function move(a) { const human = !S.turn; if (R.play(S,a)) { if (human) Soli.played(); update(typeof a === 'string' ? 1550 : 780); } }
   board.onclick = (ev) => {
     const a = ev.target.closest('button')?.dataset.a;
     if (!a) return;

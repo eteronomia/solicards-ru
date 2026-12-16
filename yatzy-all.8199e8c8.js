@@ -278,8 +278,8 @@ if (typeof module!=='undefined') module.exports=Yatzy;
 (() => {
   const $=id=>document.getElementById(id), cfg=JSON.parse($('cfg').textContent), T=cfg.t;
   const board=$('board'), lang=document.documentElement.lang, KEY='solicards-yatzy-'+lang;
-  const read=(k,d)=>{ try { return JSON.parse(localStorage.getItem(k))??d; } catch { return d; } };
-  const write=(k,v)=>{ try { localStorage.setItem(k,JSON.stringify(v)); } catch {} };
+  const read=(k,d)=>{ try { return JSON.parse(Soli.store.getItem(k))??d; } catch { return d; } };
+  const write=(k,v)=>{ try { Soli.store.setItem(k,JSON.stringify(v)); } catch {} };
   const rules={...Object.fromEntries(cfg.options.map(o=>[o.id,o.def])),...read(KEY+'-rules',{})};
   const look={table:'green',back:'red',cards:'classic',...read('solicards-look',{})};
   const quiet=matchMedia('(prefers-reduced-motion: reduce)'), best=read(KEY+'-best',{});
@@ -374,7 +374,7 @@ if (typeof module!=='undefined') module.exports=Yatzy;
   board.onclick=e=>{
     const b=e.target.closest('button');
     if (!b || b.disabled || busy || S.end || S.turn) return;
-    if (b.id==='roll') move('roll');
+    if (b.id==='roll') { Soli.played(); move('roll'); }
     else if (b.dataset.d!=null) move({hold:S.held^(1<<+b.dataset.d)});
     else if (b.dataset.b!=null) move({box:+b.dataset.b});
   };
@@ -409,7 +409,7 @@ if (typeof module!=='undefined') module.exports=Yatzy;
   panel.onclick=e=>{if(e.target===panel||e.target.closest('.done')) panel.close();};
   const root = document.documentElement, sty = $('sty'), paint = () => { for (const k in look) root.dataset[k] = look[k]; }; paint();
   sty.innerHTML = Object.entries({ table: ['green', 'blue', 'wine', 'night'], back: ['red', 'blue', 'green', 'black'], cards: ['classic', 'big'] }).map(([k, v]) => `<div data-row="${k}">${v.map((x) => `<button type="button" class="sw sw-${k}" data-k="${k}" data-v="${x}" aria-label="${k}: ${x}"></button>`).join('')}</div>`).join('');
-  sty.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === sty) sty.close(); return; } look[b.dataset.k] = b.dataset.v; try { localStorage.setItem('solicards-look', JSON.stringify(look)); } catch { /* private window */ } paint(); render(); };
+  sty.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === sty) sty.close(); return; } look[b.dataset.k] = b.dataset.v; try { Soli.store.setItem('solicards-look', JSON.stringify(look)); } catch { /* private window */ } paint(); render(); };
   $('style').onclick = () => sty.showModal();
   prepare(); update();
 })();

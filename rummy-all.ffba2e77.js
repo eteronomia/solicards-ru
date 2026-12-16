@@ -1681,15 +1681,119 @@ var Rummy = (() => {
     }
     return { spec: { wild, value, bonus, team, red }, start, check, pickup, canTake, forced, minimum, frozen, canAsk, discards, choose, play };
   }
-  return { canasta: canastaRules(), rami: engine(rami), gin: ginRules(), romme: engine(romme), scala40: engine(scala), burraco: engine(burraco), buraco: engine(buraco), su, rk, cards, random: (f) => { rand = f; } };
+  // Pagat, Basic Rummy. Share Gin's partition search, including both ends of exposed runs.
+  function basicRules({split,spec:{value}}) {
+    const spec={value,wild:()=>false,reserve:()=>0}, hand=S=>S.hand[S.turn];
+    function start(o={},prev) {
+      const opts={players:2,target:100,multiple:false,...o}, n=opts.players, active=range(n);
+      const dealer=prev?(prev.dealer+1)%n:Math.floor(rand()*n), turn=(dealer+1)%n;
+      const stock=shuffle(range(52)), h=active.map(()=>[]);
+      for (let i=0;i<n*(n===2?10:7);i++) h[(turn+i)%n].push(stock.pop());
+      return {o:opts,active,dealer,turn,stock,pile:[stock.pop()],hand:h,open:active.map(()=>true),table:[],
+        phase:'draw',turns:0,passes:0,single:-1,totals:prev?.totals.slice() || active.map(()=>0)};
+    }
+    function finish(S,closer) {
+      const counts=S.hand.map(h=>sum(h,value)), low=Math.min(...counts), n=counts.filter(x=>x===low).length;
+      const pts=counts.map(x=>x===low?sum(counts,v=>v-low)/n:0);
+      S.totals=S.totals.map((v,i)=>v+pts[i]);
+      const top=Math.max(...S.totals), winners=S.active.filter(p=>S.totals[p]===top);
+      S.result={closer,pts,left:top<S.o.target?S.active:winners.length>1?[-1]:winners};
+    }
+    const canTake=S=>!!S.pile.length;
+    const discards=S=>hand(S).filter(c=>c!==S.single);
+    function group(h) {
+      const cards=h.slice().sort((a,b)=>a-b), first=cards[0];
+      if (h.length<3 || new Set(h).size!==h.length) return;
+      const set=h.every(c=>rk(c)===rk(first));
+      if (set || cards.every((c,i)=>su(c)===su(first) && c===first+i)) return {cards,set,points:sum(cards,value),as:-1};
+    }
+    // The picked discard may be the last card left only if it can still be laid off.
+    const stranded=(S,h,m)=>S.single>=0 && hand(S).length===h.length+1 && hand(S).includes(S.single) && !h.includes(S.single)
+      && ![...S.table,m].some(g=>group([...g.cards,S.single]));
+    function check(S,h) {
+      const m=group(h);
+      if (S.laid || (S.melded && !S.o.multiple)) return {error:'limit'};
+      return m && !stranded(S,h,m) ? {sets:[m],points:m.points} : {error:'invalid'};
+    }
+    function additions(S,c,i) {
+      const g=group([...S.table[i].cards,c]);
+      return g && !stranded(S,[c],g)?[{group:g}]:[];
+    }
+    function play(S,a) {
+      if (S.result) return false;
+      const h=hand(S), {type,c,i}=a;
+      if (S.phase==='draw') {
+        if (type==='take' && canTake(S)) h.push(S.single=S.pile.pop());
+        else if (type==='draw') {
+          if (!S.stock.length) {
+            if (++S.passes===3 || !S.pile.length) { finish(S,-1); return true; }
+            S.stock=S.pile.reverse(); S.pile=[];
+          }
+          h.push(S.stock.pop());
+        } else return false;
+        S.phase='play'; S.melded=S.laid=false; return true;
+      }
+      if (type==='lay') {
+        const picked=cards(a.sets), plan=check(S,picked);
+        if (!plan.sets || !picked.every(x=>h.includes(x))) return false;
+        S.table.push(plan.sets[0]); S.melded=true;
+        for (const x of picked) h.splice(h.indexOf(x),1);
+      } else {
+        if (!h.includes(c)) return false;
+        if (type==='add') {
+          const m=additions(S,c,i)[0]; if (!m) return false;
+          S.table[i]=m.group; S.laid=true;
+        } else if (type==='discard' && c!==S.single) {
+          S.pile.push(c); S.single=-1; S.phase='draw'; S.turns++;
+          S.turn=(S.turn+1)%S.o.players;
+        } else return false;
+        h.splice(h.indexOf(c),1);
+      }
+      if (!h.length) finish(S,S.hand.indexOf(h));
+      return true;
+    }
+    function choose(S,l) {
+      const h=hand(S), on=S.table.map(m=>m.cards);
+      const near=(a,b)=>rk(a)===rk(b)?2:su(a)===su(b)?Math.max(0,3-Math.abs(a-b)):0;
+      if (S.phase==='draw') {
+        const x=S.pile.at(-1);
+        let take=false;
+        if (x!=null) {
+          if (l===1) take=rand()<.25;
+          else {
+            const plan=split([...h,x],on);
+            take=!plan.dead.includes(x) || (l===3 && h.length>2 && sum(plan.dead,c=>near(x,c))>=4 && S.stock.length>3);
+          }
+        }
+        return {type:take?'take':'draw'};
+      }
+      const plan=split(h,on);
+      for (const g of plan.melds.sort((a,b)=>b.length-a.length)) {
+        const {sets}=check(S,g); if (sets) return {type:'lay',sets};
+      }
+      for (const {group:g,onto:i} of plan.laid) for (const c of g)
+        if (additions(S,c,i).length) return {type:'add',c,i};
+      const d=discards(S);
+      function cost(c) {
+        if (l===1) return rand();
+        if (l===2) return value(c);
+        return (plan.dead.includes(c)?0:-100)+value(c)*.32-sum(h,x=>near(c,x));
+      }
+      return {type:'discard',c:d.reduce((a,b)=>cost(a)>cost(b)?a:b)};
+    }
+    return {start,spec,canTake,discards,check,additions,play,choose};
+  }
+  const gin=ginRules();
+  return { canasta: canastaRules(), rami: engine(rami), basic:basicRules(gin), gin, romme: engine(romme), scala40: engine(scala), burraco: engine(burraco), buraco: engine(buraco), su, rk, cards, random: (f) => { rand = f; } };
 })();
 if (typeof module === 'object') module.exports = Rummy;
 // SoliCards: rummy table. All moves, including hints and joker choices, go through rummy-rules.js.
 (() => {
+  const localStorage = Soli.store;
   const $ = (id) => document.getElementById(id), cfg = JSON.parse($('cfg').textContent), G = cfg.game, T = cfg.t;
   const R = Rummy[G], { wild, meld } = R.spec, { su, rk, cards } = Rummy, pack = cfg.decks[0];
   const board = $('board'), KEY = 'solicards-' + G, RKEY = KEY + '-rules', OPTS = cfg.options;
-  const shared = !!R.spec.team, brazil = R.spec.brazil, romme = G === 'romme', rami = G === 'rami', gin = G === 'gin', canasta = G === 'canasta';
+  const basic = G === 'basic', shared = !!R.spec.team, brazil = R.spec.brazil, romme = G === 'romme', rami = G === 'rami', gin = G === 'gin', canasta = G === 'canasta';
   const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const read = (key, def) => { try { return JSON.parse(localStorage.getItem(key)) ?? def; } catch { return def; } };
   const write = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private window */ } };
@@ -1727,7 +1831,7 @@ if (typeof module === 'object') module.exports = Rummy;
   }
   $('end').classList.add('rummyEnd');
   function layout() {
-    const room = innerHeight - board.getBoundingClientRect().top - scrollY - 68, w = board.clientWidth;
+    const room = Soli.height() - board.getBoundingClientRect().top - scrollY - 68, w = board.clientWidth;
     if (shared) {
       board.style[canasta ? 'minHeight' : 'height'] = Math.max(440, room + 11) + 'px';
       board.classList.toggle('jumbo', w < 820 || look.cards === 'big'); return;
@@ -2045,7 +2149,8 @@ if (typeof module === 'object') module.exports = Rummy;
       const points = plan.points ?? picked.reduce((v,c) => v + (wild(c) ? 0 : R.spec.value(c)),0);
       $('count').textContent = !S.open[0] && playing() && S.turns ? points + ' / ' + S.o.opening : '';
     }
-    if (shared) { $('lay').textContent = T.lay + (brazil && R.minimum(S) ? ' · ' + picked.reduce((v, c) => v + R.spec.value(c), 0) : ''); $('sort').hidden ||= !$('lay').hidden && innerWidth <= 760; }
+    if (basic) $('lay').textContent = T.lay;
+    else if (shared) { $('lay').textContent = T.lay + (brazil && R.minimum(S) ? ' · ' + picked.reduce((v, c) => v + R.spec.value(c), 0) : ''); $('sort').hidden ||= !$('lay').hidden && innerWidth <= 760; }
     else if (plan.sets) $('lay').textContent = (S.open[0] ? T.lay : T.open) + ' · ' + plan.points;
     $('scoreline').innerHTML = S.totals.map((v, i) => '<span>' + (shared ? teams()[i] : T.names[i]) + ' <b>' + v + '</b></span>').join('') +
       '<span>' + (romme ? T.round + ' <b>' + S.round + '/' + S.o.rounds + '</b>' : S.o.target ? T.target + ' <b>' + S.o.target + '</b>' : T.single) + '</span><span class="tally">' + T.wins + ' <b>' + wins[0] + '</b></span><span class="tally">' + T.losses + ' <b>' + wins[1] + '</b></span>';
@@ -2216,6 +2321,7 @@ if (typeof module === 'object') module.exports = Rummy;
     const pile = pickup && S.pile.slice();
     const points = rami && a.pick && R.check(S,a.pick).points;
     if (!R.play(S, a)) return;
+    if (!p) Soli.played();
     knocking = false;
     if (shared) {
       if (canasta && a.type === 'ask') { save(); return render(); }
@@ -2284,7 +2390,7 @@ if (typeof module === 'object') module.exports = Rummy;
     } else {
       const line = S.result.sec ? T.sec : S.result.handWin ? T.handWin : closer < 0 ? T.blocked : closer === 0 ? T.youClosed : T.theyClosed.replace('{}', T.names[closer]);
       $('endb').innerHTML = '<p>' + line + '</p><table><thead><tr><th></th><th>' + T.round + '</th><th>' + T.total + '</th></tr></thead><tbody>' +
-        S.hand.map((h, p) => `<tr class="sum${p === closer ? ' won' : ''}"><th>${T.names[p]}${S.o.target && !left.includes(p) ? ' · ' + T.out : ''}</th><td>${pts[p]}</td><td>${S.totals[p]}</td></tr>` +
+        S.hand.map((h, p) => `<tr class="sum${p === closer ? ' won' : ''}"><th>${T.names[p]}${!basic && S.o.target && !left.includes(p) ? ' · ' + T.out : ''}</th><td>${pts[p]}</td><td>${S.totals[p]}</td></tr>` +
           (h.length ? '<tr><td colspan="3"><div>' + h.map((c) => '<span>' + name(c) + '</span>').join('') + '</div></td></tr>' : '')).join('') + '</tbody></table>';
     }
     $('endgo').textContent = over ? T.again : T.next;

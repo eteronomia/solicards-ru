@@ -178,6 +178,7 @@ var Hana = (() => {
 if (typeof module !== 'undefined') module.exports = Hana;
 // SoliCards: 花札 こいこい. Save at every reveal, including a choice on the turned card.
 (() => {
+  const localStorage = Soli.store;
   const H = Hana, $ = (id) => document.getElementById(id), cfg = JSON.parse($('cfg').textContent), T = cfg.t, pack = cfg.decks[0];
   const board = $('board'), end = $('end'), key = 'solicards-' + cfg.game, root = document.documentElement;
   const read = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
@@ -206,7 +207,7 @@ if (typeof module !== 'undefined') module.exports = Hana;
   }
   function layout() {
     const top = board.getBoundingClientRect().top + scrollY, w = board.clientWidth;
-    const h = Math.min(780,Math.max(405,innerHeight - top - (innerWidth <= 760 ? 44 : 74)));
+    const h = Math.min(780,Math.max(405,Soli.height() - top - (innerWidth <= 760 ? 44 : 74)));
     const hand = Math.max(Math.min(42,w/8),Math.min((w-35)/8,h*.122,86)), mini = Math.min(h*.054,40);
     board.style.cssText = `height:${h}px;--hand:${hand}px;--mini:${mini}px`;
     const field = $('field'), gap = w < 600 ? 6 : 10;
@@ -286,6 +287,7 @@ if (typeof module !== 'undefined') module.exports = Hana;
   end.className = 'hanaEnd'; end.querySelector('.fan').hidden = true;
   function move(a) {
     if (box.open) box.close();
+    if (!S.turn) Soli.played();
     H.play(S,a); run(a === 'koi');
   }
   function run(called = false) {

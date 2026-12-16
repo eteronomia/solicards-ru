@@ -2,8 +2,8 @@
   const M = Mahjong, $ = (id) => document.getElementById(id), cfg = JSON.parse($('cfg').textContent), T = cfg.t, L = cfg.labels;
   const board = $('board'), pick = $('opt'), shape = $('shape'), sty = $('sty'), KEY = 'solicards3-mahjong';
   const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches, narrow = () => innerWidth < 720;
-  const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
-  const write = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
+  const read = (k) => { try { return JSON.parse(Soli.store.getItem(k)) || {}; } catch { return {}; } };
+  const write = (k,v) => { try { Soli.store.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
   const me = read('solicards-me'), look = { table: 'green', tiles: 'green', ...read('solicards-look') };
   me.pts ||= 0; me.days ||= {};
   const prefs = read(KEY + '-options'), dailyKey = (date) => 'mahjong' + date;
@@ -15,7 +15,7 @@
   const count = () => P.tiles.filter(Boolean).length;
   const daily = (date) => M.seed(date + 'mahjong');
   const deck = new Image(); deck.src = '/img/mahjong.webp';
-  function bank(extra = 0) { if (banked || !moves) return; me.pts += score() + extra; banked = true; try { localStorage.setItem('solicards-me', JSON.stringify(me)); } catch { /* private window */ } }
+  function bank(extra = 0) { if (banked || !moves) return; me.pts += score() + extra; banked = true; try { Soli.store.setItem('solicards-me', JSON.stringify(me)); } catch { /* private window */ } }
   function tick() { if (!timer) timer = setInterval(() => { if (!document.hidden && !won) { sec++; stats(); if (sec % 5 === 0) save(); } }, 1000); }
   const clock = () => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   function stats() { const all = me.pts + (banked ? 0 : score()); $('pts').textContent = all.toLocaleString(document.documentElement.lang); $('lvl').textContent = 1 + Math.floor(all / 1000); $('moves').textContent = moves; $('time').textContent = clock(); $('undo').disabled = !past.length || won; }
@@ -56,7 +56,7 @@
   }
   function size() {
     const w = board.clientWidth, top = board.getBoundingClientRect().top + scrollY;
-    const h = Math.max(370, innerHeight - top - (narrow() ? 55 : 78)), d = g.depth;
+    const h = Math.max(370, Soli.height() - top - (narrow() ? 55 : 78)), d = g.depth;
     width = Math.floor(Math.min((w-6)/(g.w+d*.075), Math.max(narrow() ? 39 : 38, h/(g.h*1.315+d*.115)), 108));
     height = Math.round(width * 1.315);
     const dx = Math.round(width*.075), dy = Math.round(width*.115);
@@ -90,7 +90,7 @@
     if (!count()) return win();
     if (!M.pair(g,P.tiles)) { stuck.querySelector('button').disabled = !past.length; stuck.showModal(); }
   }
-  function after() { moves++; tick(); selected = -1; save(); draw(); check(); }
+  function after() { Soli.played(); moves++; tick(); selected = -1; save(); draw(); check(); }
   function tap(i) {
     if (won || !P.tiles[i]) return;
     const e = els[i], j = selected;
@@ -175,11 +175,12 @@
   function calendar(off) {
     const now = new Date(), m = new Date(now.getFullYear(), now.getMonth() + off, 1), y = m.getFullYear(), lang = document.documentElement.lang, key = (d) => `${y}-${two(m.getMonth() + 1)}-${two(d)}`;
     const days = Array.from({ length: new Date(y, m.getMonth() + 1, 0).getDate() }, (_, i) => `<button type="button" data-day="${key(i + 1)}"${new Date(y, m.getMonth(), i + 1) > now ? ' disabled' : ''}${me.days[dailyKey(key(i + 1))] ? ' class="won"' : ''}>${i + 1}</button>`).join('');
-    cal.innerHTML = `<h2>${T.daily}</h2><p><button type="button" data-m="${off - 1}" aria-label="-">\u2039</button><b>${m.toLocaleDateString(lang, { month: 'long', year: 'numeric' })}</b><button type="button" data-m="${off + 1}" aria-label="+"${off < 0 ? '' : ' disabled'}>\u203A</button></p><div>${Array.from({ length: 7 }, (_, i) => `<i>${new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'narrow' })}</i>`).join('')}${'<i></i>'.repeat((m.getDay() + 6) % 7)}${days}</div>`;
+    cal.innerHTML = `<h2>${T.daily}</h2>${Soli.week(T.streak)}<p><button type="button" data-m="${off - 1}" aria-label="-">\u2039</button><b>${m.toLocaleDateString(lang, { month: 'long', year: 'numeric' })}</b><button type="button" data-m="${off + 1}" aria-label="+"${off < 0 ? '' : ' disabled'}>\u203A</button></p><div>${Array.from({ length: 7 }, (_, i) => `<i>${new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'narrow' })}</i>`).join('')}${'<i></i>'.repeat((m.getDay() + 6) % 7)}${days}</div>`;
     if (!cal.open) cal.showModal();
   }
   cal.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === cal) cal.close(); } else if (b.dataset.m) calendar(Number(b.dataset.m)); else { cal.close(); askNew(() => deal(b.dataset.day, 2, 0)); } };
   $('day').onclick = () => calendar(0);
+  if (new URLSearchParams(location.search).has('daily')) calendar(0);
   let sureBox = null;
   let start; function askNew(next) {
     start = next; if (!moves || won) return start();

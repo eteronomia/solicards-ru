@@ -19,6 +19,7 @@ var Table = (() => {
   // minus the call; five deals.
   const jass = { dir: 1, teams: true, jass: true };
   const GAMES = {
+    whist: { dir: 1, teams: true }, ohhell: { dir: 1, bid: true, minBid: 0 },
     pinochle: { dir: 1, teams: true },
     baloot: { ...jass, dir: 3 }, euchre: { dir: 1, teams: true },
     belot: { ...jass, dir: 3 }, belote: jass, klaverjassen: jass,
@@ -27,7 +28,7 @@ var Table = (() => {
     spades: { dir: 1, trump: 0, pass: false, bid: true, teams: true, minBid: 0 },
     callbreak: { dir: 3, trump: 0, pass: false, bid: true, teams: false, minBid: 1, mustTrump: true },
   };
-  const OPT = { baloot: { target: 152, double: true, ashkal: false }, pinochle: { target: 1500, exchange: true, extra: true }, euchre: { target: 10, stick: false, solo: 0, british: false }, hartenjagen: { mode: 0, target: 0 }, kierki: { deals: 11 }, belot: { target: 151, capot: false }, belote: { target: 501, annonces: false, litige: true }, klaverjassen: { deals: 8, compulsory: 0, amsterdam: 0 }, hearts: { target: 100, omnibus: false, firstClean: false }, spades: { target: 500, nil: true }, callbreak: { deals: 5, strict: false } };
+  const OPT = { whist: {target:5}, ohhell: {deals:19}, baloot: { target: 152, double: true, ashkal: false }, pinochle: { target: 1500, exchange: true, extra: true }, euchre: { target: 10, stick: false, solo: 0, british: false }, hartenjagen: { mode: 0, target: 0 }, kierki: { deals: 11 }, belot: { target: 151, capot: false }, belote: { target: 501, annonces: false, litige: true }, klaverjassen: { deals: 8, compulsory: 0, amsterdam: 0 }, hearts: { target: 100, omnibus: false, firstClean: false }, spades: { target: 500, nil: true }, callbreak: { deals: 5, strict: false } };
   const nextOf = (G, p) => (p + G.dir) % 4;
   function start(game, dealer, o = {}, handNo = 0, pack) {
     const G = GAMES[game], S = { g: game, o: { ...OPT[game], ...o }, dealer, handNo, hand: [[], [], [], []], trick: [], last: [], lead: -1, turn: -1, taken: [0, 0, 0, 0], won: [[], [], [], []], bids: [-1, -1, -1, -1], broken: false, tricks: 0, phase: 'play', passDir: 0, shown: [[], [], [], []] };
@@ -36,6 +37,10 @@ var Table = (() => {
     if (game === 'euchre') return dealEuchre(S, pack);
     if (G.jass) return dealJass(S, pack);
     const d = shuffle(game === 'hartenjagen' ? short.slice() : range(52));
+    if (game === 'ohhell' || game === 'whist') {
+      S.size = game === 'whist' ? 13 : 1 + Math.abs(9 - handNo);
+      S.up = d[Math.min(51, S.size*4)]; S.trump = su(S.up); d.length = S.size*4;
+    }
     for (let i = 0; i < d.length; i++) S.hand[(dealer + 1 + i) % 4].push(d[i]);
     if (G.pass) { S.passDir = [1, 3, 2, 0][handNo % 4]; if (S.passDir) S.phase = 'pass'; }
     if (G.bid) { S.phase = 'bid'; S.turn = nextOf(G, dealer); }
@@ -53,6 +58,7 @@ var Table = (() => {
     S.received = picks[(4 - S.passDir) % 4].slice(); startPlay(S);
   }
   function bid(S, p, n) {
+    if (S.g === 'ohhell' && !bids(S,p).includes(n)) return false;
     const G = GAMES[S.g]; S.bids[p] = n; S.turn = nextOf(G, p);
     if (S.bids.every((b) => b >= 0)) startPlay(S);
   }
@@ -78,7 +84,7 @@ var Table = (() => {
   }
   function winner(S) {
     if (GAMES[S.g].jass) return bestCard(S)[0];
-    const G = S.g === 'kierki' ? S : GAMES[S.g], led = su(S.trick[0][1]);
+    const G = S.g === 'kierki' || S.size ? S : GAMES[S.g], led = su(S.trick[0][1]);
     let best = S.trick[0]; for (const t of S.trick.slice(1)) { const [, c] = t, b = best[1]; const tr = G.trump >= 0 && su(c) === G.trump, btr = G.trump >= 0 && su(b) === G.trump; if ((tr && !btr) || (su(c) === su(b) && pw(c) > pw(b)) || (!btr && !tr && su(c) === led && su(b) !== led)) best = t; }
     return best[0];
   }
@@ -98,11 +104,13 @@ var Table = (() => {
         if (bonus) { S.roem[w % 2] += bonus; S.calls.push([w, 'roem', bonus]); }
       }
       if (S.tricks === 8) S.phase = 'done';
-    } else if (S.tricks === 13) S.phase = 'done';
+    } else if (S.tricks === (S.size || 13)) S.phase = 'done';
     return w;
   }
   /** The points of a finished hand, by seat (Spades: by team, 0 for seats 0 and 2, 1 for 1 and 3; bags carried in bags). */
   function score(S, bags = [0, 0]) {
+    if (S.g === 'whist') return { pts: [0,1].map(p=>Math.max(0,S.taken[p]+S.taken[p+2]-6)), bags };
+    if (S.g === 'ohhell') return { pts:S.taken.map((n,p)=>n===S.bids[p]?10+n:S.o.blackout?0:n) };
     if (S.g === 'hearts') {
       const pts = S.won.map((w) => w.filter((c) => su(c) === 1).length + (w.includes(QS) ? 13 : 0));
       const moon = pts.indexOf(26); const out = moon >= 0 ? pts.map((_, p) => (p === moon ? 0 : 26)) : pts;
@@ -1347,17 +1355,76 @@ var Table = (() => {
   const baloot = { ...game('baloot'), options:saOptions, take:saTake, legal:saLegal, chooseTrump:saBid, choose:saChoose,
     declarations:saProjects, offer:saOffer, score:saScore, strength, points,
     over:(S,totals) => S.factor === 5 || !S.o.target || Math.max(...totals) >= S.o.target && totals[0] !== totals[1] };
-  return { baloot, pinochle, euchre, hartenjagen: family('hartenjagen'), kierki: family('kierki'), belot, belote: jGame('belote'), klaverjassen: jGame('klaverjassen'), su, rk, pw, setRandom: (f) => { rand = f; }, hearts: game('hearts'), spades: game('spades'), callbreak: game('callbreak') };
+  // Pagat: Classic Whist and Oh Hell. In Whist the upcard belongs to the dealer.
+  function bids(S,p) {
+    const hook=S.size-S.bids.reduce((n,b)=>n+Math.max(0,b),0);
+    return range(S.size+1).filter(n=>p!==S.dealer || n!==hook);
+  }
+  function predict(S,p,l) {
+    const h=S.hand[p], allowed=bids(S,p);
+    if (l===1) return allowed[Math.floor(rand()*allowed.length)];
+    let v=0;
+    for (const c of h) {
+      const trump=su(c)===S.trump, r=pw(c);
+      if (l===2) v+=Number(r>=12 || trump && r>=8);
+      else {
+        const above=13-r-h.concat(S.up).filter(x=>su(x)===su(c) && pw(x)>r).length;
+        v+=trump ? Math.max(.22,1-above*.095) : Math.max(0,.84-above*.29)*(S.size<4?.55:1);
+      }
+    }
+    return allowed.reduce((a,b)=>Math.abs(a-v)<=Math.abs(b-v)?a:b);
+  }
+  function trickChoice(S,p,l) {
+    const L=legal(S,p);
+    if (l===1 || L.length===1) return L[Math.floor(rand()*L.length)];
+    const team=S.g==='whist', want=team || S.bids[p]>S.taken[p] || (S.bids[p]<S.taken[p] && !S.o.blackout);
+    const trump=c=>su(c)===S.trump, cost=c=>pw(c)+(trump(c)?14:0);
+    const cheap=a=>a.reduce((x,y)=>cost(x)<cost(y)?x:y), high=a=>a.reduce((x,y)=>cost(x)>cost(y)?x:y);
+    const k=S.trick.length;
+    if (!k && l===2) return team?L[Math.floor(rand()*L.length)]:want?high(L):cheap(L);
+    const seen=new Set([...S.won.flat(),...S.hand[p],...S.trick.map(t=>t[1])]);
+    if (!team) seen.add(S.up);
+    function above(c) {
+      let n=0;
+      for (let r=pw(c)+1;r<=13;r++) if (!seen.has(su(c)*13+r%13)) n++;
+      return n;
+    }
+    if (!k) {
+      const value=c=>{
+        const over=above(c), suit=su(c);
+        if (!want) return (trump(c)?-15:0)+over;
+        const cut=team && !trump(c) && [1,3].some(d=>S.shown[(p+d)%4].includes(suit));
+        return (over===0?30:0)-over-(cut?24:0)+(trump(c)?team?4:6:0);
+      };
+      return L.reduce((a,b)=>value(a)>=value(b)?a:b);
+    }
+    const w=winner(S), top=S.trick.find(t=>t[0]===w)[1];
+    const win=L.filter(c=>su(c)===su(top)?pw(c)>pw(top):trump(c));
+    if (!want) {
+      const lose=L.filter(c=>!win.includes(c));
+      return lose.length ? l===3?high(lose):cheap(lose) : high(L);
+    }
+    if (team && l===2) return win.length ? high(win) : cheap(L);
+    if (!win.length || team && (p+2)%4===w && (l===2 || k===3 || !above(top))) return cheap(L);
+    if (l===2 || k===3 || trump(win[0]) && !trump(top)) return cheap(win);
+    const best=high(win);
+    if (team && k===1 && pw(top)<9 && above(best)>0) return cheap(L);
+    return cheap(win.filter(c=>above(c)===above(best)));
+  }
+  const whist={...game('whist'),choose:trickChoice}, ohhell={...game('ohhell'),choose:trickChoice,chooseBid:predict,bids};
+  return { whist, ohhell, baloot, pinochle, euchre, hartenjagen: family('hartenjagen'), kierki: family('kierki'), belot, belote: jGame('belote'), klaverjassen: jGame('klaverjassen'), su, rk, pw, setRandom: (f) => { rand = f; }, hearts: game('hearts'), spades: game('spades'), callbreak: game('callbreak') };
 })();
 if (typeof module === 'object') module.exports = Table;
 // SoliCards: the four-seat table (Hearts, Hartenjagen, Kierki, Spades, Call Break, Belote, Belot, Baloot, Klaverjassen, Euchre, Pinochle) against three computers. Rules and players live in
 // table-rules.js (the build joins the two files). You sit at the bottom; the others left, top and right.
 (() => {
+  const localStorage = Soli.store;
   const cfg = JSON.parse(document.getElementById('cfg').textContent), G = cfg.game, T = cfg.t, $ = (id) => document.getElementById(id);
   const R = Table[G], board = $('board'), quiet = matchMedia('(prefers-reduced-motion: reduce)').matches, KEY = `solicards-${G}`;
   const PIN = G === 'pinochle', su = PIN ? R.suit : Table.su, { rk } = Table, TEAMS = R.spec.teams, SUIT = ['♠︎', '♥︎', '♣︎', '♦︎'], NAME = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
   const pack = cfg.decks?.[0] || { cols: 13, ratio: 1.454 }, OPTS = cfg.options || [], RKEY = `${KEY}-rules`;
   const JASS = R.spec.jass, FR = G === 'belote', NL = G === 'klaverjassen', BG = G === 'belot', SA = G === 'baloot';
+  const OH = G === 'ohhell', WH = G === 'whist', HOME = OH || WH;
   const EU = G === 'euchre', PL = G === 'kierki', FAMILY = PL || G === 'hartenjagen';
   if (pack.letters) { NAME.splice(-3, 3, ...pack.letters.slice(0, 3)); NAME[0] = pack.letters[3] || 'A'; }
   const rules = Object.fromEntries(OPTS.map((o) => [o.id, o.def])); try { Object.assign(rules, JSON.parse(localStorage.getItem(RKEY) || '{}')); } catch { /* private window */ }
@@ -1382,7 +1449,7 @@ if (typeof module === 'object') module.exports = Table;
   });
   const add = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; board.append(e); return e; };
   const tags = SEAT.map((n) => add('span', 'tag', n)), say = add('p', 'say'), act = add('button', 'act'); say.setAttribute('aria-live', 'polite');
-  const contract = (JASS || EU || PIN) && add('span', 'contract'), call = JASS && add('span', 'calling');
+  const contract = (JASS || EU || PIN || HOME) && add('span', 'contract'), call = JASS && add('span', 'calling');
   if (JASS) { contract.setAttribute('aria-live', 'polite'); call.setAttribute('aria-live', 'polite'); $('end').classList.add('jass'); }
   const info = FAMILY && add('div', 'dealInfo'), grid = PL && add('div', 'lottery');
   if (FAMILY) { info.setAttribute('aria-live', 'polite'); $('end').classList.add('familyEnd'); }
@@ -1395,20 +1462,21 @@ if (typeof module === 'object') module.exports = Table;
   act.type = 'button'; act.hidden = true; act.onclick = () => { if (!EU) return doPass(); S.out = S.out === 2 ? -1 : 2; render(); };
   function layout() {
     // the others' hands peek in from the edges of the table (clipped there); the trick in the middle; your hand at the bottom
-    const W = board.clientWidth, top = board.getBoundingClientRect().top + scrollY, room = Math.max(430, innerHeight - top - 64), g = Math.max(5, Math.min(12, W * 0.011));
+    const W = board.clientWidth, top = board.getBoundingClientRect().top + scrollY, room = Math.max(430, Soli.height() - top - (HOME ? 70 : 64)), g = Math.max(5, Math.min(12, W * 0.011));
     const pad = SA ? (W < 600 ? 246 : 214) : BG ? (W < 600 ? 246 : 184) : W < 600 ? 168 : 124;
-    const cw = PIN ? Math.max(52,Math.min(96,W/6.6,(room-190)/4.7)) : EU ? Math.max(50, Math.min(108, (W - 20) / 5, (room - 140) / 5.25)) : FAMILY ? Math.max(50, Math.min(108, (W - 8) / 6.4, (room - 186) / (3.65 * 1.454))) : JASS ? Math.max(34, Math.min(108, (W - 22) / 8, (room - pad) / (3.65 * 1.454))) : Math.max(52, Math.min(108, (W - 2 * g) / 7.2, (room - 20) / (4.4 * 1.454)));
-    const ch = cw * 1.454, H = Math.round(PIN ? Math.max(500,Math.min(room,710)) : EU ? Math.max(470, Math.min(room, 690)) : FAMILY ? Math.max(510, ch * 3.65 + 186) : JASS ? ch * 3.65 + pad : Math.max(ch * 4.4, Math.min(room, ch * 4.9)));
-    const peek = Math.min(ch * 0.42, W * 0.12), cx = W / 2, cy = PIN ? (H-(W < 760 ? 160 : ch)+ch*.42+8)/2 : EU ? (H - ch * .58 + 12) / 2 : FAMILY ? (H - ch * .58 + 68) / 2 : JASS ? ch * 1.52 + pad / 2 + 2 : G === 'hearts' ? (H - ch * .8) / 2 : ch * 0.62 + ch * 1.12;
+    const cw = PIN ? Math.max(52,Math.min(96,W/6.6,(room-190)/4.7)) : EU ? Math.max(50, Math.min(108, (W - 20) / 5, (room - 140) / 5.25)) : FAMILY || HOME ? Math.max(50, Math.min(108, (W - 8) / 6.4, (room - 186) / (3.65 * 1.454))) : JASS ? Math.max(34, Math.min(108, (W - 22) / 8, (room - pad) / (3.65 * 1.454))) : Math.max(52, Math.min(108, (W - 2 * g) / 7.2, (room - 20) / (4.4 * 1.454)));
+    const ch = cw * 1.454, H = Math.round(PIN ? Math.max(500,Math.min(room,710)) : EU ? Math.max(470, Math.min(room, 690)) : FAMILY || HOME ? Math.max(HOME ? 470 : 510, ch * 3.65 + 186) : JASS ? ch * 3.65 + pad : Math.max(ch * 4.4, Math.min(room, ch * 4.9)));
+    const peek = Math.min(ch * 0.42, W * 0.12), cx = W / 2, cy = PIN ? (H-(W < 760 ? 160 : ch)+ch*.42+8)/2 : EU ? (H - ch * .58 + 12) / 2 : FAMILY || HOME ? (H - ch * .58 + 68) / 2 : JASS ? ch * 1.52 + pad / 2 + 2 : G === 'hearts' ? (H - ch * .8) / 2 : ch * 0.62 + ch * 1.12;
     geo = { W, H, g, cw, ch, cx, cy, peek: PIN ? Math.min(peek,W*.075) : EU ? Math.min(peek, W * .08) : peek };
     board.style.setProperty('--cw', `${cw}px`); board.style.setProperty('--ch', `${ch}px`); board.style.height = `${H}px`;
     board.classList.toggle('jumbo', cw < 84 || G === 'hearts' && look.cards === 'big' || PIN && document.documentElement.dataset.cards === 'big');
     const pin = (e, x, y) => { e.style.left = `${x}px`; e.style.top = `${y}px`; };
     pin(tags[0], Math.max(46, cx - Math.min(W * 0.36, cw * 3.2)), H - ch - 24); pin(tags[1], peek + 46, ch * 0.42 + 16); pin(tags[2], cx, ch * 0.42 + 16); pin(tags[3], W - peek - 46, ch * 0.42 + 16);
-    if (FAMILY) {
-      pin(tags[0], cx, H - ch - 26);
+    if (HOME) contract.style.bottom = (ch+12)+'px';
+    if (FAMILY || HOME) {
+      pin(tags[0], HOME ? 56 : cx, H - ch - 26);
       for (let p = 1; p < 4; p++) pin(tags[p], W * (2 * p - 1) / 6, ch * .42 + 16);
-      info.style.top = (ch * .42 + 35) + 'px';
+      if (FAMILY) info.style.top = (ch * .42 + 35) + 'px';
       if (PL) { grid.style.top = (ch * .42 + 94) + 'px'; grid.style.bottom = (ch + 47) + 'px'; }
       if (box) placeBox();
     }
@@ -1509,6 +1577,7 @@ if (typeof module === 'object') module.exports = Table;
         e.firstChild.dataset.mark = left ? SUIT[S.trump] : '';
         e.setAttribute('aria-label', !v.up ? '' : label(c) + (left ? ', ' + T.bower + ', ' + pack.suits[S.trump] : ''));
       }
+      if (HOME) e.setAttribute('aria-label',v.up ? label(c) : '');
       if (FAMILY) {
         const cost = v.up && R.cost(S, c);
         e.classList.toggle('penalty', !!cost); e.setAttribute('aria-label', label(c) + (cost ? ', ' + T.points + ' ' + cost : ''));
@@ -1530,6 +1599,11 @@ if (typeof module === 'object') module.exports = Table;
       } else contract.textContent = S?.taker >= 0 && (S.phase !== 'done' || S.collect) ? T.trump + ' ' + SUIT[S.trump] + ' · ' + SEAT[S.taker] : '';
       contract.title = SA ? contract.textContent : S?.taker >= 0 ? BG ? T.bids[S.trump] : pack.suits[S.trump] : '';
     }
+    if (HOME && S) {
+      const shown = OH || (!S.tricks && S.turn !== S.dealer);
+      contract.textContent = (shown ? SEAT[S.dealer] + ' · ' : '') + T.trump + ' ' + (shown ? NAME[rk(S.up)] : '') + SUIT[S.trump];
+      if (WH) tags.forEach((e,p)=>e.textContent += ' · ' + S.taken[p]);
+    }
     if (EU && S) eInfo();
     if (PIN && S) pinInfo();
     stats(); last = put;
@@ -1541,7 +1615,7 @@ if (typeof module === 'object') module.exports = Table;
       line.innerHTML = cells.map(([n, v]) => '<span>' + esc(n) + ' <b>' + v + '</b></span>').join('');
       return;
     }
-    const rounds = G === 'callbreak' || NL || (PIN && !S?.o.target), deals = PIN ? 4 : S?.o.deals || 5;
+    const rounds = G === 'callbreak' || OH || NL || (PIN && !S?.o.target), deals = PIN ? 4 : S?.o.deals || 5;
     line.innerHTML = `${cells.map(([n, v]) => `<span>${esc(n)} <b>${v}</b></span>`).join('')}<span>${esc(rounds ? T.dealOf : (BG || SA) && !S?.o.target ? T.single : T.target)} <b>${rounds ? `${Math.min(handNo + ((NL || PIN) && S?.phase === 'done' ? 0 : 1), deals)}/${deals}` : S?.o.target || ''}</b></span><span class="tally">${esc(T.wins)} <b>${wins[0]}</b></span><span class="tally">${esc(T.losses)} <b>${wins[1]}</b></span>`;
   }
   function tell(text, big = false) { const { cx, cy, ch, W, peek } = geo; Object.assign(say.style, { left: `${cx}px`, top: `${PIN ? geo.ch*.42+56 : SA ? geo.H - ch - 76 : G === 'hearts' && S?.trick.length ? geo.H - ch - 22 : EU ? S?.trick.length || S?.phase === 'trump' ? ch * .42 + 51 : cy - 15 : FAMILY && S?.low ? geo.H - ch - 26 : FAMILY && S?.trick.length ? geo.H - ch - 50 : JASS && S?.phase === 'play' && S.trick.length ? geo.H - ch - 59 : cy - ch * 0.42}px`, maxWidth: `${W - peek * 2 - 24}px` }); say.textContent = text; say.classList.toggle('big', big);
@@ -1562,6 +1636,7 @@ if (typeof module === 'object') module.exports = Table;
       return;
     }
     if (EU) { box.style.top = (dealerTop() + 42) + 'px'; return; }
+    if (OH) { box.style.top = (geo.cy - 98) + 'px'; return; }
     if (PL) { box.style.top = (geo.cy - 60) + 'px'; return; }
     if (BG) {
       box.style.top = (S.phase === 'trump' ? geo.cy - 112 : geo.H - geo.ch - 106) + 'px';
@@ -1577,6 +1652,7 @@ if (typeof module === 'object') module.exports = Table;
         const suit = choices?.[i];
         if (suit >= 0 && l === SUIT[suit]) { b.className = suit % 2 ? 'r' : ''; b.setAttribute('aria-label', pack.suits[suit]); }
         if (SA && allowed) { b.dataset.bid = suit; b.disabled = !allowed.includes(suit); }
+        if (OH) b.disabled = !R.bids(S,0).includes(i);
         if (BG && allowed) {
           b.disabled = !allowed.includes(suit);
           if (suit >= 0 && suit < 4 && suit % 2) b.className = 'r';
@@ -1838,7 +1914,7 @@ if (typeof module === 'object') module.exports = Table;
     if (JASS) call.textContent = '';
     gen++; busy = true; picks = []; lastHand = null; $('end').hidden = true; tell('');
     const cutPack = FR && !fresh && S ? S.won.flat() : undefined;
-    S = R.start(dealer, JASS || FAMILY || EU || PIN ? matchRules : { ...rules }, handNo, cutPack); save(); render();
+    S = R.start(dealer, JASS || FAMILY || EU || PIN || HOME ? matchRules : { ...rules }, handNo, cutPack); save(); render();
     run(async () => { await dealAnim(); await next(); });
   }
   async function dealAnim() { const keep = S; S = { ...S, hand: [[], [], [], []] }; render(); S = keep; await hold(120); render(); await hold(quiet ? 0 : 520); }
@@ -1863,8 +1939,8 @@ if (typeof module === 'object') module.exports = Table;
       if (S.phase === 'pass') { busy = false; render(); tell(T.passTip); return; }
       if (S.phase === 'bid') {
         if (S.turn === 0) {
-          busy = false; render(); const lo = R.spec.minBid, n = 14 - lo;
-          const i = await ask(T.bidAsk, Array.from({ length: n }, (_, k) => (k + lo === 0 ? T.nil : String(k + lo))));
+          busy = false; render(); const lo = R.spec.minBid, n = OH ? S.size+1 : 14 - lo;
+          const i = await ask(OH && R.bids(S,0).length < n ? T.hook : T.bidAsk, Array.from({ length: n }, (_, k) => (k + lo === 0 && !OH ? T.nil : String(k + lo))));
           busy = true; R.bid(S, 0, i + lo); save(); render(); continue;
         }
         busy = true; render(); await hold(520); R.bid(S, S.turn, R.chooseBid(S, S.turn, level)); save(); render(); continue;
@@ -1885,7 +1961,7 @@ if (typeof module === 'object') module.exports = Table;
   }
   async function playCard(p, c) {
     if (SA) els[c].classList.remove('hint');
-    const w = R.play(S, p, c);
+    const w = R.play(S, p, c); if (!p) Soli.played();
     if (JASS && S.calls.length) {
       if (w >= 0) S.collect = S.last;
       render();
@@ -1982,17 +2058,20 @@ if (typeof module === 'object') module.exports = Table;
       (r.moon >= 0 ? '<p>' + esc(T.moon.replace('{}', SEAT[r.moon]).replace('#', S.g === 'hearts' ? 26 : 15)) + '</p>' : '');
     finish(over ? draw ? T.draw : win ? T.won : T.lost : T.handEnd, over && win && !PL, html, over ? T.again : S.handNo === 10 && polish ? T.lottery : T.next, () => over ? newMatch() : newHand());
   }
-  function endHand() {
+  function endHand(restore = false) {
     if (FAMILY) return familyEnd();
     if (JASS || EU || PIN) return jEnd();
     const r = R.score(S, bags); lastHand = r; busy = false;
-    if (TEAMS) { totals[0] += r.pts[0]; totals[1] += r.pts[1]; bags = r.bags; } else totals = totals.map((x, p) => Math.round((x + r.pts[p]) * 10) / 10);
-    handNo++; dealer = R.next(dealer);
-    const over = G === 'hearts' ? Math.max(...totals) >= S.o.target : G === 'spades' ? Math.max(totals[0], totals[1]) >= S.o.target && totals[0] !== totals[1] : handNo >= S.o.deals;
-    const iWin = G === 'hearts' ? totals[0] === Math.min(...totals) : G === 'spades' ? totals[0] > totals[1] : totals[0] === Math.max(...totals);
-    if (over) wins[iWin ? 0 : 1]++; save(); render();
+    if (!restore) {
+      if (TEAMS) { totals[0] += r.pts[0]; totals[1] += r.pts[1]; bags = r.bags; } else totals = totals.map((x, p) => Math.round((x + r.pts[p]) * 10) / 10);
+      handNo++; dealer = R.next(dealer);
+    }
+    const over = G === 'hearts' ? Math.max(...totals) >= S.o.target : TEAMS ? Math.max(totals[0], totals[1]) >= S.o.target && totals[0] !== totals[1] : handNo >= S.o.deals;
+    const iWin = G === 'hearts' ? totals[0] === Math.min(...totals) : TEAMS ? totals[0] > totals[1] : totals[0] === Math.max(...totals);
+    if (over && !restore) wins[iWin ? 0 : 1]++; save(); render();
     const rows = TEAMS ? [[T.us, r.pts[0], totals[0]], [T.them, r.pts[1], totals[1]]] : SEAT.map((n, p) => [n, r.pts[p], totals[p]]);
-    const html = `<table><thead><tr><th></th><th>${esc(T.thisHand)}</th><th>${esc(T.game)}</th></tr></thead><tbody>${rows.map(([n, a, b]) => `<tr><th>${esc(n)}</th><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table>${r.moon >= 0 && G === 'hearts' ? `<p>${esc(T.moon.replace('{}', SEAT[r.moon]))}</p>` : ''}`;
+    const recap = WH ? '<p>' + T.tricks + ' · ' + (S.taken[0]+S.taken[2]) + ' / ' + (S.taken[1]+S.taken[3]) + '</p>' : OH ? '<p>' + T.tricks + ' · ' + S.taken[0] + ' / ' + S.bids[0] + '</p>' : '';
+    const html = recap + `<table><thead><tr><th></th><th>${esc(T.thisHand)}</th><th>${esc(T.game)}</th></tr></thead><tbody>${rows.map(([n, a, b]) => `<tr><th>${esc(n)}</th><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table>${r.moon >= 0 && G === 'hearts' ? `<p>${esc(T.moon.replace('{}', SEAT[r.moon]))}</p>` : ''}`;
     finish(over ? (iWin ? T.won : T.lost) : T.handEnd, over && iWin, html, over ? T.again : T.next, () => (over ? newMatch() : newHand()));
   }
   function finish(title, happy, html, button, go) {
@@ -2040,6 +2119,6 @@ if (typeof module === 'object') module.exports = Table;
   addEventListener('resize', () => { if (innerWidth === size[0] && Math.abs(innerHeight - size[1]) < 140) return; size = [innerWidth, innerHeight]; layout(); render(); });
   layout();
   let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* nothing saved */ }
-  if (saved?.S?.g === G || (FAMILY && saved?.S?.g === 'hearts')) { ({ S, totals, bags, handNo, dealer, wins, carry = 0, sheet = [] } = saved); matchRules = S.o; if (FAMILY && S.phase === 'done') familyEnd(sheet.length > S.handNo); else if ((JASS || EU || PIN) && S.phase === 'done') jEnd(!!S.result); else if (S.phase === 'done') { render(); newHand(); } else { render(); busy = true; run(next); } } else newMatch();
+  if (saved?.S?.g === G || (FAMILY && saved?.S?.g === 'hearts')) { ({ S, totals, bags, handNo, dealer, wins, carry = 0, sheet = [] } = saved); matchRules = S.o; if (FAMILY && S.phase === 'done') familyEnd(sheet.length > S.handNo); else if ((JASS || EU || PIN) && S.phase === 'done') jEnd(!!S.result); else if (HOME && S.phase === 'done') endHand(handNo>S.handNo); else if (S.phase === 'done') { render(); newHand(); } else { render(); busy = true; run(next); } } else newMatch();
   requestAnimationFrame(() => requestAnimationFrame(() => board.classList.add('ready')));
 })();

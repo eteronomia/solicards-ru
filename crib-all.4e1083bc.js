@@ -289,6 +289,7 @@ var Crib = (() => {
 if (typeof module !== 'undefined') module.exports = Crib;
 // SoliCards: six-card Cribbage. One pegboard, a count to 31 and the show.
 (() => {
+  const localStorage = Soli.store;
   const $ = (id) => document.getElementById(id), cfg = JSON.parse($('cfg').textContent), T = cfg.t, pack = cfg.decks[0];
   const board = $('board'), KEY = 'solicards-cribbage', { rk, su, pip } = Crib;
   const read = (k,d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -363,7 +364,7 @@ if (typeof module !== 'undefined') module.exports = Crib;
   }
   function layout() {
     const w = board.clientWidth, top = board.getBoundingClientRect().top + scrollY;
-    const room = Math.max(325,Math.min(760,innerHeight - top - (innerWidth > 760 ? 36 : 16)));
+    const room = Math.max(325,Math.min(760,Soli.height() - top - (innerWidth > 760 ? 36 : 16)));
     board.style.height = px(room);
     board.classList.toggle('jumbo', w < 900 || look.cards === 'big');
     board.style.setProperty('--wood',px(Math.min(w < 760 ? 99 : 96,room*.16)));
@@ -469,7 +470,7 @@ if (typeof module !== 'undefined') module.exports = Crib;
     else if (S.phase === 'reset') timer = setTimeout(move,1800);
     else if (S.phase === 'play' && S.turn) timer = setTimeout(() => move(Crib.choose(S,level)), S.events.length || S.go != null ? 1600 : 850);
   }
-  function move(a) { if (Crib.play(S,a)) update(); }
+  function move(a) { const human = !S.turn; if (Crib.play(S,a)) { if (human) Soli.played(); update(); } }
   scene.onclick = (e) => {
     const b = e.target.closest('button');
     if (counting()) { step = Crib.reveal(S).steps.length-1; return tick(); }

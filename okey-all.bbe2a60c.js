@@ -298,8 +298,8 @@ if (typeof module!=='undefined') module.exports=Okey;
   const $ = id=>document.getElementById(id), cfg=JSON.parse($('cfg').textContent), T=cfg.t, R=Okey;
   const board=$('board'), KEY='solicards-okey', RKEY=KEY+'-rules', OPTS=cfg.options, pack=cfg.decks[0];
   const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const read = (key, def) => { try { return JSON.parse(localStorage.getItem(key)) ?? def; } catch { return def; } };
-  const write = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private window */ } };
+  const read = (key, def) => { try { return JSON.parse(Soli.store.getItem(key)) ?? def; } catch { return def; } };
+  const write = (key, v) => { try { Soli.store.setItem(key, JSON.stringify(v)); } catch { /* private window */ } };
   const rules = { ...Object.fromEntries(OPTS.map((o) => [o.id, o.def])), ...read(RKEY, {}) };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   let S, slots=[], picked=[], drawn=-1, drag, timer, level=read(KEY+'-opt',2);
@@ -391,6 +391,7 @@ if (typeof module!=='undefined') module.exports=Okey;
     if (!R.play(S,a)) { $('message').textContent='Bu taşlarla oynayamazsın.'; return; }
     let note;
     if (!p) {
+      Soli.played();
       picked=[];
       if (['draw','take'].includes(a.type)) drawn=S.hand[0].at(-1);
       if (S.must>=0) picked=[S.must];
@@ -484,21 +485,21 @@ if (typeof module!=='undefined') module.exports=Okey;
   $('new').onclick=()=>{ if (confirm(T.sure)) deal(true); };
   document.documentElement.style.setProperty('--back','url('+pack.back+')');
   const pickLevel = $('opt'); pickLevel.value = String(level); if (pickLevel.selectedIndex < 0) { pickLevel.value = '2'; level = 2; }
-  pickLevel.onchange = () => { level = Number(pickLevel.value); try { localStorage.setItem(`${KEY}-opt`, level); } catch { /* private window */ } };
+  pickLevel.onchange = () => { level = Number(pickLevel.value); try { Soli.store.setItem(`${KEY}-opt`, level); } catch { /* private window */ } };
   const panel = $('rulesBox');
   if (panel) {
     const fill = () => { panel.innerHTML = `<h2>${esc(T.rules)}</h2>${OPTS.map((o) => (o.values ? `<label class="opt"><span>${esc(o.label)}${o.note ? `<small>${esc(o.note)}</small>` : ''}</span><select data-o="${o.id}">${o.values.map((v, i) => `<option value="${v}"${String(rules[o.id]) === String(v) ? ' selected' : ''}>${esc(o.names?.[i] ?? v)}</option>`).join('')}</select></label>` : `<label class="opt"><input type="checkbox" data-o="${o.id}"${rules[o.id] ? ' checked' : ''}> <span>${esc(o.label)}${o.note ? `<small>${esc(o.note)}</small>` : ''}</span></label>`)).join('')}<p class="note">${esc(T.rulesNote)}</p><button type="button" class="done">${esc(T.done)}</button>`; };
     $('rules').onclick = () => { fill(); panel.showModal(); };
     panel.addEventListener('click', (ev) => { if (ev.target === panel || ev.target.closest('.done')) panel.close(); });
-    panel.addEventListener('change', (ev) => { const o = ev.target.dataset.o; if (!o) return; rules[o] = ev.target.type === 'checkbox' ? ev.target.checked : Number(ev.target.value); try { localStorage.setItem(RKEY, JSON.stringify(rules)); } catch { /* private window */ } });
+    panel.addEventListener('change', (ev) => { const o = ev.target.dataset.o; if (!o) return; rules[o] = ev.target.type === 'checkbox' ? ev.target.checked : Number(ev.target.value); try { Soli.store.setItem(RKEY, JSON.stringify(rules)); } catch { /* private window */ } });
   }
-  const root = document.documentElement, look = { table: 'green', back: 'red', cards: 'classic' }; try { Object.assign(look, JSON.parse(localStorage.getItem('solicards-look') || '{}')); } catch { /* private window */ }
+  const root = document.documentElement, look = { table: 'green', back: 'red', cards: 'classic' }; try { Object.assign(look, JSON.parse(Soli.store.getItem('solicards-look') || '{}')); } catch { /* private window */ }
   const paint = () => { for (const k in look) root.dataset[k] = look[k]; }; paint();
   const sty = $('sty'); sty.classList.add('okeyStyle');
   $('style').setAttribute('aria-label','Tema');
   const styles={green:'Yeşil masa',blue:'Mavi masa',wine:'Bordo masa',night:'Koyu masa',classic:'Normal taş',big:'İri taş'};
   sty.innerHTML = Object.entries({ table: ['green', 'blue', 'wine', 'night'], cards: ['classic', 'big'] }).map(([k, v]) => `<div data-row="${k}">${v.map((x) => `<button type="button" class="sw sw-${k}" data-k="${k}" data-v="${x}" aria-label="${styles[x]}"></button>`).join('')}</div>`).join('');
-  sty.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === sty) sty.close(); return; } look[b.dataset.k] = b.dataset.v; try { localStorage.setItem('solicards-look', JSON.stringify(look)); } catch { /* private window */ } paint(); render(); };
+  sty.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === sty) sty.close(); return; } look[b.dataset.k] = b.dataset.v; try { Soli.store.setItem('solicards-look', JSON.stringify(look)); } catch { /* private window */ } paint(); render(); };
   $('style').onclick = () => sty.showModal();
   const saved=read(KEY);
   if (saved?.S) { ({S,slots,drawn}=saved); render(); next(); } else deal(true);

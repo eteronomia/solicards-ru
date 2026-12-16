@@ -1,6 +1,7 @@
 // SoliCards: Klondike, Spider and FreeCell in one small script. No libraries, no server. A card is a number: id + 1, negative
 // when it lies face down. Every pile is a list of cards, so a saved game or an undo step is just the piles as text.
 (() => {
+  const localStorage = Soli.store;
   const cfg = JSON.parse(document.getElementById('cfg').textContent);
   const G = cfg.game, T = cfg.t, $ = (id) => document.getElementById(id);
   const board = $('board'), SUIT = ['♠\uFE0E', '♥\uFE0E', '♣\uFE0E', '♦\uFE0E'], RANK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -283,7 +284,7 @@
   function move(from, i, to) {
     snap(); put(from, i, to); after();
   }
-  function after() { moves++; tick(); save(); draw(); check(); }
+  function after() { Soli.played(); moves++; tick(); save(); draw(); check(); }
   function check() {
     if (gone()) return win();
     if (more) {
@@ -446,7 +447,7 @@
   }
   function layout() {
     const cols = G === 'addiction' && board.clientWidth < 590 ? 7 : COLS;
-    const W = board.clientWidth, gap = Math.max(3, Math.min(14, W * 0.012)), room = (innerHeight - board.getBoundingClientRect().top - scrollY - 92) / 6, cw = Math.min((W - gap * (cols - 1)) / cols, G === 'clock' ? Math.max(55, room * .66) : G === 'addiction' ? (cols === 7 ? 37.5 : 78) : Math.max(regional ? 58 : 84.5, Math.min(128, regional ? room * 1.454 / pack.ratio : room))), ch = cw * (pack?.ratio || 1.454);
+    const W = board.clientWidth, gap = Math.max(3, Math.min(14, W * 0.012)), room = (Soli.height() - board.getBoundingClientRect().top - scrollY - 92) / 6, cw = Math.min((W - gap * (cols - 1)) / cols, G === 'clock' ? Math.max(55, room * .66) : G === 'addiction' ? (cols === 7 ? 37.5 : 78) : Math.max(regional ? 58 : 84.5, Math.min(128, regional ? room * 1.454 / pack.ratio : room))), ch = cw * (pack?.ratio || 1.454);
     const x0 = (W - (cw * cols + gap * (cols - 1))) / 2, x = (i) => x0 + i * (cw + gap), y1 = ch + Math.max(14, gap * 1.6) + (regional && G === 'klondike' && drawSize() === 3 ? cw : 0), at = {};
     if (G === 'klondike' || G === 'golf') { at.stock = [x(0), 0]; at.waste = [x(1), 0]; }
     if (G === 'klondike' || G === 'yukon') FND.forEach((f, i) => { at[f] = [x(3 + i), 0]; });
@@ -464,7 +465,7 @@
   }
   function draw() {
     const { cw, ch, at, y1 } = geo; let low = geo.bottom || (regional && GRID ? at.q27[1] + ch : y1 + ch);
-    const tall = Math.max(ch * 2.1, innerHeight - board.getBoundingClientRect().top - scrollY - (more ? 70 + at.t0[1] : 100 + y1));
+    const tall = Math.max(ch * 2.1, Soli.height() - board.getBoundingClientRect().top - scrollY - (more ? 70 + at.t0[1] : 100 + y1));
     const lip = more ? Math.max(18, cw * (board.classList.contains('jumbo') ? .43 : .28)) : regional ? cw * (look.cards === 'big' ? .49 : .38) : 0;
     for (const p of ALL) {
       const a = P[p], [x, y] = at[p], isT = p[0] === 't' && !['clock', 'crescent', 'addiction'].includes(G);
@@ -578,11 +579,12 @@
   function calendar(off) {
     const now = new Date(), m = new Date(now.getFullYear(), now.getMonth() + off, 1), y = m.getFullYear(), lang = document.documentElement.lang, key = (d) => `${y}-${two(m.getMonth() + 1)}-${two(d)}`;
     const days = Array.from({ length: new Date(y, m.getMonth() + 1, 0).getDate() }, (_, i) => `<button type="button" data-day="${key(i + 1)}"${new Date(y, m.getMonth(), i + 1) > now ? ' disabled' : ''}${me.days[dailyKey(key(i + 1))] ? ' class="won"' : ''}>${i + 1}</button>`).join('');
-    cal.innerHTML = `<h2>${T.daily}</h2><p><button type="button" data-m="${off - 1}" aria-label="-">\u2039</button><b>${m.toLocaleDateString(lang, { month: 'long', year: 'numeric' })}</b><button type="button" data-m="${off + 1}" aria-label="+"${off < 0 ? '' : ' disabled'}>\u203A</button></p><div>${Array.from({ length: 7 }, (_, i) => `<i>${new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'narrow' })}</i>`).join('')}${'<i></i>'.repeat((m.getDay() + 6) % 7)}${days}</div>`;
+    cal.innerHTML = `<h2>${T.daily}</h2>${Soli.week(T.streak)}<p><button type="button" data-m="${off - 1}" aria-label="-">\u2039</button><b>${m.toLocaleDateString(lang, { month: 'long', year: 'numeric' })}</b><button type="button" data-m="${off + 1}" aria-label="+"${off < 0 ? '' : ' disabled'}>\u203A</button></p><div>${Array.from({ length: 7 }, (_, i) => `<i>${new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'narrow' })}</i>`).join('')}${'<i></i>'.repeat((m.getDay() + 6) % 7)}${days}</div>`;
     if (!cal.open) cal.showModal();
   }
   cal.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === cal) cal.close(); } else if (b.dataset.m) calendar(Number(b.dataset.m)); else { cal.close(); deal(b.dataset.day); } };
   $('day').onclick = () => calendar(0);
+  if (new URLSearchParams(location.search).has('daily')) calendar(0);
 
   // ---------- start ----------
   ALL.forEach((p) => { const e = document.createElement('div'); e.className = `slot slot--${p[0] === 's' ? 'stock' : p[0]}`; e.dataset.p = p; board.append(e); });

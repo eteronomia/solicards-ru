@@ -185,8 +185,8 @@ if (typeof module !== 'undefined') module.exports = Checkers;
 (() => {
   const $ = id => document.getElementById(id), cfg = JSON.parse($('cfg').textContent), T = cfg.t;
   const lang = document.documentElement.lang, key = 'solicards-checkers-'+lang, board = $('board');
-  const read = (k,d) => { try { return JSON.parse(localStorage.getItem(key+k)) ?? d; } catch { return d; } };
-  const write = (k,v) => { try { localStorage.setItem(key+k,JSON.stringify(v)); } catch {} };
+  const read = (k,d) => { try { return JSON.parse(Soli.store.getItem(key+k)) ?? d; } catch { return d; } };
+  const write = (k,v) => { try { Soli.store.setItem(key+k,JSON.stringify(v)); } catch {} };
   const rules = { first:0,mark:true,big:0,...read('-rules',{}) }, saved = read('',{});
   const wins = saved.wins || [0,0], reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let { S,me,mark,path=[] } = saved, level = read('-opt',2), timer, list, winner, hint;
@@ -252,7 +252,7 @@ if (typeof module !== 'undefined') module.exports = Checkers;
       jump();
     },reduced.matches?120:650);
   }
-  function play(m) { S=Checkers.after(S,m); path=[]; hint=null; update(true); }
+  function play(m) { if (S.turn===me) Soli.played(); S=Checkers.after(S,m); path=[]; hint=null; update(true); }
   grid.onclick = e => {
     const el = e.target.closest('button');
     if (!el || el.disabled) return;
@@ -299,7 +299,7 @@ if (typeof module !== 'undefined') module.exports = Checkers;
   panel.onchange = ({target:b}) => { rules[b.dataset.o]=b.type==='checkbox'?b.checked:+b.value; write('-rules',rules); };
   panel.onclick = e => { if (e.target===panel || e.target.closest('.done')) panel.close(); };
   const root=document.documentElement, sty=$('sty'), look={table:'green',back:'red',cards:'classic'};
-  try { Object.assign(look,JSON.parse(localStorage.getItem('solicards-look'))); } catch {}
+  try { Object.assign(look,JSON.parse(Soli.store.getItem('solicards-look'))); } catch {}
   const paint = () => { for (const k in look) root.dataset[k]=look[k]; };
   paint();
   sty.innerHTML=Object.entries({table:['green','blue','wine','night'],back:['red','blue','green','black'],cards:['classic','big']}).map(([k,vs]) =>
@@ -308,7 +308,7 @@ if (typeof module !== 'undefined') module.exports = Checkers;
     if (e.target===sty) return sty.close();
     const b=e.target.closest('button'); if (!b) return;
     look[b.dataset.k]=b.dataset.v; paint();
-    try { localStorage.setItem('solicards-look',JSON.stringify(look)); } catch {}
+    try { Soli.store.setItem('solicards-look',JSON.stringify(look)); } catch {}
   };
   $('style').onclick=()=>sty.showModal();
   if (S) update(); else fresh();

@@ -353,8 +353,8 @@ if (typeof module !== 'undefined') module.exports = Tarot;
 (() => {
   const $=id=>document.getElementById(id), cfg=JSON.parse($('cfg').textContent), T=cfg.t, R=Tarot, pack=cfg.decks[0];
   const board=$('board'), KEY='solicards-tarot', RKEY=KEY+'-rules', OPTS=cfg.options;
-  const read=(k,d)=>{ try { return JSON.parse(localStorage.getItem(k))??d; } catch { return d; } };
-  const write=(k,v)=>{ try { localStorage.setItem(k,JSON.stringify(v)); } catch { /* private window */ } };
+  const read=(k,d)=>{ try { return JSON.parse(Soli.store.getItem(k))??d; } catch { return d; } };
+  const write=(k,v)=>{ try { Soli.store.setItem(k,JSON.stringify(v)); } catch { /* private window */ } };
   const rules={...Object.fromEntries(OPTS.map(o=>[o.id,o.def])),...read(RKEY,{})};
   const root=document.documentElement, look={table:'green',back:'red',cards:'classic',...read('solicards-look',{})};
   const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -478,6 +478,7 @@ if (typeof module !== 'undefined') module.exports = Tarot;
     else if (S.phase==='cancel') return next();
     else {
       const announce=S.phase==='announce' && a;
+      if (!S.turn && S.phase !== 'collect') Soli.played();
       R.move(S,a);
       if (announce) reveal=S.grips.at(-1);
       if (S.result) totals=totals.map((v,p)=>v+S.result.scores[p]);
@@ -517,12 +518,12 @@ if (typeof module !== 'undefined') module.exports = Tarot;
     const fill = () => { panel.innerHTML = `<h2>${esc(T.rules)}</h2>${OPTS.map((o) => (o.values ? `<label class="opt"><span>${esc(o.label)}${o.note ? `<small>${esc(o.note)}</small>` : ''}</span><select data-o="${o.id}">${o.values.map((v, i) => `<option value="${v}"${String(rules[o.id]) === String(v) ? ' selected' : ''}>${esc(o.names?.[i] ?? v)}</option>`).join('')}</select></label>` : `<label class="opt"><input type="checkbox" data-o="${o.id}"${rules[o.id] ? ' checked' : ''}> <span>${esc(o.label)}${o.note ? `<small>${esc(o.note)}</small>` : ''}</span></label>`)).join('')}<p class="credit">${pack.credit}</p><p class="note">${esc(T.rulesNote)}</p><button type="button" class="done">${esc(T.done)}</button>`; };
     $('rules').onclick = () => { fill(); panel.showModal(); };
     panel.addEventListener('click', (ev) => { if (ev.target === panel || ev.target.closest('.done')) panel.close(); });
-    panel.addEventListener('change', (ev) => { const o = ev.target.dataset.o; if (!o) return; rules[o] = ev.target.type === 'checkbox' ? ev.target.checked : Number(ev.target.value); try { localStorage.setItem(RKEY, JSON.stringify(rules)); } catch { /* private window */ } });
+    panel.addEventListener('change', (ev) => { const o = ev.target.dataset.o; if (!o) return; rules[o] = ev.target.type === 'checkbox' ? ev.target.checked : Number(ev.target.value); try { Soli.store.setItem(RKEY, JSON.stringify(rules)); } catch { /* private window */ } });
   }
   const paint = () => { for (const k in look) root.dataset[k] = look[k]; }; paint();
   const sty = $('sty');
   sty.innerHTML = Object.entries({ table: ['green', 'blue', 'wine', 'night'], back: ['red', 'blue', 'green', 'black'], cards: ['classic', 'big'] }).map(([k, v]) => `<div data-row="${k}">${v.map((x) => `<button type="button" class="sw sw-${k}" data-k="${k}" data-v="${x}" aria-label="${k}: ${x}"></button>`).join('')}</div>`).join('');
-  sty.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === sty) sty.close(); return; } look[b.dataset.k] = b.dataset.v; try { localStorage.setItem('solicards-look', JSON.stringify(look)); } catch { /* private window */ } paint(); };
+  sty.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === sty) sty.close(); return; } look[b.dataset.k] = b.dataset.v; try { Soli.store.setItem('solicards-look', JSON.stringify(look)); } catch { /* private window */ } paint(); };
   $('style').onclick = () => sty.showModal();
 
   sty.classList.add('tarotStyle');
