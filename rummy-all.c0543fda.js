@@ -557,11 +557,11 @@ var Rummy = (() => {
   }
   // German Rommé with exposed melds. In a short set the joker has a rank but no fixed suit.
   const penalty = (c) => wild(c) ? 20 : value(c);
-  function figures(h) {
+  function figures(h, polish = false) {
     const n = h.length, real = h.filter((c) => !wild(c)), js = h.filter(wild), out = [];
-    if (n < 3 || n > 13 || real.length < js.length || new Set(real.map(face)).size !== real.length) return out;
+    if (n < 3 || n > 13 || real.length + Number(polish) < js.length || new Set(real.map(face)).size !== real.length) return out;
     const r = rk(real[0]), s = su(real[0]);
-    if (n <= 4 && real.every((c) => rk(c) === r)) {
+    if (n <= 4 && real.length >= 2 && real.every((c) => rk(c) === r)) {
       const missing = range(4).map((k) => 13 * k + r).filter((x) => !real.some((c) => face(c) === x));
       const as = Object.fromEntries(js.map((j, i) => [j, missing[i]]));
       return [{ cards: h.slice(), set: true, as, points: n * value(real[0]) }];
@@ -787,6 +787,306 @@ var Rummy = (() => {
       return { type: 'discard', c: discard };
     }
     return { spec, start, play, choose, canTake, discards, check, additions, next, minimum };
+  }
+
+  // Remik tradycyjny and Žolíky (Polish and Czech Wikipedia). Both need a
+  // natural run, but only Remik declares a suit in a three-card group.
+  function localGame(polish) {
+    const price = (c) => wild(c) ? polish ? 25 : 50 : polish ? value(c) : Math.min(10,value(c));
+    function meld(h) {
+      if (new Set(h).size !== h.length || (!polish && h.filter(wild).length > 1)) return [];
+      const list = figures(h,polish);
+      if (!polish) return list.map((m) => ({ ...m, points: sum(m.cards,(c) => price(m.as[c] ?? c)) }));
+      const m = list[0];
+      if (m?.set && h.length === 3 && h.some(wild)) {
+        const j = h.find(wild), r = rk(m.as[j]);
+        const other = range(4).map((s) => 13*s+r).find((c) => c !== m.as[j] && !h.some((x) => !wild(x) && face(x) === c));
+        list.push({ ...m, as: { [j]: other } });
+      }
+      return list.filter((m) => m.set || !m.cards.some((c,i) => wild(c) && wild(m.cards[i+1])));
+    }
+    const spec = {
+      size: 108, deal: 0, first: true, wild, polish, value: price, meld, reserve: () => 1,
+      defaults: { players: 2, opening: 51, target: 300, joker: price(104) },
+      setup(S) {
+        const n = S.active.length, first = S.active.indexOf(S.turn);
+        if (![2,3,4].includes(n)) throw RangeError('2 to 4 players');
+        S.removed = []; S.cycles = 0;
+        if (polish && n === 2) S.stock = S.stock.filter((c) => c < 52 || c === 104 || c === 105);
+        if (!polish) {
+          const cut = S.stock.splice(-3), rear = S.active[(first+n-2)%n];
+          S.hand[rear].push(...cut.filter(wild));
+          const plain = cut.filter((c) => !wild(c));
+          S.bottom = plain.shift() ?? S.stock.pop();
+          S.stock.unshift(...plain);
+        }
+        for (let k = 0; k < (polish ? 13 : 17-n); k++)
+          for (let i = 0; i < n; i++) {
+            const h = S.hand[S.active[(first+i)%n]];
+            if (h.length === k) h.push(S.stock.pop());
+          }
+        if (polish) S.pile.push(S.stock.pop());
+        else { S.hand[S.turn].push(S.stock.pop()); S.phase = 'play'; }
+      }
+    };
+    return engine({ ...spec, rules: localRules });
+  }
+  function localRules(spec, start, next, hand) {
+    const { polish, meld, value } = spec, opened = (S) => S.open[S.turn];
+    const ready = (S) => polish || S.turns >= 3*S.active.length;
+    const legal = (S,a) => opened(S) || (a.pure && a.points >= S.o.opening);
+    const clean = (h) => h.some((c) => !wild(c) && rk(c) !== 12 &&
+          h.some((x) => !wild(x) && face(x) === su(c)*13 + (rk(c)+1)%13) &&
+          h.some((x) => !wild(x) && face(x) === su(c)*13 + (rk(c)+2)%13));
+    // Walk the first remaining natural card, either skipping it or using
+    // it in one meld. Identical jokers are allocated only on the winning path.
+    function search(S,h,must = -1,selected = false,close = false,exclude = 0) {
+      const js = h.filter(wild), buckets = range(17).map(() => []), list = h.map(() => []);
+      if (wild(must)) js.sort((a,b) => (b === must)-(a === must));
+      let mask = 0;
+      h.forEach((c,i) => {
+        if (wild(c)) return;
+        buckets[rk(c)].push(i); buckets[13+su(c)].push(i); mask |= 1 << i;
+      });
+      const limit = h.length - !selected, max = polish ? js.length : Math.min(js.length,1);
+      const min = Math.max(1,3-max), need = !opened(S);
+      if (!selected && need && !clean(h)) return;
+      for (const [k,b] of buckets.entries()) {
+        if (b.length < min) continue;
+        const a = [];
+        function collect(from,bits,first) {
+          if (a.length >= min && bits !== exclude) for (let j = Math.max(0,3-a.length); j <= Math.min(max,limit-a.length); j++) {
+            if (k < 13 && (a.length < 2 || a.length+j > 4)) continue;
+            const m = meld(a.concat(js.slice(0,j)))[0];
+            if (m) list[first].push({ m, bits, j });
+          }
+          if (a.length === limit) return;
+          for (let i = from; i < b.length; i++) {
+            const c = h[b[i]];
+            if (a.some((x) => face(x) === face(c))) continue;
+            a.push(c); collect(i+1,bits | (1 << b[i]),first ?? b[i]); a.pop();
+          }
+        }
+        collect(0,0);
+      }
+      const memo = new Map(), path = [];
+      let best, high = 0;
+      function visit(left,w,n,points,pure) {
+        const key = left + (w + 8*pure + 16*n) * (1 << h.length);
+        if (memo.get(key) >= points) return;
+        memo.set(key,points);
+        if (!left) {
+          if ((selected || close) && n !== limit || (wild(must) && !w)) return;
+          if (!selected && need && (!pure || points < S.o.opening)) return;
+          const score = n*1000 + points + (selected && need && pure ? 500 : 0);
+          if (score > high) { high = score; best = { path: path.slice(), count: n, points, pure }; }
+          return;
+        }
+        const i = 31-Math.clz32(left & -left);
+        for (const g of list[i]) {
+          if ((g.bits & left) !== g.bits || w+g.j > js.length || n+g.m.cards.length > limit) continue;
+          path.push(g);
+          visit(left ^ g.bits,w+g.j,n+g.m.cards.length,points+g.m.points,pure || (!g.m.set && !g.j));
+          path.pop();
+        }
+        if (!selected && h[i] !== must) visit(left ^ (1 << i),w,n,points,pure);
+      }
+      visit(mask,0,0,0,false);
+      if (!best) return;
+      let used = 0;
+      const sets = best.path.map(({m,j}) => {
+        if (!j) return m;
+        const group = meld(m.cards.filter((c) => !wild(c)).concat(js.slice(used,used+j)))[0];
+        used += j; return group;
+      });
+      return { sets, points: best.points, pure: best.pure, count: best.count };
+    }
+    const best = (S,h,must = -1,close = false) => ready(S) && h.length >= 4 && search(S,h,must,false,close);
+    function check(S,pick) {
+      if (S.phase !== 'play' || !pick?.length || new Set(pick).size !== pick.length || pick.some((c) => !hand(S).includes(c))) return { error: 'invalid' };
+      if (S.must >= 0 && !pick.includes(S.must)) return { error: S.swap ? 'reuse' : 'use' };
+      const a = search(S,pick,-1,true);
+      const error = !ready(S) ? 'early' : pick.length === hand(S).length ? 'keep' : !a ? 'invalid' :
+        !opened(S) && !a.pure ? 'pure' : !legal(S,a) ? 'short' : '';
+      return error ? { error, points: a?.points, pure: a?.pure } : a;
+    }
+    const cache = new WeakMap();
+    function attach(m,c) {
+      if (!cache.has(m)) cache.set(m,[]);
+      const known = cache.get(m);
+      if (known[c]) return known[c];
+      const out = known[c] = [], h = m.cards, real = h.find((x) => !wild(x));
+      if (!wild(c) && (m.set ? rk(c) !== rk(real) : su(c) !== su(real))) return out;
+      const j = h.find((x) => wild(x) && !wild(c) && m.as[x] === face(c));
+      if (j != null && (polish || !m.set || h.length === 4)) {
+        const group = meld(h.map((x) => x === j ? c : x)).find((g) => m.set || g.lo === m.lo);
+        if (group) out.push({ group, swap: j });
+        return out;
+      }
+      for (const line of m.set ? [[...h,c]] : [[...h,c],[c,...h]]) {
+        for (const group of meld(line)) {
+          if (!m.set && !line.every((x,i) => group.cards[i] === x)) continue;
+          if ((polish || !m.set) && h.some((x) => wild(x) && group.as[x] !== m.as[x])) continue;
+          out.push({ group });
+        }
+      }
+      return out;
+    }
+    function additions(S,c,i) {
+      const m = S.table[i], h = hand(S);
+      if (!m || !opened(S) || S.phase !== 'play' || !h.includes(c) || h.length < 2 || (S.must >= 0 && (polish || c !== S.must))) return [];
+      return attach(m,c).filter(({swap,group}) => swap == null ||
+        best(S,h.map((x) => x === c ? swap : x),swap) ||
+        (!polish && S.table.some((g,k) => attach(i === k ? group : g,swap).length)));
+    }
+    // A Czech player may move a natural card into a fresh meld. Splitting
+    // a run must leave valid pieces with the same joker declarations.
+    function split(m,c) {
+      if (polish || wild(c) || !m.cards.includes(c)) return;
+      const k = m.cards.indexOf(c), parts = m.set ? [m.cards.filter((x) => x !== c)] : [m.cards.slice(0,k),m.cards.slice(k+1)].filter((h) => h.length);
+      const rest = parts.map((h) => meld(h).find((g) => h.every((x) => !wild(x) || g.as[x] === m.as[x])));
+      if (rest.every(Boolean)) return rest;
+    }
+    function borrow(S,pick,i,c) {
+      if (!opened(S) || !S.table[i] || S.phase !== 'play' || !pick?.length || pick.length >= hand(S).length ||
+          pick.some((x) => !hand(S).includes(x)) || (S.must >= 0 && !pick.includes(S.must))) return;
+      const rest = split(S.table[i],c), group = rest && meld([...pick,c])[0];
+      if (group) return { rest, group };
+    }
+    // A natural group can also be taken apart entirely, for example
+    // to turn three matching ranks into three separate suited runs.
+    function rebuild(S,pick,i) {
+      const m = S.table[i];
+      if (polish || !m || !opened(S) || S.phase !== 'play' || !pick?.length || pick.length >= hand(S).length ||
+          m.cards.some(wild) || new Set(pick).size !== pick.length || pick.some((x) => !hand(S).includes(x)) ||
+          (S.must >= 0 && !pick.includes(S.must))) return;
+      const a = search(S,[...pick,...m.cards],-1,true,false,((1 << m.cards.length)-1) << pick.length);
+      if (a && a.sets.some((g) => g.cards.some((c) => pick.includes(c)) && g.cards.some((c) => m.cards.includes(c)))) return a.sets;
+    }
+    const discards = (S) => S.phase === 'play' && S.must < 0 ? hand(S).slice() : [];
+    const bottom = (S) => !polish && S.phase === 'draw' && !opened(S) && S.bottom != null && best(S,[...hand(S),S.bottom],-1,true);
+    const canTake = (S) => S.phase === 'draw' && !!S.pile.length && (polish || opened(S) || !!best(S,[...hand(S),S.pile.at(-1)],S.pile.at(-1)));
+    function finish(S,p) {
+      const closer = hand(S).length ? -1 : p, double = polish && closer >= 0 && S.fromHand;
+      const pts = S.hand.map((h) => sum(h,(c) => wild(c) ? S.o.joker : value(c)) * (double ? 2 : 1));
+      S.totals = S.totals.map((v,i) => v+pts[i]);
+      const left = S.active.filter((i) => S.totals[i] < S.o.target);
+      S.phase = 'done'; S.result = { pts, closer, double, left: left.length ? left : S.active };
+    }
+    function play(S,a) {
+      const p = S.turn, h = hand(S), c = a.c, drop = (x) => h.splice(h.indexOf(x),1);
+      function put(m) {
+        if (polish && m.cards.length === (m.set ? 4 : 13)) S.removed.push(...m.cards);
+        else S.table.push(m);
+      }
+      if (S.phase === 'draw') {
+        if (a.type === 'bottom') {
+          const plan = bottom(S); if (!plan) return false;
+          h.push(S.bottom); delete S.bottom; S.phase = 'play';
+          return play(S,{ type: 'lay', sets: plan.sets }) && play(S,{ type: 'discard', c: h[0] });
+        }
+        if (a.type === 'take' && canTake(S)) {
+          h.push(S.pile.pop()); S.log.push([p,h.at(-1),true]);
+          if (!polish && !opened(S)) S.must = h.at(-1);
+        } else if (a.type === 'draw' && S.stock.length) h.push(S.stock.pop());
+        else return false;
+        S.phase = 'play'; return true;
+      }
+      if (S.phase !== 'play') return false;
+      if (a.type === 'lay') {
+        if (!a.sets?.length || !ready(S)) return false;
+        const pick = cards(a.sets), sets = [];
+        if (pick.length >= h.length || new Set(pick).size !== pick.length || pick.some((x) => !h.includes(x)) ||
+            (S.must >= 0 && !pick.includes(S.must))) return false;
+        for (const m of a.sets) {
+          const g = meld(m.cards).find((g) => g.lo === m.lo && g.cards.every((x) => !wild(x) || g.as[x] === m.as?.[x]));
+          if (!g) return false;
+          sets.push(g);
+        }
+        if (!opened(S) && (!sets.some((m) => !m.set && !m.cards.some(wild)) || sum(sets,(m) => m.points) < S.o.opening)) return false;
+        if (!opened(S)) S.fromHand = true;
+        S.open[p] = true; pick.forEach(drop); sets.forEach(put); S.must = -1; S.swap = false;
+      } else if (a.type === 'rebuild') {
+        const sets = rebuild(S,a.pick,a.i); if (!sets) return false;
+        S.table.splice(a.i,1,...sets); a.pick.forEach(drop); S.must = -1; S.swap = false;
+      } else if (a.type === 'borrow') {
+        const move = borrow(S,a.pick,a.i,c); if (!move) return false;
+        S.table.splice(a.i,1,...move.rest,move.group); a.pick.forEach(drop); S.must = -1; S.swap = false;
+      } else if (a.type === 'add') {
+        const opt = additions(S,c,a.i)[a.option || 0]; if (!opt) return false;
+        drop(c); S.table[a.i] = opt.group;
+        if (polish && opt.group.cards.length === (opt.group.set ? 4 : 13)) S.removed.push(...S.table.splice(a.i,1)[0].cards);
+        S.must = opt.swap ?? -1; S.swap = S.must >= 0;
+        if (S.swap) h.push(S.must);
+      } else if (a.type === 'discard' && discards(S).includes(c)) {
+        drop(c); S.pile.push(c); S.log.push([p,c,false]); S.turns++;
+        if (!S.stock.length && h.length && S.pile.length > 1) {
+          S.stock = polish ? shuffle(S.pile.splice(0,S.pile.length-1)) : S.pile.splice(0).reverse();
+          S.cycles++;
+        }
+        if (!h.length || S.cycles >= 3 || !S.stock.length || S.turns >= 500) finish(S,p);
+        else { S.turn = next(S,p); S.phase = 'draw'; S.fromHand = false; }
+      } else return false;
+      return true;
+    }
+    function choose(S,level,control = '') {
+      const h = hand(S), p = S.turn, q = next(S,p), hard = level === 3, easy = level === 1;
+      const near = S.active.some((i) => i !== p && S.hand[i].length <= 4);
+      if (S.phase === 'draw') {
+        if (bottom(S)) return { type: 'bottom' };
+        const c = S.pile.at(-1), useful = c != null && (wild(c) || h.some((x) => link(c,x) >= 3));
+        let take = useful && canTake(S) && (!easy || rand() < .4);
+        if (hard && c != null && !wild(c) && ready(S)) {
+          const plan = best(S,[...h,c],c);
+          take = !!plan || (polish && !opened(S) && h.some((x) => su(c) === su(x) && link(c,x) === 4));
+        }
+        // Break a repeated exchange of the same two discards.
+        if (S.log.slice(-6).some(([i,x,t]) => i === p && t && x === c)) take = false;
+        return { type: take ? 'take' : 'draw' };
+      }
+      const plan = best(S,h,S.must), moves = [];
+      if (opened(S)) for (const c of h) for (let i = 0; i < S.table.length; i++) {
+        const opt = additions(S,c,i)[0];
+        if (!opt) continue;
+        const a = { type: 'add', i, c };
+        if (opt.swap != null) return a;
+        moves.push(a);
+      }
+      const wait = hard && control !== 'hold' && !near && !S.table.length && plan && h.length-plan.count > 5;
+      if (plan && (S.must >= 0 || (!wait && (!easy || rand() < .65)))) return { type: 'lay', sets: plan.sets };
+      if (moves.length) return moves.find((a) => !wild(a.c)) || moves[0];
+      if (!polish && hard && opened(S) && h.length >= 3) {
+        for (const [i,m] of S.table.entries()) for (const c of m.cards) {
+          if (!split(m,c)) continue;
+          for (const x of h) for (const y of h) if (x < y && meld([x,y,c]).length) return { type: 'borrow', i, c, pick: [x,y] };
+        }
+      }
+      if (easy) return { type: 'discard', c: h[Math.floor(rand()*h.length)] };
+      const save = new Set(plan ? cards(plan.sets) : []), outs = new Map();
+      if (hard) {
+        const live = Array(52).fill(polish && S.active.length === 2 ? 1 : 2);
+        for (const c of [...h,...S.pile,...cards(S.table),...S.removed,S.bottom]) if (c != null && !wild(c)) live[face(c)]--;
+        const natural = groups(h.filter((c) => !wild(c))).map((g) => g.m);
+        const need = !opened(S) && !natural.some((m) => !m.set);
+        for (const m of natural) for (const c of m.cards) save.add(c);
+        for (const c of h) for (const x of h) if (x > c && link(c,x)) {
+          for (const m of scala.meld([c,x,104])) {
+            const gain = live[m.as]*(1+m.points/30)*(need && !m.set && control !== 'pure' ? 3 : 1);
+            for (const y of [c,x]) outs.set(y,(outs.get(y)||0)+gain);
+          }
+        }
+      }
+      let discard, low = Infinity;
+      const seen = S.log.filter(([i,,take]) => i === q && take).slice(-3);
+      for (const c of h) {
+        let cost = wild(c) ? 1000 : hard ? (outs.get(c)||0) + (save.has(c) ? 50 : 0) : h.some((x) => link(c,x) >= 3) ? 4 : 0;
+        if (hard && control !== 'watch') cost += sum(seen,([,x]) => link(c,x)) + (S.open[q] && S.table.some((m) => attach(m,c).length) ? 3 : 0);
+        cost -= value(c)*(opened(S) && near ? 1 : .15);
+        if (cost < low) { low = cost; discard = c; }
+      }
+      return { type: 'discard', c: discard };
+    }
+    return { spec, start, play, choose, check, additions, discards, canTake, bottom, ready, clean, borrow, rebuild, next };
   }
 
   // Rami (French Wikipedia, Distribution and Première pose). Two jokers in all.
@@ -1681,6 +1981,255 @@ var Rummy = (() => {
     }
     return { spec: { wild, value, bonus, team, red }, start, check, pickup, canTake, forced, minimum, frozen, canAsk, discards, choose, play };
   }
+  // Carioca (Chile). Each row gives the exact sizes of the opening games.
+  const contracts = [[3,3],[3,4],[4,4],[3,3,3],[3,3,4],[3,4,4],[4,4,4],[3,3,3,3],[13]];
+  const carioca = {
+    size: 108, deal: 12, reverse: true, wild, contracts, rules: chilean,
+    value: (c) => wild(c) ? 50 : rk(c) ? Math.min(10,rk(c)+1) : 20,
+    defaults: { players: 3, rounds: 9, move: true },
+    setup(S, prev) {
+      S.history = prev ? prev.history.slice() : [];
+      S.round = S.history.length + 1; S.need = contracts[S.round-1];
+      S.cycles = 0; S.just = false;
+    }
+  };
+  function chilean(spec, start, next, hand) {
+    const { value } = spec, royal = (S) => S.round === 9;
+    const count = (S) => sum(S.need, (n) => n);
+    const canTake = (S) => S.phase === 'draw' && !!S.pile.length;
+    const discards = (S) => S.phase === 'play' ? hand(S).filter((c) => royal(S) || !wild(c)) : [];
+    // Each pattern has one slot per card. A trío accepts both copies of a face.
+    const patterns = { 3: [], 4: [], 13: [] };
+    for (const rank of range(13)) patterns[3].push({ set: true, rank, slots: [rank,rank,rank] });
+    for (const suit of range(4)) for (const n of [4,13]) for (let lo = 0; lo <= (n === 4 ? 10 : 0); lo++)
+      patterns[n].push({ suit, lo, slots: range(n).map((i) => 13*suit+(lo+i)%13) });
+    function group(m, line, lo = m.lo) {
+      const as = {};
+      line.forEach((c,i) => { if (wild(c)) as[c] = m.set ? m.rank : m.suit*13+(lo+i)%13; });
+      return m.set ? { set: true, rank: m.rank, cards: line, as } : { suit: m.suit, lo, cards: line, as };
+    }
+    // Assign physical cards to slots, trying a joker even if the natural could
+    // fit here: it may be needed for a different part of the same contract.
+    function opening(S,h,accept = () => true) {
+      if (h.length < count(S) || S.open[S.turn]) return;
+      const buckets = Array(65).fill(0), js = [], sets = [], candidates = {};
+      h.forEach((c,i) => {
+        if (wild(c)) js.push(i);
+        else { buckets[face(c)] |= 1<<i; buckets[52+rk(c)] |= 1<<i; }
+      });
+      for (const n of new Set(S.need)) {
+        const min = n - Number(js.length > 0 && n !== 13);
+        candidates[n] = patterns[n].filter((m) => {
+          if (!m.set) return sum(m.slots,(f) => +!!buckets[f]) >= min;
+          let b = buckets[52+m.rank];
+          for (let i = 1; i < min; i++) b &= b-1;
+          return b;
+        });
+        if (candidates[n].length < S.need.filter((x) => x === n).length) return;
+      }
+      function visit(k,used,j,from) {
+        if (k === S.need.length) {
+          if (h.length > count(S) && !h.some((c,i) => !(used & 1<<i) && !wild(c))) return;
+          if (accept(sets)) return { type: 'lay', sets: sets.slice() };
+          return;
+        }
+        const n = S.need[k], list = candidates[n], joker = j < Math.min(2,js.length) && n !== 13;
+        for (let t = from; t < list.length; t++) {
+          const m = list[t], offset = m.set ? 52 : 0;
+          const line = [];
+          function fill(pos,mask,withJ,after) {
+            if (pos === n) {
+              sets.push(group(m,line.slice()));
+              const result = visit(k+1,mask,j+Number(withJ),S.need[k+1] === n ? t+1 : 0);
+              sets.pop(); return result;
+            }
+            let available = buckets[m.slots[pos]+offset] & ~mask & (-1 << (after+1));
+            for (; available; available &= available-1) {
+              const i = 31-Math.clz32(available & -available);
+              line[pos] = h[i];
+              const found = fill(pos+1,mask | 1<<i,withJ,m.set ? i : -1);
+              if (found) return found;
+            }
+            if (joker && !withJ && (!m.set || pos === 2)) {
+              line[pos] = h[js[j]];
+              return fill(pos+1,mask | 1<<js[j],true,-1);
+            }
+          }
+          const found = fill(0,used,false,-1);
+          if (found) return found;
+        }
+      }
+      return visit(0,0,0,0);
+    }
+    function check(S,pick,accept) {
+      if (S.phase !== 'play' || pick.length !== count(S) || new Set(pick).size !== pick.length ||
+          !pick.every((c) => hand(S).includes(c))) return { error: 'invalid' };
+      // Keep the unselected cards available only for the mandatory discard.
+      if (!royal(S) && !discards(S).some((c) => !pick.includes(c))) return { error: 'keep' };
+      return opening(S,pick,accept) || { error: 'invalid' };
+    }
+    function additions(S,c,i) {
+      const m = S.table[i], h = hand(S), out = [];
+      if (S.phase !== 'play' || !S.open[S.turn] || S.just || !m || !h.includes(c) || (!h.every(wild) && !h.some((x) => x !== c && !wild(x)))) return out;
+      if (m.set) return wild(c) || rk(c) === m.rank ? [{ group: group(m,[...m.cards,c]) }] : [];
+      if (!wild(c) && su(c) !== m.suit) return out;
+      const a = m.cards, end = a.length-1;
+      for (const left of [true,false]) {
+        const r = left ? m.lo-1 : m.lo+a.length;
+        if (r < 0 || r > 13) continue;
+        const extend = (line,x) => out.push({ group: group(m,left ? [x,...line] : [...line,x],left ? r : m.lo) });
+        if (wild(c) || rk(c) === r%13) extend(a,c);
+        if (!wild(c)) a.forEach((x,k) => {
+          if (!wild(x) || m.as[x] !== face(c) || (!S.o.move && k !== (left ? 0 : end))) return;
+          const b = a.slice(); b[k] = c; extend(b,x);
+        });
+      }
+      return out;
+    }
+    function finish(S,closer) {
+      const row = S.hand.map((h) => sum(h,value));
+      S.totals = S.totals.map((v,p) => v+row[p]);
+      S.history.push({ pts: row, closer });
+      let left = S.active;
+      if (S.round === S.o.rounds) {
+        const best = Math.min(...S.totals), wins = S.active.map((p) => S.history.filter((r) => r.closer === p).length);
+        left = left.filter((p) => S.totals[p] === best);
+        const most = Math.max(...left.map((p) => wins[p]));
+        left = left.filter((p) => wins[p] === most);
+        if (left.length > 1) left = [-1];
+      }
+      S.result = { pts: row, closer, left }; S.phase = 'end';
+    }
+    function play(S,a) {
+      const p = S.turn, h = hand(S), c = a.c, drop = (x) => h.splice(h.indexOf(x),1);
+      if (S.phase === 'draw') {
+        if (a.type === 'take' && canTake(S)) { h.push(S.pile.pop()); S.log.push([p,h.at(-1),true]); }
+        else if (a.type === 'draw' && S.stock.length) h.push(S.stock.pop());
+        else return false;
+        S.phase = 'play';
+      } else if (S.phase !== 'play') return false;
+      else if (a.type === 'lay' && a.sets?.length === S.need.length) {
+        const pick = cards(a.sets), plan = check(S,pick,(sets) => sets.every((m,i) =>
+          m.cards.every((x,k) => x === a.sets[i]?.cards[k])));
+        if (!plan.sets) return false;
+        pick.forEach(drop); S.open[p] = S.just = true;
+        S.table.push(...plan.sets.map((m) => ({ ...m, owner: p })));
+        if (!h.length) finish(S,p);
+      } else if (a.type === 'add') {
+        const opt = additions(S,c,a.i)[a.option ?? 0];
+        if (!opt) return false;
+        drop(c); S.table[a.i] = { ...opt.group, owner: S.table[a.i].owner };
+        // A draw can leave only jokers. None can legally go on the pile.
+        if (!h.length) finish(S,p);
+      } else if (a.type === 'discard' && discards(S).includes(c)) {
+        drop(c); S.pile.push(c); S.log.push([p,c,false]); S.turns++; S.just = false;
+        if (!h.length) finish(S,p);
+        else if (!S.stock.length && ++S.cycles === 3) finish(S,-1);
+        else {
+          if (!S.stock.length) S.stock = shuffle(S.pile.splice(0,S.pile.length-1));
+          S.turn = next(S,p); S.phase = 'draw';
+        }
+      } else return false;
+      return true;
+    }
+    // Protect disjoint partial games. A pair of eights can't also supply the
+    // eight in a run. Equivalent copies are interchangeable until committed.
+    function protect(S,h) {
+      const masks = Array(65).fill(0);
+      h.forEach((c,i) => { if (!wild(c)) { masks[face(c)] |= 1<<i; masks[52+rk(c)] |= 1<<i; } });
+      const lists = {};
+      for (const n of new Set(S.need)) {
+        lists[n] = patterns[n].filter((m) => {
+          if (m.set) { const b = masks[52+m.rank]; return b & (b-1); }
+          return sum(m.slots,(f) => +!!masks[f]) >= 2;
+        });
+      }
+      let best = 0, keep = 0;
+      function visit(k,used,score,from) {
+        if (score > best) { best = score; keep = used; }
+        if (k === S.need.length) return;
+        const n = S.need[k], list = lists[n];
+        if (n !== S.need[k+1]) visit(k+1,used,score,0);
+        else if (S.need.includes(4) && n === 3) visit(S.need.indexOf(4),used,score,0);
+        for (let t = from; t < list.length; t++) {
+          const m = list[t]; let bits = 0, size = 0;
+          for (const f of m.slots) {
+            const b = masks[f+(m.set ? 52 : 0)] & ~(used|bits);
+            if (b) { bits |= b & -b; size++; }
+          }
+          if (size >= 2) visit(k+1,used|bits,score + (size === n ? 10 : size === 3 ? 6 : 2),S.need[k+1] === n ? t+1 : 0);
+        }
+      }
+      visit(0,0,0,0); return keep;
+    }
+    function choose(S,level,control) {
+      const p = S.turn, h = hand(S), draw = S.phase === 'draw', top = S.pile.at(-1), hard = level === 3;
+      const take = (yes) => ({ type: yes && canTake(S) ? 'take' : 'draw' });
+      const opened = S.open[p], sets = S.need.includes(3), runs = S.need.includes(4);
+      const known = new Map();
+      if (hard && control !== 'memory') for (const [q,c,took] of S.log) if (q !== p) known.set(c,took ? 1 : -1);
+      const link = (c,x) => {
+        if (wild(c) || wild(x)) return 0;
+        if (royal(S)) return su(c) === su(x) && face(c) !== face(x) ? 1 : 0;
+        if (sets && rk(c) === rk(x)) return 4;
+        if (!runs || su(c) !== su(x) || face(c) === face(x)) return 0;
+        const d = Math.abs(rk(c)-rk(x));
+        return Math.max(0,4-(!rk(c) || !rk(x) ? Math.min(d,13-d) : d));
+      };
+      const risks = [];
+      const risk = (c) => {
+        if (risks[c] != null) return risks[c];
+        let v = 0;
+        for (const [x,t] of known) v += link(c,x)*(t > 0 ? 1 : -.15);
+        return risks[c] = v;
+      };
+      if (draw && !canTake(S)) return take(false);
+      if (opened && !S.just) {
+        const a = draw ? { turn:p, table:S.table, o:S.o, open:S.open, phase:'play', hand:{ [p]:[...h,top] } } : S;
+        let best, score = -Infinity;
+        for (const c of draw ? [top] : h) for (let i = 0; i < S.table.length; i++) {
+          if (!additions(a,c,i).length) continue;
+          if (draw) return take(true);
+          const v = hard ? value(c)+risk(c) : 0;
+          if (v > score) { score = v; best = { type: 'add', i, c }; }
+        }
+        if (draw) return take(false);
+        if (best) return best;
+      }
+      const all = draw ? [...h,top] : h;
+      if (!opened) {
+        let plan = opening(S,all);
+        if (plan && draw) return take(cards(plan.sets).includes(top));
+        if (plan && hard && control !== 'safe' && !royal(S)) {
+          // Prefer to shed costly cards and avoid opening games for known pickups.
+          let best = -Infinity;
+          opening(S,h,(games) => {
+            const score = sum(games,(m) => sum(m.cards,(c) => value(c)-risk(c)));
+            if (score > best) { best = score; plan = { type: 'lay', sets: games.slice() }; }
+            return false;
+          });
+        }
+        if (plan) return plan;
+      }
+      const mask = hard && !opened && !royal(S) && control !== 'protect' ? protect(S,all) : 0;
+      const affinity = all.map((c,i) => {
+        if (opened || wild(c)) return 0;
+        if (royal(S)) return all.some((x,k) => k < i && !wild(x) && face(x) === face(c)) ? 0 :
+          new Set(all.filter((x) => !wild(x) && su(x) === su(c)).map(face)).size;
+        return sum(all,(x) => x === c ? 0 : link(c,x)) + (mask & 1<<i ? 30 : 0);
+      });
+      if (draw && (level === 1 || S.log.slice(-16).some(([q,c,t]) => p === q && !t && c === top) ||
+          (royal(S) ? affinity.at(-1) < Math.max(...affinity) : affinity.at(-1) < (hard ? 4 : 3)))) return take(false);
+      let c, low = Infinity;
+      for (const x of all) {
+        if (!royal(S) && wild(x)) continue;
+        const v = level === 1 ? rand() : affinity[all.indexOf(x)] + (hard ? risk(x)*.25 : 0) - value(x)*.08;
+        if (v < low) { low = v; c = x; }
+      }
+      return draw ? take(c !== top) : { type: 'discard', c };
+    }
+    return { spec, start, play, check, additions, discards, canTake, choose };
+  }
   // Pagat, Basic Rummy. Share Gin's partition search, including both ends of exposed runs.
   function basicRules({split,spec:{value}}) {
     const spec={value,wild:()=>false,reserve:()=>0}, hand=S=>S.hand[S.turn];
@@ -1784,7 +2333,7 @@ var Rummy = (() => {
     return {start,spec,canTake,discards,check,additions,play,choose};
   }
   const gin=ginRules();
-  return { canasta: canastaRules(), rami: engine(rami), basic:basicRules(gin), gin, romme: engine(romme), scala40: engine(scala), burraco: engine(burraco), buraco: engine(buraco), su, rk, cards, random: (f) => { rand = f; } };
+  return { remik: localGame(true), zoliky: localGame(false), carioca: engine(carioca), canasta: canastaRules(), rami: engine(rami), basic:basicRules(gin), gin, romme: engine(romme), scala40: engine(scala), burraco: engine(burraco), buraco: engine(buraco), su, rk, cards, random: (f) => { rand = f; } };
 })();
 if (typeof module === 'object') module.exports = Rummy;
 // SoliCards: rummy table. All moves, including hints and joker choices, go through rummy-rules.js.
@@ -1793,11 +2342,13 @@ if (typeof module === 'object') module.exports = Rummy;
   const $ = (id) => document.getElementById(id), cfg = JSON.parse($('cfg').textContent), G = cfg.game, T = cfg.t;
   const R = Rummy[G], { wild, meld } = R.spec, { su, rk, cards } = Rummy, pack = cfg.decks[0];
   const board = $('board'), KEY = 'solicards-' + G, RKEY = KEY + '-rules', OPTS = cfg.options;
-  const basic = G === 'basic', shared = !!R.spec.team, brazil = R.spec.brazil, romme = G === 'romme', rami = G === 'rami', gin = G === 'gin', canasta = G === 'canasta';
+  const carioca = G === 'carioca', basic = G === 'basic', shared = !!R.spec.team, brazil = R.spec.brazil, romme = G === 'romme', rami = G === 'rami', gin = G === 'gin', canasta = G === 'canasta';
+  const czech = G === 'zoliky', local = czech || G === 'remik';
   const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const read = (key, def) => { try { return JSON.parse(localStorage.getItem(key)) ?? def; } catch { return def; } };
   const write = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private window */ } };
   const rules = { ...Object.fromEntries(OPTS.map((o) => [o.id, o.def])), ...read(RKEY, {}) };
+  if (local && innerWidth > 760 && !read(RKEY)) rules.players = 3;
   const rank = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'], suit = ['♠︎','♥︎','♣︎','♦︎'];
   if (pack.letters) rank.splice(10, 3, ...pack.letters);
   const name = (c) => wild(c) ? T.joker : rank[rk(c)] + suit[su(c)];
@@ -1823,11 +2374,23 @@ if (typeof module === 'object') module.exports = Rummy;
     if (!canasta) $('piles').insertAdjacentHTML('beforeend', '<div id="pots"></div>');
     $('end').classList.add('teams');
   }
+  if (local) {
+    $('actions').insertAdjacentHTML('beforeend','<b id="count"></b>');
+    $('end').classList.add(G);
+    if (czech) {
+      $('piles').insertAdjacentHTML('afterbegin','<button id="bottom"></button>');
+      $('bottom').onclick = () => move({ type: 'bottom' });
+    }
+  }
   if (rami) {
     $('actions').insertAdjacentHTML('beforeend', '<button id="offer" hidden></button><b id="count"></b>');
     $('offer').textContent = T.offer;
     $('offer').onclick = () => { picked = R.offer(S); render(); };
     $('end').classList.add('ramiEnd');
+  }
+  if (carioca) {
+    board.insertAdjacentHTML('afterbegin','<div id="contract"></div>');
+    $('end').classList.add('cariocaEnd');
   }
   $('end').classList.add('rummyEnd');
   function layout() {
@@ -1836,14 +2399,18 @@ if (typeof module === 'object') module.exports = Rummy;
       board.style[canasta ? 'minHeight' : 'height'] = Math.max(440, room + 11) + 'px';
       board.classList.toggle('jumbo', w < 820 || look.cards === 'big'); return;
     }
-    const cw = Math.max(50, Math.min(98, w * .155, (room - 192) / 4.4));
+    const fit = local && w >= 820 ? (w-12)/(czech ? 16 : 14)-4 : 98;
+    const cw = carioca ? Math.max(50,Math.min(96,w*.14,(room-343)/2.91)) :
+      Math.max(50, Math.min(98, fit, w * .155, (room - 192) / 4.4));
     board.style.setProperty('--cw', cw + 'px'); board.style.setProperty('--ch', cw * pack.ratio + 'px');
-    board.style.height = Math.max(room, 185 + 4.4 * cw) + 'px';
+    if (carioca) board.style.minHeight = room + 'px';
+    else board.style.height = Math.max(room, 185 + 4.4 * cw) + 'px';
     board.classList.toggle('jumbo', w < 820 || look.cards === 'big');
   }
   function card(c, as = -1, extra = '', used = false, set = false) {
     const j = wild(c) || used, v = j ? as : c, show = v >= 0;
-    const corner = show ? '<b>' + rank[rk(v)] + '</b>' + (set ? '' : '<u>' + suit[su(v)] + '</u>') : '';
+    const rankTag = G === 'remik' && rank[rk(v)] === 'W' ? '<b class="walet">' : '<b>';
+    const corner = show ? rankTag + rank[rk(v)] + '</b>' + (set ? '' : '<u>' + suit[su(v)] + '</u>') : '';
     return `<span class="card up ${extra}${used && !wild(c) ? ' pin' : ''}${j ? ' joker' : ''}${show && !set && su(v) % 2 ? ' red' : ''}${fresh.includes(c) ? ' fresh' : ''}" data-c="${c}"><i class="face" style="--s:${su(c)};--r:${rk(c)}">${corner}${j ? '' : '<em>' + suit[su(c)] + '</em>'}</i></span>`;
   }
   function tell(text) { $('message').textContent = text; }
@@ -2013,6 +2580,16 @@ if (typeof module === 'object') module.exports = Rummy;
     return missing === 1 ? T.shortOne : T.short.replace('{}', missing);
   }
   function describe() {
+    if (local) {
+      if (czech && !S.turns && !picked.length) return T.first;
+      if (S.swap && !plan.sets) return T.reuse;
+      if (czech && $('melds').querySelector('.loan')) return T.loan;
+      if (czech && picked.length >= 2 && $('melds').querySelector('.lit')) return T.rebuild;
+      if (picked.length === 2) return R.ready(S) ? T.pair : T.one;
+      if (plan.sets) return plan.sets.length === 1 ? T.confirm : plan.sets.map((m) => m.points).join(' + ') + ' = ' + plan.points;
+      if (plan.error) return T[plan.error];
+      if (!picked.length && !R.ready(S)) return T.early;
+    }
     if (rami) {
       if (!S.turns && !picked.length) return T.first;
       if (S.swap && !plan.pick) return T.reuse;
@@ -2044,10 +2621,12 @@ if (typeof module === 'object') module.exports = Rummy;
   }
   function scalaTable(h) {
     $('melds').innerHTML = S.table.map((m, i) => {
-      const fits = playing() && picked.length === 1 && R.additions(S, picked[0], i).length;
-      const as = (c) => romme ? m.as[c] : m.as, loose = (romme || rami) && m.set && m.cards.length === 3;
-      const title = m.cards.map((c) => wild(c) ? (romme || rami ? T.joker : T.as) + ' ' + (loose ? rank[rk(as(c))] : label(as(c))) : label(c)).join(', ');
-      return `<button data-i="${i}" aria-label="${title}" class="${fits ? 'lit' : ''}">${m.cards.map((c) => card(c, as(c), '', false, loose && wild(c))).join('')}</button>`;
+      const rebuild = czech && picked.length >= 2 && R.rebuild(S,picked,i);
+      const fits = rebuild || playing() && picked.length === 1 && R.additions(S, picked[0], i).length;
+      const as = (c) => romme || local || carioca ? m.as[c] : m.as, loose = carioca ? m.set : (romme || rami || czech) && m.set && m.cards.length === 3;
+      const title = m.cards.map((c) => wild(c) ? (romme || rami || local || carioca ? T.joker : T.as) + ' ' + (loose ? rank[rk(as(c))] : label(as(c))) : label(c)).join(', ');
+      const loan = (c) => czech && playing() && picked.length >= 2 && R.borrow(S,picked,i,c);
+      return `<button data-i="${i}" aria-label="${title}" class="${fits ? 'lit' : ''}">${carioca ? '<small>' + T.names[m.owner] + '</small>' : ''}${m.cards.map((c) => card(c, as(c), loan(c) ? 'loan' : '', false, loose && wild(c))).join('')}</button>`;
     }).join('');
     // A computer can take several steps during a drag. Keep the captured button alive.
     if (!drag) $('hand').innerHTML = h.map((c) => `<button data-id="${c}" aria-label="${label(c)}" aria-pressed="${picked.includes(c)}" class="${c === drawn ? 'drawn' : ''}">${card(c, -1, 'mine' + (picked.includes(c) ? ' sel' : ''))}</button>`).join('');
@@ -2116,6 +2695,27 @@ if (typeof module === 'object') module.exports = Rummy;
       '<table><thead>' + row('',T.names) + '</thead><tbody>' + extra + row(T.thisHand + (R.double(S) ? ' ×2' : ''),pts) +
       (game.some(Boolean) ? row(T.gameBonus,game) + row(T.box,line) : '') + row(T.total,S.totals,'sum') + '</tbody></table>';
   }
+  function contract(text,draw) {
+    const n = S.need.reduce((a,b) => a+b), ready = S.open[0] || plan.sets;
+    let left = ready ? n : picked.length;
+    $('contract').innerHTML = '<div>' + T.round + ' ' + S.round + '/' + S.o.rounds + ' · <strong>' + T.contracts[S.round-1] + '</strong></div>' +
+      '<div aria-hidden="true">' + S.need.map((size) => '<span>' + Array.from({length:size},() => '<i' + (left-- > 0 ? ' class="full"' : '') + '></i>').join('') + '</span>').join('') + '</div>';
+    $('lay').textContent = T.open;
+    $('scoreline').innerHTML = S.totals.map((v,p) => '<span>' + T.names[p] + ' <b>' + v + '</b></span>').join('');
+    tell(text ?? (draw ? T.drawBoth : !playing() ? '' : picked.length === 1 ? describe() :
+      S.just ? T.just : S.open[0] ? picked.length ? T.one : T.after : !picked.length ? T.play :
+      ready ? T.confirm : picked.length < n ? picked.length + ' / ' + n + ' ' + T.cards : T[plan.error]));
+  }
+  function cariocaReport() {
+    const { closer } = S.result;
+    const row = (title,vals,cls = '') => '<tr class="' + cls + '"><th>' + title + '</th>' +
+      vals.map((v) => '<td>' + v + '</td>').join('') + '</tr>';
+    const line = closer < 0 ? T.blocked : closer ? T.theyClosed.replace('{}',T.names[closer]) : T.youClosed;
+    return '<p>' + line + '</p><table><thead><tr><th>' + T.round + '</th>' +
+      S.active.map((p) => '<th>' + T.names[p] + '</th>').join('') + '</tr></thead><tbody>' +
+      S.history.map((r,i) => row(T.contracts[i],r.pts,i === S.round-1 ? 'won' : '')).join('') +
+      row(T.total,S.totals,'sum') + '</tbody></table>';
+  }
   function render(text) {
     board.querySelector('.suggest')?.classList.remove('suggest');
     const h = S.hand[0], draw = mine() && (S.phase === 'draw' || (gin && S.phase === 'forced')), first = mine() && S.phase === 'first', top = S.pile.at(-1);
@@ -2126,10 +2726,18 @@ if (typeof module === 'object') module.exports = Rummy;
       $('accept').hidden = $('again').hidden = !first;
     }
     board.dataset.turn = mine() ? 'me' : ''; board.dataset.phase = S.phase;
-    $('seats').innerHTML = S.active.filter(Boolean).map((p) => `<span class="tag${S.turn === p ? ' on' : ''}">${shared && p === 2 ? T.partner : T.names[p]} · ${S.waiting?.[p].length || S.hand[p].length}${shared ? '' : ' ' + (S.hand[p].length === 1 ? T.card : T.cards)}</span>`).join('');
+    $('seats').innerHTML = S.active.filter(Boolean).map((p) => `<span class="tag${S.turn === p ? ' on' : ''}">${shared && p === 2 ? T.partner : T.names[p]} · ${S.waiting?.[p].length || S.hand[p].length}${shared || local ? '' : ' ' + (S.hand[p].length === 1 ? T.card : T.cards)}</span>`).join('');
     if (brazil) $('seats').insertAdjacentHTML('afterbegin', '<b>' + OPTS.find((o) => o.id === 'aberto').names[S.o.aberto] + '</b>');
     $('stock').innerHTML = '<span class="card"><i class="back"></i></span><small>' + T.deck + ' · ' + S.stock.length + '</small>';
-    const faceDown = (romme || (gin && !S.result?.big)) && S.result?.closer >= 0;
+    if (czech) {
+      const under = $('bottom'), close = draw && R.bottom(S);
+      under.hidden = S.bottom == null; under.disabled = !close; under.classList.toggle('lit',!!close);
+      if (!under.hidden) {
+        under.innerHTML = card(S.bottom) + '<small>' + (close ? T.close : T.under) + '</small>';
+        under.setAttribute('aria-label',(close ? T.close : T.under) + ' ' + label(S.bottom));
+      }
+    }
+    const faceDown = (romme || czech || (gin && !S.result?.big)) && S.result?.closer >= 0;
     if (shared && !canasta) openPile();
     else if (faceDown) $('pile').innerHTML = '<span class="card"><i class="back"></i></span><small>' + T.pile + '</small>';
     else $('pile').innerHTML = (top == null ? '<span class="slot"></span>' : card(top)) + '<small>' + T.pile + '</small>';
@@ -2149,9 +2757,17 @@ if (typeof module === 'object') module.exports = Rummy;
       const points = plan.points ?? picked.reduce((v,c) => v + (wild(c) ? 0 : R.spec.value(c)),0);
       $('count').textContent = !S.open[0] && playing() && S.turns ? points + ' / ' + S.o.opening : '';
     }
+    if (local) {
+      const show = !S.open[0] && playing(), clean = plan.pure ?? R.clean(picked);
+      const points = plan.points ?? picked.reduce((v,c) => v + (wild(c) ? 0 : R.spec.value(c)),0);
+      $('count').textContent = show ? points + ' / ' + S.o.opening + ' · ' + (clean ? '✓ ' : '○ ') + T.clean : '';
+      $('sort').hidden ||= show && !!plan.sets;
+    }
     if (basic) $('lay').textContent = T.lay;
     else if (shared) { $('lay').textContent = T.lay + (brazil && R.minimum(S) ? ' · ' + picked.reduce((v, c) => v + R.spec.value(c), 0) : ''); $('sort').hidden ||= !$('lay').hidden && innerWidth <= 760; }
+    else if (carioca) return contract(text,draw);
     else if (plan.sets) $('lay').textContent = (S.open[0] ? T.lay : T.open) + ' · ' + plan.points;
+    if (local && plan.sets && !S.open[0]) $('lay').textContent = T.open;
     $('scoreline').innerHTML = S.totals.map((v, i) => '<span>' + (shared ? teams()[i] : T.names[i]) + ' <b>' + v + '</b></span>').join('') +
       '<span>' + (romme ? T.round + ' <b>' + S.round + '/' + S.o.rounds + '</b>' : S.o.target ? T.target + ' <b>' + S.o.target + '</b>' : T.single) + '</span><span class="tally">' + T.wins + ' <b>' + wins[0] + '</b></span><span class="tally">' + T.losses + ' <b>' + wins[1] + '</b></span>';
     if (canasta) return canastaTable(text,draw,can);
@@ -2163,11 +2779,12 @@ if (typeof module === 'object') module.exports = Rummy;
   function ask(options, done, exchange = false) {
     if (options.length === 1) return done(0);
     prompt = document.createElement('dialog'); prompt.className = 'rules declare';
-    const ace = romme ? options.every((m) => m.cards.length === 13) : shared && options.every((m) => m.as === options[0].as);
+    const ace = romme || local ? options.every((m) => m.cards.length === 13) : shared && options.every((m) => m.as === options[0].as);
     function choice(m, i) {
+      if (carioca) return m.cards.map((c) => wild(c) ? '★' + name(m.as[c]) : name(c)).join(' ');
       if (exchange) return i ? T.append : T.exchange;
       if (ace) return m.lo ? T.high : T.low;
-      if (romme) return Object.values(m.as).map(name).join(' + ');
+      if (romme || local) return Object.values(m.as).map(name).join(' + ');
       return name(m.as) + (!shared && m.cards.length === 14 ? ' (' + (m.cards.findIndex(wild) + 1) + ')' : '');
     }
     prompt.innerHTML = '<p>' + (exchange ? T.which : ace ? T.ace : T.as) + '</p>' + options.map((m, i) => `<button data-n="${i}">${choice(m, i)}</button>`).join('') + '<button>' + T.cancel + '</button>';
@@ -2179,6 +2796,22 @@ if (typeof module === 'object') module.exports = Rummy;
     };
   }
   $('lay').onclick = () => {
+    if (carioca) {
+      const sets = plan.sets.slice();
+      function declare(k) {
+        if (k === sets.length) return move({ type: 'lay', sets });
+        const m = sets[k];
+        if (m.set || !m.cards.some(wild)) return declare(k+1);
+        const opts = [m];
+        R.check(S,picked,(games) => {
+          const g = games[k];
+          if (m.cards.every((c) => g.cards.includes(c)) && !opts.some((x) => x.lo === g.lo)) opts.push(g);
+          return false;
+        });
+        ask(opts,(i) => { sets[k] = opts[i]; declare(k+1); });
+      }
+      return declare(0);
+    }
     if (canasta) return move(plan);
     if (gin) {
       if (S.phase === 'first') return move({ type: 'pass' });
@@ -2202,6 +2835,11 @@ if (typeof module === 'object') module.exports = Rummy;
     function declare(i) {
       if (i === sets.length) return move({ type: 'lay', sets });
       const opts = sets[i].as < 0 ? [sets[i]] : meld(sets[i].cards);
+      if (local && !S.open[0]) {
+        const rest = sets.reduce((n,m,k) => i === k ? n : n + m.points,0);
+        const valid = opts.filter((m) => rest+m.points >= S.o.opening);
+        return ask(valid,(k) => { sets[i] = valid[k]; declare(i+1); });
+      }
       ask(opts, (k) => {
         sets[i] = opts[k];
         const pts = sets.reduce((n, m) => n + m.points, 0);
@@ -2222,14 +2860,21 @@ if (typeof module === 'object') module.exports = Rummy;
       const i = Number(b.dataset.i), { error, opts } = R.check(S, picked, i);
       return error ? tell(T[error]) : ask(opts, (option) => move({ type: 'add', i, c: picked, option }));
     }
+    if (carioca && S.just) return tell(T.just);
     if (!S.open[0]) return tell(T.closed);
+    if (czech && picked.length >= 2) {
+      const i = Number(b.dataset.i), el = ev.target.closest('.loan') || b.querySelector('.loan');
+      if (el) return move({ type: 'borrow', i, c: Number(el.dataset.c), pick: picked });
+      return R.rebuild(S,picked,i) ? move({ type: 'rebuild', i, pick: picked }) : tell(T.wrong);
+    }
     if (picked.length !== 1) return tell(T.one);
     const i = Number(b.dataset.i), c = picked[0], opts = R.additions(S, c, i);
     if (romme && !opts.length) {
       if (S.must >= 0) return tell(required());
       if (R.spec.attach(S.table[i], c, S.o.strict).some((a) => a.swap != null)) return tell(T.noSwap);
     }
-    if (!opts.length) return tell(S.must >= 0 ? T.use : S.hand[0].length <= R.spec.reserve(S) ? S.hand[0].length === 1 ? T.keep : T.first : T.wrong);
+    if (carioca && !opts.length) return tell(!S.hand[0].some((x) => x !== c && !wild(x)) ? T.keep : T.wrong);
+    if (!opts.length) return tell(S.must >= 0 ? local ? required() : T.use : S.hand[0].length <= R.spec.reserve(S) ? S.hand[0].length === 1 ? T.keep : T.first : T.wrong);
     ask(opts.map((a) => a.group), (option) => move({ type: 'add', i, c, option }), romme && opts[0].swap != null);
   };
   $('sort').onclick = () => { byRank = !byRank; sort(); save(); render(); };
@@ -2245,7 +2890,7 @@ if (typeof module === 'object') module.exports = Rummy;
       const offer = R.pickup(S,picked);
       return offer.error ? tell(reason(offer)) : move({ type: 'take', chosen: picked });
     }
-    if (!playing()) return R.canTake(S) ? move({ type: 'take' }) : tell((romme || rami) && S.pile.length ? T.noTake : T.drawStock);
+    if (!playing()) return R.canTake(S) ? move({ type: 'take' }) : tell((romme || rami || czech) && S.pile.length ? T.noTake : T.drawStock);
     if (picked.length !== 1) return tell(T.one);
     discard(picked[0]);
   };
@@ -2301,6 +2946,8 @@ if (typeof module === 'object') module.exports = Rummy;
     if (knocking) e = [...row.querySelectorAll('.legal')].sort((a,b) => a.dataset.leave - b.dataset.leave)[0];
     else if (canasta && a.to != null && S.table.some((m) => !m.team && m.rank === a.to))
       e = target(S.table.findIndex((m) => !m.team && m.rank === a.to));
+    else if (a.type === 'bottom') e = $('bottom');
+    else if (a.type === 'borrow') e = target(a.i);
     else if (gin) e = $(a.type === 'draw' ? 'stock' : ['take','discard'].includes(a.type) ? 'pile' : 'lay');
     else e = S.phase === 'first' ? $(a.type) : a.type === 'add' ? target(a.i) : $(a.type === 'draw' ? 'stock' : a.type === 'lay' ? 'lay' : 'pile');
     e.classList.add('suggest'); e.scrollIntoView({ block: 'nearest' });
@@ -2353,12 +3000,15 @@ if (typeof module === 'object') module.exports = Rummy;
       if (rami && a.pick) {
         fresh.push(...a.pick); key = opened ? 'laid' : 'opened'; what = points;
       } else if (a.sets) {
-        fresh.push(...cards(a.sets)); key = opened ? 'laid' : 'opened'; what = a.sets.reduce((n, m) => n + m.points, 0);
+        fresh.push(...cards(a.sets)); key = opened ? 'laid' : 'opened'; what = carioca ? '' : a.sets.reduce((n, m) => n + m.points, 0);
       } else {
         fresh.push(a.c); if (before === S.hand[p].length) key = 'replace';
       }
     }
+    if (a.type === 'borrow') fresh.push(...a.pick);
     if (a.type === 'take') what = name(S.hand[p].at(-1));
+    // Both languages use the accusative for a joker in a move announcement.
+    if (local && what === T.joker) what = what.toLowerCase() + 'a';
     if (p && !S.active.includes(0) && a.type === 'discard') fresh = [];
     if (!p) {
       picked = [];
@@ -2370,7 +3020,7 @@ if (typeof module === 'object') module.exports = Rummy;
     const call = rami && a.type === 'discard' && S.hand[p].length === 1;
     save(); render(call ? T.names[p] + ' · ' + T.called : p ? T.names[p] + ' ' + T[key].replace('{}', what) : undefined);
     if (a.type === 'lay') $('melds').scrollTop = $('melds').scrollHeight;
-    if (a.type === 'add') target(a.i).scrollIntoView({ block: 'nearest' });
+    if (a.type === 'add') target(a.i)?.scrollIntoView({ block: 'nearest' });
     next(a.type === 'discard' ? 350 : 540);
   }
   function deal(freshMatch) {
@@ -2382,14 +3032,17 @@ if (typeof module === 'object') module.exports = Rummy;
     const end = $('end'); end.querySelector('.fan').hidden = !win;
     const lost = shared && S.o.players === 4 ? T.lost : T.winner.replace('{}', T.names[left[0]]);
     $('endh').textContent = !over ? T.handEnd : win ? T.won : left[0] < 0 ? T.tie : lost;
-    if (gin) {
+    if (carioca) {
+      end.querySelector('.fan').hidden = true;
+      $('endb').innerHTML = cariocaReport();
+    } else if (gin) {
       end.querySelector('.fan').hidden = true;
       $('endb').innerHTML = ginReport();
     } else if (shared) {
       $('endb').innerHTML = report();
     } else {
       const line = S.result.sec ? T.sec : S.result.handWin ? T.handWin : closer < 0 ? T.blocked : closer === 0 ? T.youClosed : T.theyClosed.replace('{}', T.names[closer]);
-      $('endb').innerHTML = '<p>' + line + '</p><table><thead><tr><th></th><th>' + T.round + '</th><th>' + T.total + '</th></tr></thead><tbody>' +
+      $('endb').innerHTML = '<p>' + line + (S.result.double ? ' · ' + T.double : '') + '</p><table><thead><tr><th></th><th>' + T.round + '</th><th>' + T.total + '</th></tr></thead><tbody>' +
         S.hand.map((h, p) => `<tr class="sum${p === closer ? ' won' : ''}"><th>${T.names[p]}${!basic && S.o.target && !left.includes(p) ? ' · ' + T.out : ''}</th><td>${pts[p]}</td><td>${S.totals[p]}</td></tr>` +
           (h.length ? '<tr><td colspan="3"><div>' + h.map((c) => '<span>' + name(c) + '</span>').join('') + '</div></td></tr>' : '')).join('') + '</tbody></table>';
     }
@@ -2417,5 +3070,9 @@ if (typeof module === 'object') module.exports = Rummy;
   addEventListener('resize', () => { layout(); render(); });
   layout();
   const saved = read(KEY);
-  if (saved?.S) { ({ S, wins, byRank, fresh, drawn } = saved); render(); next(); } else deal(true);
+  if (saved?.S) {
+    ({ S, wins, byRank, fresh, drawn } = saved);
+    if (local && playing() && S.must >= 0) picked = [S.must];
+    render(); next();
+  } else deal(true);
 })();

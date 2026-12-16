@@ -1206,6 +1206,91 @@ var Duel = (() => {
   };
 })();
 if (typeof module === 'object') module.exports = Duel;
+// The rules keep their card ids and plain text suit signs, including in saved deals.
+// Choose pictures and translate the signs only when displaying them.
+function deckView(cfg) {
+  const localStorage = Soli.store;
+  const decks = cfg.decks?.length ? cfg.decks : [{cols:13,ratio:1.454}], key = 'solicards-deck-' + document.documentElement.lang;
+  let pack = decks.find(d => d.id === localStorage.getItem(key)) || decks[0];
+  const board = document.getElementById('board'), end = document.getElementById('end');
+  const style = document.getElementById('sty'), root = document.documentElement;
+  const symbols = ['♠︎','♥︎','♣︎','♦︎'];
+  const suit = s => (pack.suitNames || pack.suits || symbols)[s];
+  const escape = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+  function text(s) {
+    const plain = escape(s ?? '');
+    if (!pack.signs) return plain;
+    return plain.replace(/[♠♥♣♦]\uFE0E?/g, sign => {
+      const i = '♠♥♣♦'.indexOf(sign[0]);
+      const name = escape(suit(i));
+      const description = plain.includes(name) ? 'aria-hidden="true"' : `role="img" aria-label="${name}"`;
+      return `<span class="suit-sign" ${description} style="--s:${i}"></span>`;
+    });
+  }
+  function label(r,s) {
+    const rank = pack.ranks[r], name = pack.suits[s];
+    if (pack.order === 'sr') return [name, pack.lower === false ? rank : rank.toLocaleLowerCase(root.lang)].join(pack.join ?? ' ');
+    return [rank, pack.of, name].filter(Boolean).join(' ');
+  }
+  function face(element, rank, sign) {
+    const mark = text(sign);
+    element.querySelector('b').textContent = rank;
+    element.querySelector('u').innerHTML = mark;
+    element.querySelector('em').innerHTML = element.classList.contains('pic') ? escape(rank) : mark;
+  }
+  function choose(d) {
+    pack = d;
+    try { localStorage.setItem(key,d.id); } catch { /* private window */ }
+  }
+  function dress() {
+    root.style.setProperty('--back', `url(${pack.back || '/img/back.svg'})`);
+    for (const e of [board,end,style]) {
+      e.style.setProperty('--ratio',pack.ratio);
+      e.style.setProperty('--cols',pack.cols);
+      if (pack.signs) e.style.setProperty('--signs', `url(/img/${pack.signs}.svg)`);
+      else e.style.removeProperty('--signs');
+    }
+    style.classList.toggle('indexed',!!pack.small);
+    if (pack.small) {
+      style.style.setProperty('--classic', `url(${pack.src})`);
+      style.style.setProperty('--large', `url(${pack.small})`);
+    }
+    for (const b of style.querySelectorAll('[data-deck]')) b.setAttribute('aria-pressed', b.dataset.deck === pack.id);
+    // The German instructions use different nouns and articles for the two packs.
+    for (const e of document.querySelectorAll('[data-deck-copy]')) {
+      e.dataset.original ??= e.textContent;
+      e.textContent = cfg.deckCopy?.[pack.signs]?.[e.dataset.deckCopy] || e.dataset.original;
+    }
+  }
+  function source(cw) {
+    const small = pack.small && (cw < 84 || innerWidth <= 900 || root.dataset.cards === 'big');
+    if (pack.letters && innerWidth <= 900) return pack.src.replace('.webp','-s.webp');
+    return small ? pack.small : pack.src;
+  }
+  function layout(cw, jumbo) {
+    const src = source(cw);
+    for (const e of [board,end]) {
+      if (src && (!pack.letters || pack !== decks[0])) e.style.setProperty('--deck', `url(${src})`);
+      else e.style.removeProperty('--deck');
+    }
+    board.classList.toggle('jumbo', !pack.small && jumbo);
+  }
+  function palette(change) {
+    if (decks.length < 2 || !decks.some(d => d.signs)) return;
+    const row = document.createElement('div');
+    row.className = 'deck-choices';
+    for (const d of decks) {
+      const button = document.createElement('button');
+      button.type = 'button'; button.dataset.deck = d.id;
+      button.setAttribute('aria-pressed',pack === d);
+      button.innerHTML = `<i class="mini" style="--deck:url(${d.src || '/img/cards.webp'});--cols:${d.cols};--ratio:${d.ratio};--r:0;--s:1"></i>${escape(d.name)}`;
+      button.onclick = ev => { ev.stopPropagation(); choose(d); change(d); };
+      row.append(button);
+    }
+    style.prepend(row);
+  }
+  return { get pack() { return pack; }, decks, symbols, suit, text, label, face, choose, dress, source, layout, palette };
+}
 // SoliCards: Briscola and Scopa against the computer. The rules and the computer player live in duel-rules.js (the build
 // joins the two files); this part lays out the table, moves the cards and takes taps. The words come from the page (cfg.t).
 (() => {
@@ -1214,15 +1299,12 @@ if (typeof module === 'object') module.exports = Duel;
   const R = Duel[G], PY = G === 'pisyedili', AT = G === 'schnapsen', SIX = AT || G === 'santase', PILE = G === 'pisti' || G === 'xeri', DK = G === 'durak', CK = G === 'chkobba', ES = G === 'escoba', BR = G === 'brisca', BS = SIX || BR || G === 'briscola', SC = G === 'scopa' || CK || ES, SH = !!R.spec, TR = !PILE && !DK && !SC && !SH, TS = G === 'tressette', MATCH = G !== 'briscola', N = R.size || 40;
   const suit = R.suit || Duel.suit, kk = R.rank || Duel.kk, BIG = N >= 52, board = $('board'), quiet = matchMedia('(prefers-reduced-motion: reduce)').matches, KEY = `solicards-${G}`;
   const JOK = SH && N === 54 && !R.symbols, ROW = (c) => (R.row ? R.row(c) : suit(c)); // jokers (Pesten, Macao); a card's row in its picture
-  const SUIT = R.symbols || ['♠︎', '♥︎', '♣︎', '♦︎'], NAME = R.names || (BIG ? ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'] : ['A', '2', '3', '4', '5', '6', '7', 'J', 'Q', 'K']);
+  const view = deckView(cfg), SUIT = R.symbols || view.symbols, NAME = R.names || (BIG ? ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'] : ['A', '2', '3', '4', '5', '6', '7', 'J', 'Q', 'K']);
   // a card's name for screen readers, in the page's language: "Asso di denari", "Άσος καρό", "Karo as" (Turkish names the suit first)
   const label = (c) => {
     if (JOK && c >= 52) return T.joker || 'Joker';
     const r = pack?.ranks; if (!r || (r.length !== 13 && r.length !== NAME.length)) return NAME[kk(c)] + SUIT[suit(c)];
-    const rank = r.length === 13 ? r[col(c)] : r[kk(c)];
-    // Turkish "Karo as", German "Pik-Ass", Dutch "schoppenaas" name the suit first; others the rank: "Asso di denari", "Ace of spades"
-    if (pack.order === 'sr') return [pack.suits[suit(c)], pack.lower === false ? rank : rank.toLocaleLowerCase(document.documentElement.lang)].join(pack.join ?? ' ');
-    return [rank, pack.of, pack.suits[suit(c)]].filter(Boolean).join(' ') + (ES && kk(c) >= 7 ? ' = ' + (kk(c) + 1) : '');
+    return view.label(r.length === 13 ? col(c) : kk(c), suit(c)) + (ES && kk(c) >= 7 ? ' = ' + (kk(c) + 1) : '');
   };
   let S = null, level = Number(localStorage.getItem(`${KEY}-opt`)) || 2, wins = [0, 0], match = [0, 0], busy = true, gen = 0, geo = {}, art = false;
   let pending = new Set(), float = null, lift = -1, last = new Map(), told = false, swapSeen = -1;
@@ -1231,8 +1313,8 @@ if (typeof module === 'object') module.exports = Duel;
   // the first is the default) and the regional rules a player can switch on (cfg.options, used from the next game on). An
   // Italian deck is one picture of 10 columns (ace to 7, fante, cavallo, re) by 4 rows (spade, coppe, bastoni, denari); the
   // French deck is the solitaire picture of 13 columns.
-  const DECKS = cfg.decks?.length ? cfg.decks : [{ id: 'fr', cols: 13, ratio: 1.454 }], DKEY = `solicards-deck-${document.documentElement.lang}`;
-  let pack = DECKS.find((d) => d.id === localStorage.getItem(DKEY)) || DECKS[0];
+  const DECKS = view.decks, signed = DECKS.some(d => d.signs);
+  let pack = view.pack;
   if (!SIX && pack.letters) { NAME.splice(-3, 3, ...pack.letters.slice(0, 3)); NAME[0] = pack.letters[3] || 'A'; }
   const OPTS = cfg.options || [], RKEY = `${KEY}-rules`, rules = Object.fromEntries(OPTS.map((o) => [o.id, o.def]));
   if (PY) delete rules.auto; // until explicitly set, Tek follows the level
@@ -1256,19 +1338,23 @@ if (typeof module === 'object') module.exports = Duel;
     if (JOK && c >= 52) { const e = document.createElement('div'); e.className = `card joker${c === 53 ? ' red' : ''}`; e.dataset.c = c; e.innerHTML = '<i class="face"></i><i class="back"></i>'; return e; }
     const e = document.createElement('div'), pic = R.pic ? R.pic(c) : kk(c) > (BIG ? 9 : 6);
     e.className = `card${suit(c) % 2 ? ' red' : ''}${pic ? ' pic' : ''}`; e.dataset.c = c;
-    e.innerHTML = `<i class="face" style="--s:${ROW(c)}"><b>${NAME[kk(c)]}</b><u>${SUIT[suit(c)]}</u><em>${pic ? NAME[kk(c)] : SUIT[suit(c)]}</em></i><i class="back"></i>`;
+    e.innerHTML = `<i class="face" style="--s:${ROW(c)}"><b></b><u></u><em></em></i><i class="back"></i>`;
     if (ES && pic) { const v = document.createElement('small'); v.textContent = pack.ranks[kk(c)] + ' = ' + (kk(c) + 1); e.firstChild.append(v); }
     return e;
   });
   /** Puts the chosen deck on the cards (and on the fan of the winning screen). */
   function dress() {
     const it = pack.cols === 10; board.classList.toggle('italian', it);
-    for (const e of [board, $('end')]) { e.style.setProperty('--cols', pack.cols); if (pack.src && !pack.letters) e.style.setProperty('--deck', `url(${pack.src})`); else e.style.removeProperty('--deck'); }
-    // each deck has its own back: the Dal Negro cubes on Italian cards, the lattice on French ones (also in the style menu)
-    document.documentElement.style.setProperty('--back', `url(${pack.back || '/img/back.svg'})`);
+    view.dress();
     document.documentElement.toggleAttribute('data-fixedback', !!pack.fixedBack); // a back printed in its own colours (the Atlas deck)
     // Italian cards carry no corner numbers; a small number (1 to 10, ace to re) lets a fanned hand be read, as on numbered decks.
-    els.forEach((e, c) => { if (JOK && c >= 52) return e.setAttribute('aria-label', T.joker || 'Joker'); e.firstChild.style.setProperty('--r', col(c)); e.setAttribute('aria-label', label(c)); e.querySelector('.face b').textContent = it ? kk(c) + ((ES || BR) && kk(c) >= 7 ? 3 : 1) : NAME[kk(c)]; });
+    els.forEach((e, c) => {
+      if (JOK && c >= 52) return e.setAttribute('aria-label', T.joker || 'Joker');
+      e.firstChild.style.setProperty('--r', col(c));
+      e.setAttribute('aria-label', label(c));
+      const rank = it ? kk(c) + ((ES || BR) && kk(c) >= 7 ? 3 : 1) : pack.indices?.[col(c)] ?? NAME[kk(c)];
+      view.face(e, rank, SUIT[suit(c)]);
+    });
     $('end').querySelectorAll('.fan i').forEach((e) => { const [k, s2] = e.dataset.c.split(','); e.style.setProperty('--r', pack.cols === 10 && k > 9 ? k - 3 : k); e.style.setProperty('--s', s2); });
   }
   const add = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; board.append(e); return e; };
@@ -1341,7 +1427,7 @@ if (typeof module === 'object') module.exports = Duel;
     const rows = [[T.eyes,S.pts],[T.gamePoints,[w === 0 ? v : 0,w === 1 ? v : 0]],[T.game,S.round]];
     if (AT && S.o.target > 1) rows.push([T.bummerl,S.bum]);
     const line = why === 'wrong' ? T.wrong : S.closed >= 0 && w !== S.closed ? T.failed : why === 'last' ? T.last : S.note;
-    const html = '<p>'+esc(line)+'</p><table><thead><tr><th></th><th>'+esc(T.you)+'</th><th>'+esc(T.cpu)+'</th></tr></thead><tbody>'+
+    const html = '<p>'+view.text(line)+'</p><table><thead><tr><th></th><th>'+esc(T.you)+'</th><th>'+esc(T.cpu)+'</th></tr></thead><tbody>'+
       rows.map(([name,r],i) => '<tr'+(i ? ' class="sum"' : '')+'><th>'+esc(name)+'</th><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('')+'</tbody></table>';
     finish(over ? (w ? T.lost : T.won) : w < 0 ? T.draw : T.handEnd, over && !w, html, over ? T.again : T.next, () => newGame(over));
   }
@@ -1361,7 +1447,7 @@ if (typeof module === 'object') module.exports = Duel;
     const pileC = PY ? W * 0.47 : Math.max(W / 2, cw * 1.76 + g + cw * 0.72); // Pişti, Xeri: the middle pile, clear of the pack and its bottom card
     geo = { W, g, cw, ch, gy, yMid, yLow, pileX, mid, step, oppC: TR || PILE || SH ? myC : DK ? cw * 1.76 + g * 2 + free / 2 : cw * 1.1 + g + free / 2, free, myC, deck, trick, midH, pileC };
     board.style.setProperty('--cw', `${cw}px`); board.style.setProperty('--ch', `${ch}px`); board.style.height = `${yLow + ch + 6}px`;
-    board.classList.toggle('jumbo', pack.cols !== 10 && (cw < 84 || !art || look.cards === 'big'));
+    view.layout(cw, pack.cols !== 10 && (cw < 84 || !art || look.cards === 'big'));
     const at = (e, x, y) => { e.style.transform = `translate(${x}px,${y}px)`; }, pin = (e, x, y) => { e.style.left = `${x}px`; e.style.top = `${y}px`; };
     at(deckSlot, ...deck); at(pileSlot[1], pileX, 0); at(pileSlot[0], pileX, yLow);
     pin(tags[1], pileX + cw / 2, ch - 13); pin(tags[0], pileX + cw / 2, yLow + ch - 13); pin(left, deck[0] + cw / 2, deck[1] + ch - 13);
@@ -1441,6 +1527,7 @@ if (typeof module === 'object') module.exports = Duel;
       const v = put.get(c), e = els[c]; if (!v) continue;
       e.style.transform = `translate(${v.x}px,${v.y}px)${v.rot ? ' rotate(90deg)' : ''}`; e.style.zIndex = v.z;
       e.classList.toggle('up', v.up); e.classList.toggle('deep', v.deep);
+      if (signed) e.setAttribute('aria-hidden', String(!v.up));
       const mine = S.hand[0].includes(c) && !pending.has(c) && c !== float?.c; e.classList.toggle('mine', mine);
       e.classList.toggle('no', mine && (SIX || TS || DK || SH) && !busy && S.turn === 0 && !legal.has(c));
       if (SIX) {
@@ -1470,8 +1557,11 @@ if (typeof module === 'object') module.exports = Duel;
       countTag.textContent = S.hand[1].length + ' ' + T.cardsLeft;
       $('dealNo').textContent = T.deal + ' ' + S.deal + '/' + S.o.deals;
     }
-    else if (trumpTag && SH) { const st = [S.draw ? `+${S.draw}` : '', S.wait && S.waiter >= 0 ? `${T.wait} ${S.wait}` : '', S.demand >= 0 ? `${T.demand}: ${NAME[S.demand]}` : '', S.suit >= 0 ? `${T.suitNow}: ${SUIT[S.suit]}` : ''].filter(Boolean).join(' · '); trumpTag.textContent = st; trumpTag.hidden = !st; }
-    else if (trumpTag) { trumpTag.textContent = `${T.trump}: ${pack.suitNames ? pack.suitNames[suit(S.trump)] : pack.suits ? pack.suits[suit(S.trump)] : SUIT[suit(S.trump)]}`; trumpTag.style.left = `${Math.max(trumpTag.offsetWidth / 2 + 4, geo.trumpX)}px`; } // never cut off at the edge
+    else if (trumpTag && SH) { const st = [S.draw ? `+${S.draw}` : '', S.wait && S.waiter >= 0 ? `${T.wait} ${S.wait}` : '', S.demand >= 0 ? `${T.demand}: ${NAME[S.demand]}` : '', S.suit >= 0 ? `${T.suitNow}: ${SUIT[S.suit]}` : ''].filter(Boolean).join(' · '); trumpTag.innerHTML = view.text(st); trumpTag.hidden = !st; }
+    else if (trumpTag) {
+      const s = suit(S.trump);
+      trumpTag.innerHTML = view.text(T.trump + ': ' + view.suit(s) + (pack.signs ? ' ' + SUIT[s] : ''));
+      trumpTag.style.left = `${Math.max(trumpTag.offsetWidth / 2 + 4, geo.trumpX)}px`; } // never cut off at the edge
     if ($('goal')) $('goal').textContent = goal();
     if (!$('p0')) { /* Durak: only wins and losses */ } else if (!MATCH) { $('p0').textContent = R.points(S.pile[0], S.o); $('p1').textContent = R.points(S.pile[1], S.o); }
     else { $('p0').textContent = match[0]; $('p1').textContent = match[1]; }
@@ -1495,7 +1585,7 @@ if (typeof module === 'object') module.exports = Duel;
     if (SIX) { x = W/2; y = ch+16; max = W; }
     if (PY) { x = W / 2; y = yLow - 48; max = W - 8; }
     Object.assign(say.style, { left: `${x}px`, top: `${y}px`, maxWidth: `${max}px` });
-    say.textContent = text; say.classList.toggle('big', big); say.classList.toggle('low', low); say.classList.toggle('up', DK && low && !big);
+    say.dataset.message = text || ''; say.innerHTML = view.text(text); say.classList.toggle('big', big); say.classList.toggle('low', low); say.classList.toggle('up', DK && low && !big);
     if (big) { say.style.animation = 'none'; void say.offsetWidth; say.style.animation = ''; }
   }
 
@@ -1624,7 +1714,7 @@ if (typeof module === 'object') module.exports = Duel;
       closePick(true); box = document.createElement('div'); box.className = 'pick'; box.dataset.ask = '1'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', text);
       const p = document.createElement('p'); p.textContent = text; box.append(p);
       if (PY) { box.style.top = (geo.yLow - 48) + 'px'; box.classList.add(labels.length === 4 ? 'chooseSuit' : 'tek'); }
-      labels.forEach((l, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.onclick = () => { closePick(); ok(i); }; box.append(b); });
+      labels.forEach((l, i) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = view.text(l); b.onclick = () => { closePick(); ok(i); }; box.append(b); });
       if (lit) lit.classList.add('sel');
       box.style.left = `${geo.W / 2}px`; if (!PY) box.style.top = '0px'; board.append(box); box.querySelector('button').focus();
     });
@@ -1818,7 +1908,7 @@ if (typeof module === 'object') module.exports = Duel;
   // ---------- buttons ----------
   function hint() {
     if (busy || S.turn !== 0 || S.done) return;
-    if (SIX) { const m = R.choose(S,0,3); return flash([buttons[m] || els[m]]); }
+    if (SIX) { const m = R.choose(S,0,3); if (pack.signs && !buttons[m]) tell(label(m)); return flash([buttons[m] || els[m]]); }
     if (BR && R.offer(S, 0) >= 0) return flash([exchange, els[R.offer(S, 0)]]);
     if (TR) return flash([els[R.choose(S, 0, 3)]]);
     if (DK || SH) { const m = R.choose(S, 0, 3); return flash(m.c !== undefined ? [els[m.c]] : [act]); }
@@ -1841,18 +1931,18 @@ if (typeof module === 'object') module.exports = Duel;
   /** Rules and cards: the deck of the region and the regional rules, picked by the player (Lorenzo, 14 Dec). */
   const panel = $('rulesBox');
   function fillPanel() {
-    const deckRow = DECKS.length > 1 ? `<h2>${esc(T.decks)}</h2><div class="decks">${DECKS.map((d) => `<button type="button" data-deck="${d.id}"${d === pack ? ' aria-pressed="true"' : ''}><i class="mini" style="--deck:url(${d.src || '/img/cards.webp'});--cols:${d.cols};--r:0;--s:3"></i><span>${esc(d.name)}</span></button>`).join('')}</div>${pack.credit ? `<p class="credit">${esc(pack.credit)}</p>` : ''}` : '';
+    const deckRow = DECKS.length > 1 && !signed ? `<h2>${esc(T.decks)}</h2><div class="decks">${DECKS.map((d) => `<button type="button" data-deck="${d.id}"${d === pack ? ' aria-pressed="true"' : ''}><i class="mini" style="--ratio:${d.ratio};--deck:url(${d.small || d.src || '/img/cards.webp'});--cols:${d.cols};--r:0;--s:3"></i><span>${esc(d.name)}</span></button>`).join('')}</div>${pack.credit ? `<p class="credit">${esc(pack.credit)}</p>` : ''}` : '';
     const shown = OPTS.filter((o) => !o.french || pack.cols === 13);
     const ruleRows = shown.length ? `<h2>${esc(T.rules)}</h2>${shown.map((o) => (o.values ? `<label class="opt"><span>${esc(o.label)}${o.note ? `<small>${esc(o.note)}</small>` : ''}</span><select data-o="${o.id}">${o.values.map((v, i) => `<option value="${v}"${String(rules[o.id]) === String(v) ? ' selected' : ''}>${esc(o.names?.[i] ?? v)}</option>`).join('')}</select></label>` : `<label class="opt"><input type="checkbox" data-o="${o.id}"${(PY && o.id === 'auto' ? ruleSet().auto : rules[o.id] ?? (SIX && o.id === 'show' && level < 3)) ? ' checked' : ''}> <span>${esc(o.label)}${o.note ? `<small>${esc(o.note)}</small>` : ''}</span></label>`)).join('')}<p class="note">${esc(T.rulesNote)}</p>` : '';
-    panel.innerHTML = `${deckRow}${ruleRows}${(BR || ES) && pack.credit ? `<p class="credit">${esc(pack.credit)}</p>` : ''}<button type="button" class="done">${esc(T.done)}</button>`;
+    panel.innerHTML = `${deckRow}${ruleRows}${(BR || ES || signed) && pack.credit ? `<p class="credit">${esc(pack.credit)}</p>` : ''}<button type="button" class="done">${esc(T.done)}</button>`;
   }
   if (panel) {
     $('rules').onclick = () => { fillPanel(); panel.showModal(); };
     panel.addEventListener('click', (ev) => {
       if (ev.target === panel || ev.target.closest('.done')) return panel.close();
       const b = ev.target.closest('[data-deck]'); if (!b) return;
-      pack = DECKS.find((d) => d.id === b.dataset.deck) || pack; try { localStorage.setItem(DKEY, pack.id); } catch { /* private window */ }
-      art = false; loadArt(); dress(); layout(); render(); fillPanel();
+      view.choose(DECKS.find(d => d.id === b.dataset.deck));
+      changeDeck(); fillPanel();
     });
     panel.addEventListener('change', (ev) => {
       const o = ev.target.dataset.o; if (!o) return;
@@ -1866,15 +1956,23 @@ if (typeof module === 'object') module.exports = Duel;
   const root = document.documentElement, sty = $('sty'), paint = () => { for (const k in look) root.dataset[k] = look[k]; }; paint();
   sty.innerHTML = Object.entries({ table: ['green', 'blue', 'wine', 'night'], back: ['red', 'blue', 'green', 'black'], cards: ['classic', 'big'] }).map(([k, v]) => `<div data-row="${k}">${v.map((x) => `<button type="button" class="sw sw-${k}" data-k="${k}" data-v="${x}" aria-label="${k}: ${x}"></button>`).join('')}</div>`).join('');
   sty.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === sty) sty.close(); return; } look[b.dataset.k] = b.dataset.v; try { localStorage.setItem('solicards-look', JSON.stringify(look)); } catch { /* private window */ } paint(); layout(); render(); };
+  function changeDeck() {
+    pack = view.pack;
+    art = false; dress(); layout(); loadArt(); render();
+  }
+  if (signed && T.styles) {
+    $('style').setAttribute('aria-label',T.style);
+    for (const b of sty.querySelectorAll('button')) b.setAttribute('aria-label',T.styles[b.dataset.k] + ' · ' + T.styles[b.dataset.v]);
+  }
+  view.palette(changeDeck);
   $('style').onclick = () => sty.showModal();
 
   // ---------- start ----------
   let size = [innerWidth, innerHeight];
-  addEventListener('resize', () => { if (innerWidth === size[0] && Math.abs(innerHeight - size[1]) < 140) return; size = [innerWidth, innerHeight]; layout(); render(); tell(say.textContent, say.classList.contains('big')); if (box) { box.style.left = `${geo.W / 2}px`; if (PY) box.style.top = (geo.yLow - 48) + 'px'; } });
+  addEventListener('resize', () => { if (innerWidth === size[0] && Math.abs(innerHeight - size[1]) < 140) return; size = [innerWidth, innerHeight]; layout(); render(); tell(say.dataset.message, say.classList.contains('big')); if (box) { box.style.left = `${geo.W / 2}px`; if (PY) box.style.top = (geo.yLow - 48) + 'px'; } });
   const deck = new Image(); deck.onload = () => { art = true; layout(); if (S) render(); };
-  const loadArt = () => { deck.src = pack.src || getComputedStyle(root).getPropertyValue('--deck').replace(/^\s*url\(["']?|["']?\)\s*$/g, ''); };
-  loadArt(); dress();
-  layout();
+  const loadArt = () => { deck.src = view.source(geo.cw) || getComputedStyle(root).getPropertyValue('--deck').replace(/^\s*url\(["']?|["']?\)\s*$/g, ''); };
+  dress(); layout(); loadArt();
   let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* nothing saved */ }
   if (saved?.S?.g === G && Array.isArray(saved.S.hand)) {
     ({ S, wins = [0, 0], match = [0, 0] } = saved); told = true; swapSeen = S.swapped ?? -1;

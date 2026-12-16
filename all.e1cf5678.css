@@ -58,7 +58,7 @@ button:hover:not(:disabled), select:hover { background: var(--color-paper-2); } 
 .jumbo .face b { left: 6%; top: 4%; font-size: max(calc(var(--cw) * .4), 16px); letter-spacing: -.07em; } .jumbo .face u { right: 5%; top: 5%; font-size: max(calc(var(--cw) * .33), 13px); } .jumbo .face em { inset: auto 0 5%; text-align: center; font-size: calc(var(--cw) * .7); }
 .jumbo .pic .face b { left: 9%; } .jumbo .pic .face em { inset: 35% 7% 5%; font-size: 0; border-radius: 2px; background: var(--deck) calc(var(--cw) * -1.287 * (var(--r) + .166)) calc(var(--cw) * -1.871 * (var(--s) + .119)) / calc(var(--cw) * 16.73) calc(var(--cw) * 7.484); }
 .drag i { box-shadow: 0 0 0 1px var(--color-shade), 0 16px 28px var(--color-shade); } .hint i, .slot.hint { animation: glow .62s 2; } @keyframes glow { 50% { box-shadow: 0 0 0 5px var(--color-brass); } }
-#won { position: fixed; inset: 0; z-index: 900; display: grid; place-content: center; justify-items: center; gap: var(--space-md); padding: var(--space-lg); background: var(--color-veil); color: var(--color-paper); text-align: center; } #won[hidden] { display: none; } #won strong { font: 700 clamp(44px, 9vw, 84px)/1.05 var(--font-display); color: var(--color-brass); } #won p { margin: 0; font: 700 24px/1.3 var(--font-display); }
+#won { position: fixed; inset: 0; z-index: 900; display: grid; place-content: center; justify-items: center; gap: var(--space-md); padding: var(--space-lg); background: oklch(20% .04 162); color: var(--color-paper); text-align: center; } #won[hidden] { display: none; } #won strong { font: 700 clamp(44px, 9vw, 84px)/1.05 var(--font-display); color: var(--color-brass); } #won p { margin: 0; font: 700 24px/1.3 var(--font-display); }
 .fan { --w: clamp(76px, 12vw, 120px); display: flex; margin-bottom: var(--space-lg); } .fan i { width: var(--w); aspect-ratio: 260 / 378; margin-inline: calc(var(--w) * -.2); border-radius: 7px; background: var(--color-card) var(--deck) 0 calc(var(--s) * 100% / 3) / 1300% 400%; box-shadow: 0 10px 22px var(--color-shade); transform-origin: 50% 130%; transform: rotate(calc((var(--s) - 1.5) * 12deg)); animation: fan .5s var(--ease-out) backwards; animation-delay: calc(var(--s) * 80ms); } @keyframes fan { from { transform: translateY(60px); opacity: 0; } }
 .text { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-lg) var(--space-xl); padding-block: 64px var(--space-xl); } .text h2 { margin: 0 0 10px; font: 700 27px/1.2 var(--font-display); letter-spacing: -.01em; overflow-wrap: anywhere; } .text p { margin: 0; max-width: 62ch; text-wrap: pretty; }
 .more a { display: block; padding: 14px 0; border-top: 1.5px solid var(--color-rule); font: 700 22px/1.2 var(--font-display); text-decoration: none; } .more a:hover { color: var(--color-accent); text-decoration: underline; }
@@ -116,7 +116,7 @@ footer summary { list-style: none; pointer-events: none; } footer summary::-webk
 .pick p { flex-basis: 100%; margin: 0 0 4px; text-align: center; font: 700 19px/1.2 var(--font-display); }
 .pick button { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-display); font-size: 20px; } .pick button i { font: 400 15px/1 var(--font-body); color: var(--color-ink-2); font-style: normal; } .pick .r { color: var(--color-red); }
 .pick button.no { flex-basis: 100%; min-height: 40px; border-color: var(--color-rule); font: 600 16px/1 var(--font-body); color: var(--color-ink-2); }
-#end { position: fixed; inset: 0; z-index: 900; display: grid; place-content: safe center; justify-items: center; gap: var(--space-md); padding: var(--space-lg); background: oklch(20% .04 162 / .97); color: var(--color-paper); text-align: center; overflow: auto; } #end[hidden] { display: none; }
+#end { position: fixed; inset: 0; z-index: 900; display: grid; place-content: safe center; justify-items: center; gap: var(--space-md); padding: var(--space-lg); background: oklch(20% .04 162); color: var(--color-paper); text-align: center; overflow: auto; } #end[hidden] { display: none; }
 #end strong { font: 700 clamp(40px, 8vw, 76px)/1.05 var(--font-display); color: var(--color-brass); text-wrap: balance; } #end p { margin: 0; font: 700 24px/1.3 var(--font-display); }
 #end .fan[hidden] { display: none; } #end .fan i { transform: rotate(calc((var(--n) - 1.5) * 12deg)); animation-delay: calc(var(--n) * 80ms); }
 #endgo { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-paper); } #endgo:hover { background: var(--color-accent-2); }
@@ -1641,7 +1641,7 @@ body:has(.baloot) .rules :is(.opt small, .note) { font-size: 17px; }
 .rows .status { margin: 12px auto 0; }
 .rows .status[hidden], .rows #endb { display: none; }
 .rows .score { margin-top: 6px; font-size: 15px; }
-.rows #end { position: static; display: flex; flex-wrap: wrap; justify-content: center; padding: 14px; gap: 10px 20px; align-items: center; background: oklch(20% .04 162 / .97); }
+.rows #end { position: static; display: flex; flex-wrap: wrap; justify-content: center; padding: 14px; gap: 10px 20px; align-items: center; background: oklch(20% .04 162); }
 .rows #end[hidden] { display: none; }
 .rows #end strong { font-size: clamp(21px,2.4vw,31px); }
 .rowsPic { width: min(100%,92px); height: 70px; display: flex; justify-content: center; align-items: center; font-size: 23px; font-weight: 700; }
@@ -1740,3 +1740,218 @@ main:has(#install:not([hidden])) #board:not(.duel) { min-height: 48vh; }
 #install span { padding-inline: 10px; font-size: 16px; }
 #install button:last-child { font-size: 24px; }
 @media (max-width: 344px) { #preview { max-width: 100vw; margin-inline: -12px; } #cal { padding: 14px; } }
+
+/* Turkish four-seat games. Keep both corners legible in a full hand. */
+.turkish .tag { font-size: 14px; padding-inline: 7px; }
+.turkish .dealInfo { color: var(--color-brass); font: 700 20px/1.2 var(--font-display); }
+.turkish .say { font: 600 15px/1.2 var(--font-body); }
+.turkish .pick { transform: none; translate: -50% -50%; width: min(94%, 370px); gap: 6px; padding: 12px; }
+.turkish .pick button { justify-content: center; min-width: 46px; min-height: 42px; padding: 4px 8px; border-radius: var(--radius); font: 700 17px/1.1 var(--font-body); }
+.turkish .pick[data-phase=bid] { max-width: 310px; }
+.turkish .pick button[aria-label] { min-width: 21%; font-size: 26px; }
+.turkish .pick button.pen { width: 48%; font-size: 16px; }
+.turkish .pick button:disabled { background: var(--color-paper-2); opacity: .48; }
+.turkish .pick table { width: 100%; margin-bottom: 4px; border-collapse: collapse; text-align: center; font-size: 15px; }
+.turkish .pick th { text-align: left; }
+.turkish .pick :is(td,th) { padding: 3px; border-bottom: 1px solid var(--color-rule); }
+.turkish .pick td:first-of-type { background: var(--color-paper-2); font-weight: 700; }
+.turkish .pick :focus-visible { outline: 2px solid var(--color-accent); outline-offset: -4px; }
+.turkish.jumbo .overlap .face :is(b,u) { left: 0; right: auto; width: min(6.6vw,32px); text-align: center; font-size: 17px; }
+.turkish.jumbo .overlap .face u { top: 32%; font-size: 19px; }
+.turkish.jumbo .overlap .face em { display: none; }
+.turkishEnd#end { gap: 12px; padding: 10px; background: oklch(20% .04 162); }
+.turkishEnd#end tbody tr:nth-child(odd) { background: oklch(95% .02 88 / .05); }
+.turkishEnd#end strong { font-size: clamp(32px,5vw,46px); }
+.turkishEnd#end :is(th,td) { min-width: 0; font-size: 17px; line-height: 1.2; padding: 3px 12px; }
+.turkishEnd#end tr.sum:last-child td { font-size: 19px; }
+@media (max-width: 760px) {
+  .turkish .tag { font-size: 13px; padding-inline: 5px; }
+  .turkish .pick { padding: 9px; gap: 5px; }
+  .turkish .pick button { min-width: 41px; font-size: 16px; }
+  .turkish .dealInfo { font-size: 17px; }
+  .turkish + .score { gap: 3px 10px; font-size: 14px; }
+  .turkishEnd#end :is(th,td) { font-size: 15px; padding: 4px 5px; }
+  .turkishEnd#end tr.sum:last-child td { font-size: 16px; }
+}
+
+/* Carioca */
+.carioca#board { grid-template: 40px 32px minmax(84px,1fr) calc(var(--ch) + 35px) 40px 44px calc(var(--ch) + 31px) / minmax(0,1fr); }
+.carioca #contract { display: flex; justify-content: center; gap: 20px; text-align: center; font-size: 17px; }
+.carioca #contract strong { color: var(--color-brass); font: 700 21px/1.3 var(--font-display); }
+.carioca #contract div + div { margin-top: 3px; display: flex; justify-content: center; gap: 16px; }
+.carioca #contract span { display: flex; gap: 3px; }
+.carioca #contract i { width: 15px; height: 22px; background: #0002; border: 1.5px solid #fff9; border-radius: 2px; }
+.carioca #contract i.full { background: var(--color-brass); border-color: var(--color-paper); }
+.carioca #actions button, .carioca .declare button { border-radius: 4px; }
+.carioca #melds { --cw: 48px; --corner: 29px; --font: 21px; overflow: visible; gap: 10px 15px; }
+.carioca #melds .card + .card { margin-left: calc(var(--corner) - var(--cw)); }
+.carioca #melds button { margin-top: 22px; }
+.carioca #melds small { position: absolute; bottom: calc(100% + 3px); width: 100%; color: var(--color-paper); font: 600 14px/1.2 var(--font-body); }
+.carioca #melds button.lit small { bottom: calc(100% + 6px); }
+.carioca #melds .joker .face::after { font-size: 13px; }
+.carioca #piles small { white-space: nowrap; top: calc(100% + 9px); }
+.carioca .declare button { white-space: normal; max-width: 100%; line-height: 1.4; }
+.cariocaEnd#end thead th:first-child { text-align: left; }
+@media (max-width:760px) {
+  .carioca#board { grid-template-rows: 55px 30px minmax(84px,1fr) calc(var(--ch) + 35px) 36px 44px calc(var(--ch) + 31px); }
+  .carioca #contract { display: block; font-size: 15px; }
+  .carioca #contract div + div { margin-top: 6px; }
+  .carioca #contract strong { font-size: 17px; }
+  .carioca #seats .tag { padding: 5px; font-size: 13px; }
+  .carioca #melds, .carioca #melds.dense { --cw: 35px; --ch: 51px; --corner: 21px; --font: 16px; gap: 9px 13px; }
+  .carioca #melds { margin: 0 0 4px; padding-block: 4px; }
+  .cariocaEnd#end :is(td,th) { min-width: 39px; padding: 6px 4px; font-size: 15px; }
+  .cariocaEnd#end strong { font-size: 34px; }
+  .cariocaEnd#end p { font-size: 19px; }
+}
+
+/* Romanian Remi shares Okey's rack and tile dimensions. */
+.hub a[href="/ro/remi/"] .pile.across i { width: 37px; margin-inline-start: 0; }
+.hub a[href="/ro/remi/"] .pile { gap: 3px; }
+.remiro, .remiroEnd { --tile: url(/img/decks/remiro.svg); }
+.remiroStyle.okeyStyle .sw-cards[data-v] { background-image: url(/img/decks/remiro.svg) !important; }
+.remiro #rivals { justify-content: space-around; }
+.remiro #sets { max-height: none; --tw: 32px; }
+.remiro #sets #all { outline: none; }
+.remiro #sets:empty { display: flex; min-height: 48px; }
+.remiro #middle { width: min(100%,600px); gap: 12px; }
+.remiro .line { display: flex; justify-content: center; align-items: center; gap: 4px; --tw: 32px; min-height: 53px; }
+.remiro #middle .line button { padding: 3px 0 7px; }
+.remiro #middle .line button:enabled .stone { outline-offset: 0; }
+.remiro .line #row0 { rotate: 90deg; margin-inline: 8px; }
+.remiro #middle #past, .remiro #sets #all { border: 1px solid #fff9; padding: 7px; margin-inline-start: 4px; font-size: 15px; }
+.remiro #choice { --tw: 34px; width: min(94vw,630px); max-height: 85dvh; padding: 18px; text-align: center; }
+.remiro #choice > div { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 9px; margin: 16px auto; }
+.remiro #choice button:has(.stone) { display: flex; flex-wrap: wrap; gap: 1px; border: 0; padding: 4px 2px 8px; background: none; opacity: 1; }
+.remiro #choice button:enabled:has(.stone) { outline: 2px solid #b27b29; }
+.remiro #choice #row0 { rotate: 90deg; margin-inline: 9px; }
+.remiro #choice #confirm { margin-inline: 20%; }
+.remiro #actions button, .remiro #choice button { border-radius: 5px; }
+.remiroEnd .reveal { --tw: 36px; }
+.remiroEnd .reveal span { flex-wrap: wrap; justify-content: center; }
+@media (max-width: 760px) {
+  .remiro #sets, .remiro .line { --tw: 25px; }
+  .remiro #middle #past, .remiro #sets #all { font-size: 13px; padding: 7px 5px; }
+  .remiro #sets { gap: 8px; }
+  .remiro #sets button { flex-wrap: wrap; }
+  .remiro .line { min-height: 44px; gap: 3px; flex-wrap: wrap; }
+  .remiro #choice { --tw: 28px; }
+  .remiro #actions { gap: 4px; }
+  .remiro #actions button { padding: 0 7px; }
+  .remiro #message { text-wrap: balance; min-height: 40px; }
+  .remiro + .score { font-size: 14px; gap: 10px; }
+  .remiroEnd .reveal { --tw: 30px; }
+}
+
+/* Remik and Žolíky */
+.remik #actions button, .zoliky #actions button, .remik #endgo, .zoliky #endgo { border-radius: 0; }
+.remik #actions button, .zoliky #actions button { padding-inline: 10px; }
+:is(.remik,.zoliky) + .score b, #end:is(.remik,.zoliky) td { font-family: var(--font-body); }
+/* The Polish W (walet) needs more space than the other ranks on overlapping cards. */
+.remik :is(#hand,#melds) .face b.walet { font-size: min(25px, calc(var(--corner) * .72)); letter-spacing: normal; }
+.remik #count, .zoliky #count { font: 700 16px var(--font-body); }
+.remik #count:empty, .zoliky #count:empty { display: none; }
+.remik #piles, .zoliky #piles { gap: max(52px, calc(var(--cw) * .55)); }
+.remik #piles small, .zoliky #piles small { white-space: nowrap; }
+.remik #hand button[aria-pressed=true], .zoliky #hand button[aria-pressed=true] { top: -15px; }
+.remik.jumbo #hand button:not(:last-child) .joker .face, .zoliky.jumbo #hand button:not(:last-child) .joker .face { background: #ffe9a8 !important; color: var(--color-accent); }
+.remik.jumbo #hand button:not(:last-child) .joker .face::before, .zoliky.jumbo #hand button:not(:last-child) .joker .face::before { content: "★ Joker"; display: block; writing-mode: vertical-rl; text-align: center; height: 100%; font: 700 15px/var(--corner) var(--font-body); }
+.zoliky.jumbo #hand button:not(:last-child) .joker .face::before { content: "★ Žolík"; }
+.zoliky #melds .loan { pointer-events: auto; outline: 2px solid var(--color-brass); z-index: 1; }
+.zoliky #melds .loan .face { background-color: #fff3cb; }
+@media (max-width:760px) {
+  .remik #count, .zoliky #count { font-size: 14px; }
+  .remik #actions, .zoliky #actions { gap: 7px; }
+  .remik #actions button, .zoliky #actions button { font-size: 15px; padding-inline: 7px; }
+  .remik #piles small, .zoliky #piles small { font-size: 14px; }
+}
+
+/* Tysiąc */
+.tysiac .tag { transition: none; font-size: clamp(14px,1.4vw,16px); }
+.tysiac .contract, .tysiac .notice { position: absolute; left: 50%; translate: -50% -50%; white-space: pre; color: var(--color-paper); font: 700 clamp(16px,1.55vw,20px)/1.2 var(--font-body); }
+.tysiac .notice { color: var(--color-brass); }
+.tysiac .slot { translate: -50%; text-align: center; color: var(--color-paper); font-weight: 700; line-height: 1; padding-top: 0; border-style: dashed; }
+.tysiac .slot span { position: absolute; bottom: calc(100% + 8px); left: 50%; translate: -50%; white-space: nowrap; }
+.tysiac .pick { left: 50%; translate: -50% -50%; transform: none; padding: 9px; }
+.tysiac .pick[hidden] { display: none; }
+.tysiac .pick :is(button,p), .tysiac + .score b, .tysiac-end#end :is(td,p) { font-family: var(--font-body); }
+.tysiac .pick button { justify-content: center; min-width: 98px; font-size: 18px; border-radius: var(--radius); }
+.tysiac .pick button:first-of-type { background: var(--color-accent); color: var(--color-paper); border-color: var(--color-accent); }
+.tysiac .pick button.hint { outline: 4px solid var(--color-brass); }
+.tysiac.jumbo .card .face b { font-size: calc(var(--cw)*.36); }
+.tysiac.jumbo .card .face u { font-size: calc(var(--cw)*.3); }
+.tysiac-end#end { padding: 12px; }
+.tysiac-end#end strong { font-size: clamp(32px,5vw,52px); }
+.tysiac-end#end table { margin: 20px auto 0; }
+@media (max-width: 700px) {
+  .tysiac-end#end th, .tysiac-end#end td { min-width: 61px; padding: 7px 5px; font-size: 16px; }
+  .tysiac-end#end tr.sum:last-child td { font-size: 19px; }
+}
+/* Deck artwork in the palette, suit choices, announcements and score sheet. */
+.suit-sign { display: inline-block; vertical-align: -.2em; width: max(16px,1.15em); aspect-ratio: 1;
+  background: var(--signs) calc(var(--s) * 100% / 3) 0 / 400% 100% no-repeat;
+  filter: drop-shadow(0 0 1px #fffa); }
+#end .fan i { aspect-ratio: 1 / var(--ratio, 1.454); }
+.mini { aspect-ratio: 1 / var(--ratio, 1.6); }
+#sty .deck-choices button { flex: 1; min-width: 0; white-space: normal; line-height: 1.2; overflow-wrap: anywhere; display: grid; justify-items: center; gap: 8px; padding: 10px 4px; font-size: 15px; border-color: var(--color-rule); }
+#sty .deck-choices .mini { width: 46px; }
+#sty .deck-choices [aria-pressed="true"] { outline: 3px solid var(--color-brass); outline-offset: 2px; }
+#sty.indexed .sw-cards { height: calc(84px * var(--ratio)); background: white var(--classic) calc(11 * 100% / 12) 0 / 1300% 400% !important; }
+#sty.indexed .sw-cards[data-v="big"] { background-image: var(--large) !important; }
+#sty.indexed .sw-cards[data-v="big"]::after { content: none; }
+
+/* Sueca */
+.sueca .tag { font-size: 14px; padding-inline: 8px; }
+.sueca .contract { border-radius: var(--radius); }
+.sueca .turned { box-shadow: 0 0 0 3px var(--color-brass); }
+.sueca .say { font: 700 16px/1.2 var(--font-body); }
+.sueca.jumbo .mine.overlap .face :is(b,u) { inset: 5% auto auto 0; width: min(var(--step),40px); text-align: center; font-size: min(22px,calc(var(--step)*.68)); }
+.sueca.jumbo .mine.overlap .face u { top: 36%; }
+.sueca.jumbo .mine.overlap .face em { display: none; }
+.sueca + .score { gap: 4px 18px; }
+/* Croatian Bela */
+.bela .tag { font-size: 15px; }
+.bela .contract { right: 50%; translate: 50% 0; }
+.bela .say { font: 700 18px/1.2 var(--font-body); }
+.bela .played { position: absolute; left: 50%; translate: -50% -50%; color: var(--color-paper); font: 600 16px/1.2 var(--font-body); }
+.bela:has(.calling:not(:empty)) .played { visibility: hidden; }
+.bela .pick { transform: none; translate: -50% -50%; width: min(74%,330px); padding: 10px; }
+.bela .pick p { white-space: pre-line; font-size: 18px; }
+.bela .nums { display: grid; width: 100%; gap: 6px; grid-template-columns: repeat(2,1fr); }
+.bela .pick button { justify-content: center; padding: 5px; font: 700 17px/1.1 var(--font-body); min-height: 44px; }
+.bela .pick :focus-visible { outline-offset: -4px; }
+.bela .auction button:nth-child(5) { grid-column: span 2; }
+.bela .meld button:first-child { background: var(--color-accent); color: var(--color-paper); }
+.bela .calling.zvanja { top: 45% !important; left: 50% !important; border-radius: var(--radius); padding: 12px; text-align: center; font-size: 18px; line-height: 1.6; }
+.bela + .score { gap: 4px 18px; }
+@media (max-width: 760px) {
+  .bela-page .head.strip .games { column-gap: 13px; }
+  .bela .tag, .bela .contract { font-size: 14px; }
+  .bela + .score .tally { display: none; }
+}
+/* Cruce */
+.cruce .tag { font-size: 14px; padding: 5px 8px; }
+.cruce .tag.bidder { box-shadow: 0 0 0 2px var(--color-brass); }
+.cruce .contract { display: flex; align-items: center; gap: 14px; left: 50%; right: auto; translate: -50% 0; background: none; color: var(--color-paper); padding: 0; }
+.cruce .contract > span { display: flex; align-items: center; gap: 5px; }
+.cruce .contract > .tromf { background: var(--color-paper); color: var(--color-ink); padding: 4px 10px; border-radius: var(--radius); }
+.cruce .say { font: 700 17px/1.2 var(--font-body); }
+.cruce .mine[data-call]:not([data-call=""])::after { content: attr(data-call); position: absolute; left: 3px; bottom: 5px; padding: 3px 4px; background: var(--color-brass); color: var(--color-ink); border: 1px solid; border-radius: 4px; font: 700 14px/1 var(--font-body); }
+.cruce .pick { transform: none; translate: -50% -50%; width: min(81%,370px); }
+.cruce .pick .nums { display: grid; width: 100%; gap: 7px; grid-template-columns: repeat(2,1fr); }
+.cruce .pick button { justify-content: center; padding: 5px; min-height: 44px; border-radius: 4px; }
+.cruce .pick button span { font: 600 15px/1.1 var(--font-body); }
+.cruce .pick button:first-child:nth-last-child(odd) { grid-column: span 2; }
+.cruce .pick button.hint { background: var(--color-brass); }
+.cruceEnd#end { padding: 10px; }
+.cruceEnd#end table { margin: 14px auto; }
+.cruceEnd#end p { font-size: 19px; }
+.cruceEnd#end td { min-width: 62px; }
+@media (max-width: 600px) {
+  .cruce .tag { font-size: 13px; padding: 5px; }
+  .cruce .contract { font-size: 14px; gap: 8px; }
+  .cruce .contract > .tromf { padding-inline: 6px; }
+  .cruce .pick button span { font-size: 13px; }
+  .cruce .say { font-size: 15px; }
+  .cruce + .score { font-size: 14px; gap: 10px; }
+}

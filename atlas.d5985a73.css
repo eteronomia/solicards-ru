@@ -34,7 +34,7 @@
 .selection {margin-top:24px}
 .active article {display:grid;grid-template-columns:49% 1fr;min-height:480px;align-items:center;padding:40px 5% 40px 0;gap:3%;outline:none}
 .spread {display:flex;align-items:center;justify-content:center;rotate:-7deg;--w:clamp(110px,14vw,182px)}
-.spread i {width:var(--w);flex:none;aspect-ratio:1/var(--ratio);background:white var(--sheet) calc(var(--x)*100%/(var(--cols) - 1)) calc(var(--y)*100%/3)/calc(100%*var(--cols)) 400%;border-radius:7%/5%;box-shadow:0 2px 4px #25171266,0 16px 27px -8px #0007}
+.spread i {width:var(--w);flex:none;aspect-ratio:1/var(--ratio);background:white var(--sheet) calc(var(--x)*100%/(var(--cols) - 1)) calc(var(--y)*100%/3)/calc(100%*var(--cols)) calc(100%*var(--rows));border-radius:7%/5%;box-shadow:0 2px 4px #25171266,0 16px 27px -8px #0007}
 .spread i+i {margin-left:calc(-.48*var(--w))}
 .spread i:first-child {transform:translateY(10%) rotate(-16deg)}
 .spread i:nth-child(2) {position:relative}
