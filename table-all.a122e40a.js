@@ -21,7 +21,7 @@ var Table = (() => {
   const GAMES = {
     whist: { dir: 1, teams: true }, ohhell: { dir: 1, bid: true, minBid: 0 },
     batak: { dir: 3 }, king: { dir: 3 },
-    sueca: { dir: 3, teams: true },
+    jass: { dir: 3, teams: true }, sueca: { dir: 3, teams: true },
     cruce: { dir: 1, teams: true }, pinochle: { dir: 1, teams: true },
     baloot: { ...jass, dir: 3 }, euchre: { dir: 1, teams: true },
     bela: { ...jass, dir: 3 }, belot: { ...jass, dir: 3 }, belote: jass, klaverjassen: jass,
@@ -30,10 +30,11 @@ var Table = (() => {
     spades: { dir: 1, trump: 0, pass: false, bid: true, teams: true, minBid: 0 },
     callbreak: { dir: 3, trump: 0, pass: false, bid: true, teams: false, minBid: 1, mustTrump: true },
   };
-  const OPT = { cruce: { players: 4, target: 11 }, bela: { target: 1001, count: true, prefer: false }, sueca: { top: false, show: false }, whist: {target:5}, ohhell: {deals:19}, baloot: { target: 152, double: true, ashkal: false }, pinochle: { target: 1500, exchange: true, extra: true }, euchre: { target: 10, stick: false, solo: 0, british: false }, hartenjagen: { mode: 0, target: 0 }, kierki: { deals: 11 }, belot: { target: 151, capot: false }, belote: { target: 501, annonces: false, litige: true }, klaverjassen: { deals: 8, compulsory: 0, amsterdam: 0 }, hearts: { target: 100, omnibus: false, firstClean: false }, spades: { target: 500, nil: true }, callbreak: { deals: 5, strict: false } };
+  const OPT = { jass: { target: 2500, factors: true, large: true }, cruce: { players: 4, target: 11 }, bela: { target: 1001, count: true, prefer: false }, sueca: { top: false, show: false }, whist: {target:5}, ohhell: {deals:19}, baloot: { target: 152, double: true, ashkal: false }, pinochle: { target: 1500, exchange: true, extra: true }, euchre: { target: 10, stick: false, solo: 0, british: false }, hartenjagen: { mode: 0, target: 0 }, kierki: { deals: 11 }, belot: { target: 151, capot: false }, belote: { target: 501, annonces: false, litige: true }, klaverjassen: { deals: 8, compulsory: 0, amsterdam: 0 }, hearts: { target: 100, omnibus: false, firstClean: false }, spades: { target: 500, nil: true }, callbreak: { deals: 5, strict: false } };
   const nextOf = (G, p) => (p + G.dir) % 4;
   function start(game, dealer, o = {}, handNo = 0, pack) {
     const G = GAMES[game], S = { g: game, o: { ...OPT[game], ...o }, dealer, handNo, hand: [[], [], [], []], trick: [], last: [], lead: -1, turn: -1, taken: [0, 0, 0, 0], won: [[], [], [], []], bids: [-1, -1, -1, -1], broken: false, tricks: 0, phase: 'play', passDir: 0, shown: [[], [], [], []] };
+    if (game === 'jass') return chDeal(S,pack);
     if (game === 'sueca') return ptDeal(S, pack);
     if (game === 'cruce') return crDeal(S, pack);
     if (game === 'pinochle') return dealPin(S, pack);
@@ -2018,7 +2019,240 @@ var Table = (() => {
   const bela = {...game('bela'),options:hrOptions,take:hrTake,declarations:hrMelds,show:hrShow,legal:hrLegal,play:hrPlay,
     chooseTrump:hrBid,choose:hrChoose,score:hrScore,points,strength,
     over:(S,totals) => S.belot >= 0 || Math.max(...totals) >= S.o.target && totals[0] !== totals[1]};
-  return { cruce, bela, sueca, whist, ohhell, batak: turkish('batak'), king: turkish('king'), baloot, pinochle, euchre, hartenjagen: family('hartenjagen'), kierki: family('kierki'), belot, belote: jGame('belote'), klaverjassen: jGame('klaverjassen'), su, rk, pw, setRandom: (f) => { rand = f; }, hearts: game('hearts'), spades: game('spades'), callbreak: game('callbreak') };
+  // Swiss Schieber (Pagat, Schieber and Swiss Jass). Bells, shields, roses, acorns,
+  // then Obenabe and Undenufe. The first forehand deals the second hand.
+  const chDeck = full.filter(c => !rk(c) || rk(c)>=5), chSuits = [0,1,2,3], chModes = [...chSuits,4,5];
+  const chRank = (c,t) => t===5 ? 13-pw(c) : su(c)!==t ? pw(c) : rk(c)===10 ? 15 : rk(c)===8 ? 14 : pw(c);
+  function chValue(c,t) {
+    const r = rk(c);
+    if (t===5 && (!r || r===5)) return r ? 11 : 0;
+    if (t>=4 && r===7) return 8;
+    if (su(c)===t && (r===10 || r===8)) return r===10 ? 20 : 14;
+    return !r ? 11 : r===9 ? 10 : r>=10 ? r-8 : 0;
+  }
+  const chFactor = (S,t) => S.o.factors ? [2,2,1,1,3,4][t] : 1;
+  function chDeal(S,d=shuffle(chDeck.slice())) {
+    for (let i=0;i<36;i++) S.hand[(S.dealer+3-Math.floor(i/3)%4)%4].push(d[i]);
+    S.fore = S.handNo ? right(S.dealer) : S.hand.findIndex(h=>h.includes(32));
+    S.turn = S.fore; S.phase = 'trump'; S.trump = S.taker = -1;
+    S.cards = [0,0]; S.weis = [0,0]; S.stock = [0,0]; S.open = []; S.calls = [];
+    return S;
+  }
+  const chOptions = S => S.pushed ? chModes : [...chModes,-1];
+  function chTake(S,t,totals=[0,0]) {
+    if (S.phase!=='trump' || !chOptions(S).includes(t)) return false;
+    if (t<0) { S.pushed = true; S.turn ^= 2; return true; }
+    S.trump = t; S.factor = chFactor(S,t); S.taker = S.turn;
+    S.turn = S.lead = S.fore; S.phase = 'play';
+    chClaim(S,totals);
+    return true;
+  }
+  const chBeats = (c,b,t) => su(c)===su(b) ? chRank(c,t)>chRank(b,t) : su(c)===t;
+  const chBest = S => S.trick.reduce((a,b)=>chBeats(b[1],a[1],S.trump) ? b : a);
+  function chLegal(S,p) {
+    const h = S.hand[p], t = S.trump;
+    if (!S.trick.length) return h;
+    const led = su(S.trick[0][1]), same = h.filter(c=>su(c)===led);
+    if (led===t) return !same.length || same.length===1 && rk(same[0])===10 ? h : same;
+    const b = chBest(S)[1];
+    if (h.every(c=>su(c)===t)) return h;
+    return h.filter(c=>su(c)===t ? chBeats(c,b,t) : !same.length || su(c)===led);
+  }
+  // The comparison key follows Pagat's list, including runs above squares at
+  // equal points. For small Weis choose disjoint combinations, splitting long runs.
+  function chWeis(h,t,large) {
+    const all = [], down = t===5;
+    function add(cards,pts,square) {
+      const high = down ? 13-Math.min(...cards.map(pw)) : Math.max(...cards.map(pw));
+      const key = pts*1000+(square ? 0 : cards.length*100)+high*2+Number(!square && su(cards[0])===t);
+      all.push({cards,pts,key,square});
+    }
+    for (const r of range(9).map(i=>(i+5)%13)) {
+      if (!large && !(r>=9 || (down ? r===5 : !r))) continue;
+      const a = h.filter(c=>rk(c)===r);
+      if (a.length===4) add(a,r===10 ? 200 : r===8 ? 150 : 100,true);
+    }
+    for (const s of chSuits) {
+      const a = h.filter(c=>su(c)===s).sort((a,b)=>pw(a)-pw(b));
+      for (let i=0;i<a.length;i++) {
+        let j=i+1;
+        while (j<a.length && pw(a[j])===pw(a[j-1])+1) j++;
+        for (let n=j-i;n>=3;n--) {
+          add(a.slice(i,i+n),n===3 ? 20 : n===4 ? 50 : large ? 50*(n-3) : 100,false);
+          if (large) break;
+        }
+        if (large) i=j-1;
+      }
+    }
+    all.sort((a,b)=>b.key-a.key);
+    if (large) return all;
+    let best = [], total = 0;
+    function find(i,used,list,sum) {
+      if (sum>total) { best=list; total=sum; }
+      for (;i<all.length;i++) {
+        const a = all[i];
+        if (!a.cards.some(c=>used.includes(c))) find(i+1,used.concat(a.cards),list.concat(a),sum+a.pts);
+      }
+    }
+    find(0,[],[],0);
+    return best;
+  }
+  function chScore(S) {
+    const last = [0,0], extra = [0,0];
+    if (S.tricks===9) {
+      const k = S.lead%2;
+      last[k] = 5;
+      if (S.taken[k]+S.taken[k+2]===9) extra[k] = 100;
+    }
+    const pts = [0,1].map(k=>(S.cards[k]+last[k]+extra[k]+S.weis[k]+S.stock[k])*S.factor);
+    return {cards:S.cards,last,extra,weis:S.weis,stock:S.stock,pts};
+  }
+  // Auto-claim as soon as possible. On simultaneous claims count Stöck,
+  // then Weis, then the trick. Unplayed Stöck stays private until claimed.
+  function chClaim(S,totals) {
+    if (Math.max(totals[0],totals[1])+S.factor*(S.cards[0]+S.cards[1]+S.weis[0]+S.weis[1]+20+(S.tricks===9 ? 105 : 0))<S.o.target) return;
+    const t = S.trump, pair = S.hand.findIndex((h,p)=>t<4 && [11,12].every(r=>h.includes(t*13+r) || S.played?.[p].includes(t*13+r)));
+    const a = chScore(S).pts.map((v,k)=>v+totals[k]);
+    if (pair>=0 && !S.stock[pair%2] && a[pair%2]+20*S.factor>=S.o.target) {
+      S.stock[pair%2]=20; S.calls.push([pair,'stock',20]); a[pair%2]+=20*S.factor;
+    }
+    if (Math.max(...a)>=S.o.target) S.phase='done';
+  }
+  function chPlay(S,p,c,totals=[0,0]) {
+    const t = S.trump, h = S.hand[p], led = S.trick.length && su(S.trick[0][1]);
+    S.calls = []; S.played ||= [[],[],[],[]];
+    if (!S.tricks) {
+      const list = chWeis(h,t,S.o.large);
+      if (list.length && (!S.best || list[0].pts>=S.best.pts)) {
+        S.calls.push([p,'weis',list[0].pts]);
+        if (!S.best || list[0].key>S.best.key) S.best = {p,key:list[0].key,pts:list[0].pts};
+      }
+    }
+    if (su(c)===t && crMate(c)>=0 && S.played[p].includes(crMate(c)) && !S.stock[p%2]) {
+      S.stock[p%2]=20; S.calls.push([p,'stock',20]);
+    }
+    if (S.trick.length && su(c)!==led && su(c)!==t && !S.shown[p].includes(led)) S.shown[p].push(led);
+    h.splice(h.indexOf(c),1); S.played[p].push(c); S.trick.push([p,c]); S.turn=right(p);
+    if (S.trick.length<4) { chClaim(S,totals); return -1; }
+    const w = chBest(S)[0], cards = S.trick.map(x=>x[1]);
+    S.last=S.trick; S.trick=[]; S.turn=S.lead=w; S.taken[w]++; S.won[w].push(...cards); S.tricks++;
+    if (S.tricks===1 && S.best) {
+      const k = S.best.p%2;
+      for (const q of [S.best.p,S.best.p^2]) {
+        const original = S.hand[q].concat(S.played[q]);
+        for (const a of chWeis(original,t,S.o.large)) {
+          S.open.push({...a,p:q}); S.weis[k]+=a.pts;
+        }
+      }
+      const pair = [k,k+2].find(q=>[11,12].every(r=>S.open.some(a=>a.p===q && a.cards.includes(t*13+r))));
+      if (pair!=null) { S.stock[k]=20; S.calls.push([pair,'stock',20]); }
+      chClaim(S,totals);
+      if (S.phase==='done') return w;
+    }
+    S.cards[w%2]+=cards.reduce((sum,c)=>sum+chValue(c,t),0);
+    chClaim(S,totals);
+    if (S.tricks===9) S.phase='done';
+    return w;
+  }
+  function chBid(S,p,level) {
+    const h=S.hand[p];
+    if (level===1) return su(h[Math.floor(rand()*h.length)]);
+    const scores = chModes.map(t=>{
+      let n=0, power=0;
+      for (const c of h) {
+        const r=chRank(c,t);
+        if (su(c)===t) { n++; power+=r===15 ? 29 : r===14 ? 20 : r>=12 ? 9 : 4; }
+        else power+=r===(t===5 ? 8 : 13) ? 14 : r===(t===5 ? 7 : 12) ? 6 : 0;
+      }
+      if (level===2) return n*10+power;
+      const bonus=chWeis(h,t,S.o.large).reduce((v,a)=>v+a.pts,0);
+      if (t<4) power+=n*n*2+(h.includes(13*t+11) && h.includes(13*t+12) ? 20 : 0);
+      else power+=h.filter(c=>chRank(c,t)===(t===5 ? 6 : 11)).length*3+13;
+      return (power-55+bonus)*chFactor(S,t);
+    });
+    const high=Math.max(...scores);
+    return !S.pushed && high<(level===2 ? 80 : 65) ? -1 : scores.indexOf(high);
+  }
+  // Cheap policy for both medium and the rollout seats. Lead high, save
+  // trump if partner is winning, and give partner valuable discards.
+  function chQuick(h,t,p,led,b,w) {
+    let same=false, other=false;
+    for (const c of h) {
+      if (su(c)!==t) other=true;
+      if (su(c)===led && (led!==t || rk(c)!==10)) same=true;
+    }
+    let top=-Infinity, pick;
+    for (const c of h) {
+      const trump=su(c)===t, r=chRank(c,t), v=chValue(c,t);
+      if (led>=0 && (same && !trump && su(c)!==led || trump && led!==t && other && !chBeats(c,b,t))) continue;
+      const cost=r+v+Number(trump)*16;
+      const a=led<0 ? r-(trump && r<14 ? 5 : 0) : w===(p^2) ? v*2-r-Number(trump)*45 : chBeats(c,b,t) ? 90-cost : -cost;
+      if (a>top) { top=a; pick=c; }
+    }
+    return pick;
+  }
+  function chRoll(S,h,p,c) {
+    const t=S.trump, side=p%2;
+    let score=0, i=S.trick.length, points=0, led, b, w;
+    for (const [q,x] of S.trick) {
+      points+=chValue(x,t);
+      if (b==null) led=su(x);
+      if (b==null || chBeats(x,b,t)) { b=x; w=q; }
+    }
+    for (let k=S.tricks;k<9;k++) {
+      for (;i<4;i++) {
+        const a=h[p];
+        if (c==null) c=chQuick(a,t,p,i ? led : -1,b,w);
+        if (!i) led=su(c);
+        if (!i || chBeats(c,b,t)) { b=c; w=p; }
+        points+=chValue(c,t);
+        const j=a.indexOf(c); a[j]=a[a.length-1]; a.pop();
+        p=right(p); c=null;
+      }
+      if (w%2===side) score+=points+(k===8 ? 5 : 0);
+      p=w; i=points=0;
+    }
+    return score;
+  }
+  function chChoose(S,p,level) {
+    const L=chLegal(S,p), t=S.trump;
+    if (L.length===1 || level===1) return L[Math.floor(rand()*L.length)];
+    const b=S.trick.length && chBest(S);
+    const quick=chQuick(S.hand[p],t,p,b ? su(S.trick[0][1]) : -1,b[1],b[0]);
+    if (level===2) return quick;
+    // Only public information constrains the sampled hands. Cutting does
+    // not prove a void, and discarding on trump does not exclude the Puur.
+    const seen=new Set([...S.won.flat(),...S.trick.map(x=>x[1]),...S.hand[p]]);
+    const known=S.hand.map((_,q)=>q===p ? S.hand[p] : []);
+    function show(q,c) { if (!seen.has(c)) { known[q].push(c); seen.add(c); } }
+    if (!S.handNo) show(S.fore,32);
+    for (const a of S.open) for (const c of a.cards) show(a.p,c);
+    const pool=chDeck.filter(c=>!seen.has(c)), seats=chSuits.filter(q=>q!==p);
+    const allowed=pool.map(c=>seats.filter(q=>!S.shown[q].includes(su(c)) || su(c)===t && rk(c)===10));
+    const order=range(pool.length), scores=L.map(()=>0);
+    let trials=0;
+    for (let n=0;n<100 && trials<20;n++) {
+      const hands=known.map(h=>h.slice());
+      shuffle(order).sort((a,b)=>allowed[a].length-allowed[b].length);
+      let good=true;
+      for (const i of order) {
+        const a=allowed[i], slots=a.map(q=>S.hand[q].length-hands[q].length);
+        let x=rand()*slots.reduce((u,v)=>u+v,0), j=0;
+        while (j<a.length && (x-=slots[j])>=0) j++;
+        if (j===a.length) { good=false; break; }
+        hands[a[j]].push(pool[i]);
+      }
+      if (!good) continue;
+      trials++;
+      L.forEach((c,i)=>scores[i]+=chRoll(S,hands.map(h=>h.slice()),p,c));
+    }
+    scores[L.indexOf(quick)]+=0.01;
+    return L[scores.indexOf(Math.max(...scores))];
+  }
+  const schieber = { ...game('jass'), legal:chLegal, winner:S=>chBest(S)[0], play:chPlay, score:chScore, rank:chRank, value:chValue,
+    options:chOptions, factor:chFactor, take:chTake, chooseTrump:chBid, choose:chChoose, weis:chWeis, claim:chClaim };
+
+  return { jass: schieber, cruce, bela, sueca, whist, ohhell, batak: turkish('batak'), king: turkish('king'), baloot, pinochle, euchre, hartenjagen: family('hartenjagen'), kierki: family('kierki'), belot, belote: jGame('belote'), klaverjassen: jGame('klaverjassen'), su, rk, pw, setRandom: (f) => { rand = f; }, hearts: game('hearts'), spades: game('spades'), callbreak: game('callbreak') };
 })();
 if (typeof module === 'object') module.exports = Table;
 // The rules keep their card ids and plain text suit signs, including in saved deals.
@@ -2116,7 +2350,7 @@ function deckView(cfg) {
   const CR = G === 'cruce', PIN = G === 'pinochle', su = PIN ? R.suit : Table.su, { rk } = Table, TEAMS = R.spec.teams, SUIT = view.symbols, NAME = [...standard];
   let pack = view.pack;
   const OPTS = cfg.options || [], RKEY = `${KEY}-rules`;
-  const JASS = R.spec.jass, HR = G === 'bela', FR = G === 'belote', NL = G === 'klaverjassen', BG = G === 'belot', SA = G === 'baloot';
+  const CH = G === 'jass', JASS = R.spec.jass, HR = G === 'bela', FR = G === 'belote', NL = G === 'klaverjassen', BG = G === 'belot', SA = G === 'baloot';
   const OH = G === 'ohhell', WH = G === 'whist', HOME = OH || WH;
   const KING = G === 'king', TR = KING || G === 'batak';
   const PT = G === 'sueca', EU = G === 'euchre', PL = G === 'kierki', FAMILY = PL || G === 'hartenjagen';
@@ -2152,8 +2386,8 @@ function deckView(cfg) {
   }
   const add = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; board.append(e); return e; };
   const tags = SEAT.map((n) => add('span', 'tag', n)), say = add('p', 'say'), act = add('button', 'act'); say.setAttribute('aria-live', 'polite');
-  const contract = (JASS || EU || PIN || CR || PT || HOME) && add('span', 'contract'), call = JASS && add('span', 'calling');
-  if (JASS) { contract.setAttribute('aria-live', 'polite'); call.setAttribute('aria-live', 'polite'); $('end').classList.add('jass'); }
+  const contract = (CH || JASS || EU || PIN || CR || PT || HOME) && add('span', 'contract'), call = (CH || JASS) && add('span', 'calling');
+  if (CH || JASS) { contract.setAttribute('aria-live', 'polite'); call.setAttribute('aria-live', 'polite'); $('end').classList.add('jass'); }
   if (TR) { board.classList.add('turkish'); $('end').classList.add('turkishEnd'); }
   const info = (FAMILY || TR) && add('div', 'dealInfo'), grid = PL && add('div', 'lottery');
   if (FAMILY || TR) info.setAttribute('aria-live', 'polite');
@@ -2173,10 +2407,10 @@ function deckView(cfg) {
     const W = board.clientWidth, top = board.getBoundingClientRect().top + scrollY, room = Math.max(430, Soli.height() - top - (HOME ? 70 : 64)), g = Math.max(5, Math.min(12, W * 0.011));
     const pad = HR ? (W < 600 ? 238 : 162) : SA ? (W < 600 ? 246 : 214) : BG ? (W < 600 ? 246 : 184) : W < 600 ? 168 : 124;
     const pairs = TR && (S?.o || rules).mode === 1;
-    const cw = CR ? Math.max(43,Math.min(110,(W-12)/(S?.o.players < 4 ? 8.35 : 6.35),(room-180)/(3.7*pack.ratio))) : PT ? Math.max(50,Math.min(102,W/6.1,(room-105)/5.3)) : pairs ? Math.max(50, Math.min(98, (W-8)/6.4, (room-182)/(4.6*pack.ratio))) : PIN ? Math.max(52,Math.min(96,W/6.6,(room-190)/4.7)) : EU ? Math.max(50, Math.min(108, (W - 20) / 5, (room - 140) / 5.25)) : FAMILY || HOME || TR ? Math.max(50, Math.min(108, (W - 8) / 6.4, (room - 186) / (3.65 * pack.ratio))) : JASS ? Math.max(34, Math.min(108, (W - 22) / 8, (room - pad) / (3.65 * pack.ratio))) : Math.max(52, Math.min(108, (W - 2 * g) / 7.2, (room - 20) / (4.4 * pack.ratio)));
-    const ch = cw * pack.ratio, H = Math.round(CR ? Math.max(469,Math.min(room,710)) : PT ? Math.max(450,Math.min(room,680)) : PIN ? Math.max(500,Math.min(room,710)) : EU ? Math.max(470, Math.min(room, 690)) : TR ? Math.max(564,pairs ? ch*4.6+182 : ch*3.65+192) : FAMILY || HOME ? Math.max(HOME ? 470 : 510, ch * 3.65 + 186) : JASS ? ch * 3.65 + pad : Math.max(ch * 4.4, Math.min(room, ch * 4.9)));
-    const peek = Math.min(ch * 0.42, W * 0.12), cx = W / 2, cy = CR ? (H-ch*.58+18)/2 : PT ? (H-ch*.58)/2 : PIN ? (H-(W < 760 ? 160 : ch)+ch*.42+8)/2 : EU ? (H - ch * .58 + 12) / 2 : TR ? (H - ch*.58 + 48)/2 : FAMILY || HOME ? (H - ch * .58 + 68) / 2 : JASS ? ch * 1.52 + pad / 2 + 2 : G === 'hearts' ? (H - ch * .8) / 2 : ch * 0.62 + ch * 1.12;
-    geo = { W, H, g, cw, ch, cx, cy, peek: CR || PIN ? Math.min(peek,W*.075) : EU ? Math.min(peek, W * .08) : peek };
+    const cw = CH ? Math.max(54,Math.min(104,W/5.5,(room-125)/5.25)) : CR ? Math.max(43,Math.min(110,(W-12)/(S?.o.players < 4 ? 8.35 : 6.35),(room-180)/(3.7*pack.ratio))) : PT ? Math.max(50,Math.min(102,W/6.1,(room-105)/5.3)) : pairs ? Math.max(50, Math.min(98, (W-8)/6.4, (room-182)/(4.6*pack.ratio))) : PIN ? Math.max(52,Math.min(96,W/6.6,(room-190)/4.7)) : EU ? Math.max(50, Math.min(108, (W - 20) / 5, (room - 140) / 5.25)) : FAMILY || HOME || TR ? Math.max(50, Math.min(108, (W - 8) / 6.4, (room - 186) / (3.65 * pack.ratio))) : JASS ? Math.max(34, Math.min(108, (W - 22) / 8, (room - pad) / (3.65 * pack.ratio))) : Math.max(52, Math.min(108, (W - 2 * g) / 7.2, (room - 20) / (4.4 * pack.ratio)));
+    const ch = cw * pack.ratio, H = Math.round(CH ? Math.max(475,Math.min(room,730)) : CR ? Math.max(469,Math.min(room,710)) : PT ? Math.max(450,Math.min(room,680)) : PIN ? Math.max(500,Math.min(room,710)) : EU ? Math.max(470, Math.min(room, 690)) : TR ? Math.max(564,pairs ? ch*4.6+182 : ch*3.65+192) : FAMILY || HOME ? Math.max(HOME ? 470 : 510, ch * 3.65 + 186) : JASS ? ch * 3.65 + pad : Math.max(ch * 4.4, Math.min(room, ch * 4.9)));
+    const peek = Math.min(ch * 0.42, W * 0.12), cx = W / 2, cy = CH ? (H-ch*.58)/2-12 : CR ? (H-ch*.58+18)/2 : PT ? (H-ch*.58)/2 : PIN ? (H-(W < 760 ? 160 : ch)+ch*.42+8)/2 : EU ? (H - ch * .58 + 12) / 2 : TR ? (H - ch*.58 + 48)/2 : FAMILY || HOME ? (H - ch * .58 + 68) / 2 : JASS ? ch * 1.52 + pad / 2 + 2 : G === 'hearts' ? (H - ch * .8) / 2 : ch * 0.62 + ch * 1.12;
+    geo = { W, H, g, cw, ch, cx, cy, peek: CH || CR || PIN ? Math.min(peek,W*.075) : EU ? Math.min(peek, W * .08) : peek };
     board.style.setProperty('--cw', `${cw}px`); board.style.setProperty('--ch', `${ch}px`); board.style.height = `${H}px`;
     view.layout(cw, cw < 84 || (TR || PT || G === 'hearts') && look.cards === 'big' || (PIN || CR) && document.documentElement.dataset.cards === 'big');
     const pin = (e, x, y) => { e.style.left = `${x}px`; e.style.top = `${y}px`; };
@@ -2200,6 +2434,14 @@ function deckView(cfg) {
       if (info) info.style.top = (ch * .42 + 35) + 'px';
       if (PL) { grid.style.top = (ch * .42 + 94) + 'px'; grid.style.bottom = (ch + 47) + 'px'; }
       if (box) placeBox();
+    }
+    if (CH) {
+      pin(tags[0],32,H-ch-25);
+      for (let p=1;p<4;p++) pin(tags[p],W*(2*p-1)/6,ch*.42+17);
+      contract.style.bottom=(ch+10)+'px';
+      pin(call,cx,cy);
+      if (box) placeBox();
+      return;
     }
     if (JASS || EU) {
       pin(tags[0], HR ? 28 : SA ? 32 : BG ? 28 : EU ? 44 : 46, H - ch - (SA ? 34 : 26));
@@ -2251,7 +2493,7 @@ function deckView(cfg) {
     if (S) {
       if (FAMILY) describe();
       // your hand: sorted by suit then rank (ace high), fanned along the bottom; cards picked to pass sit higher
-      const order = (c) => CR ? su(c)*20+R.value(c) : PT ? c === S.up ? -1 : su(c)*10+9-R.rank(c) : PIN ? pinOrder(c) : EU && S.trump >= 0 ? R.suit(S.trump,c) * 20 + R.rank(S.trump,c) : su(c) * 20 + (rk(c) === 0 ? 13 : rk(c)), mine = [...S.hand[0]].sort((a, b) => SA ? su(b)*20 + R.strength(S,b) - su(a)*20 - R.strength(S,a) : order(a) - order(b));
+      const order = (c) => CH ? su(c)*20-R.rank(c,S.trump) : CR ? su(c)*20+R.value(c) : PT ? c === S.up ? -1 : su(c)*10+9-R.rank(c) : PIN ? pinOrder(c) : EU && S.trump >= 0 ? R.suit(S.trump,c) * 20 + R.rank(S.trump,c) : su(c) * 20 + (rk(c) === 0 ? 13 : rk(c)), mine = [...S.hand[0]].sort((a, b) => SA ? su(b)*20 + R.strength(S,b) - su(a)*20 - R.strength(S,a) : order(a) - order(b));
       const gap = PT && mine[0] === S.up && mine.length > 1 ? cw+g : 0, steps = mine.length-1-Number(!!gap);
       const sp = Math.min(cw + g, (W - cw - 8 - gap) / Math.max(1,steps)), x0 = Math.max(4, cx - (cw + gap + sp * steps) / 2);
       if (G === 'hearts' || TR || PT) mine.forEach((c, i) => els[c].classList.toggle('overlap', sp < cw && i < mine.length - 1 && (!gap || i > 0)));
@@ -2268,7 +2510,7 @@ function deckView(cfg) {
         });
       } else if (S.out !== 0) mine.forEach((c, i) => set(c, x0 + (gap && i ? gap+(i-1)*sp : i*sp), H - ch - 4 - (picks.includes(c) ? ch * 0.22 : 0), !blind, 300 + i));
       // the others: face down; left and right turned on their side and peeking in from the edges, the top one from the top edge
-      const side = (p, h) => { const span = Math.max(cw, JASS || EU || PIN || CR || TR ? ch * 2.5 : H - ch * 2.1 - ch * 0.5), step = Math.min(cw * 0.42, (span - cw) / Math.max(1, h.length - 1)), y0 = (JASS || EU || PIN || CR || TR ? cy - span / 2 : ch * 0.5) + (span - (cw + step * (h.length - 1))) / 2 + (cw - ch) / 2;
+      const side = (p, h) => { const span = Math.max(cw, CH || JASS || EU || PIN || CR || TR ? ch * 2.5 : H - ch * 2.1 - ch * 0.5), step = Math.min(cw * 0.42, (span - cw) / Math.max(1, h.length - 1)), y0 = (CH || JASS || EU || PIN || CR || TR ? cy - span / 2 : ch * 0.5) + (span - (cw + step * (h.length - 1))) / 2 + (cw - ch) / 2;
         const xc = p === 1 ? geo.peek - ch / 2 : W - geo.peek + ch / 2; h.forEach((c, i) => set(c, xc - cw / 2, y0 + i * step, false, 100 + i, 1)); };
       if (PT) {
         const open = S.hand[S.dealer].includes(S.up);
@@ -2308,6 +2550,7 @@ function deckView(cfg) {
       if (FR && S.phase === 'trump') set(S.up, cx - cw / 2, ch * 0.42 + 64, true, 400);
       // the trick: each card in front of its player
       const at = [[cx - cw / 2, cy + ch * 0.08], [cx - cw * 1.55, cy - ch * 0.5], [cx - cw / 2, cy - ch * 1.08], [cx + cw * 0.55, cy - ch * 0.5]];
+      if (CH) { at[0][1]-=ch*.06; at[2][1]+=ch*.06; }
       if (TR && S.dummy > 0) {
         const h = S.hand[S.dummy].slice().sort((a,b) => order(a)-order(b)), step = Math.min(cw+g,(W-cw-8)/Math.max(1,h.length-1));
         h.forEach((c,i) => {
@@ -2316,7 +2559,7 @@ function deckView(cfg) {
         });
         for (const a of at) a[1] += (H+ch*.42-6)/2-cy;
       }
-      (S.trick.length ? S.trick : (S.phase === 'done' && !JASS && !FAMILY && !EU && !PIN && !CR && !PT && !TR) ? [] : S.collect || []).forEach(([p, c], i) => set(c, at[p][0], at[p][1], true, 400 + i));
+      (S.trick.length ? S.trick : (S.phase === 'done' && !CH && !JASS && !FAMILY && !EU && !PIN && !CR && !PT && !TR) ? [] : S.collect || []).forEach(([p, c], i) => set(c, at[p][0], at[p][1], true, 400 + i));
       // cards already won: hidden under the winner's tag
       S.won.forEach((w, p) => w.forEach((c) => { if (!put.has(c)) set(c, [cx - cw / 2, -cw * 1.4, cx - cw / 2, W + cw * 0.4][p], [H + ch, cy, -ch * 1.6, cy][p], false, 1); }));
     }
@@ -2367,6 +2610,7 @@ function deckView(cfg) {
       } else contract.innerHTML = view.text(S?.taker >= 0 && (S.phase !== 'done' || S.collect) ? T.trump + ' ' + SUIT[S.trump] + ' · ' + SEAT[S.taker] : '');
       contract.title = SA ? contract.textContent : S?.taker >= 0 ? BG && (!pack.signs || S.trump >= 4) ? T.bids[S.trump] : pack.suits[S.trump] : '';
     }
+    if (CH && S) contract.innerHTML=S.trump<0 ? '' : view.text(chName(S.trump)+chTimes(S.trump)+' · '+SEAT[S.taker]);
     if (HOME && S) {
       const shown = OH || (!S.tricks && S.turn !== S.dealer);
       contract.textContent = (shown ? SEAT[S.dealer] + ' · ' : '') + T.trump + ' ' + (shown ? NAME[rk(S.up)] : '') + SUIT[S.trump];
@@ -2385,6 +2629,12 @@ function deckView(cfg) {
       return;
     }
     const cells = TEAMS || TR && S?.teams ? [[T.us, totals[0]], [T.them, totals[1]]] : SEAT.map((n, p) => [n, Math.round(totals[p] * 10) / 10]);
+    if (CH && S) {
+      const pts=S.result || S.trump<0 ? [0,0] : R.score(S).pts;
+      line.innerHTML=cells.map(([n,v],i)=>'<span>'+esc(n)+' <b>'+(v+pts[i])+'</b></span>').join('')+
+        '<span>'+T.target+' <b>'+S.o.target+'</b></span>';
+      return;
+    }
     if (PT) {
       const cards = S?.o.show && R.score(S).cards;
       line.innerHTML = cells.map(([n,v],i) => '<span>'+esc(n)+' <b>'+v+'</b>'+(cards ? ' ('+cards[i]+' pt)' : '')+'</span>').join('') +
@@ -2398,7 +2648,7 @@ function deckView(cfg) {
     const rounds = G === 'callbreak' || OH || NL || (PIN && !S?.o.target), deals = PIN ? 4 : S?.o.deals || 5;
     line.innerHTML = `${cells.map(([n, v]) => `<span>${esc(n)} <b>${v}</b></span>`).join('')}<span>${esc(rounds ? T.dealOf : (BG || SA) && !S?.o.target ? T.single : T.target)} <b>${rounds ? `${Math.min(handNo + ((NL || PIN) && S?.phase === 'done' ? 0 : 1), deals)}/${deals}` : S?.o.target || ''}</b></span><span class="tally">${esc(T.wins)} <b>${wins[0]}</b></span><span class="tally">${esc(T.losses)} <b>${wins[1]}</b></span>`;
   }
-  function tell(text, big = false) { const { cx, cy, ch, W, peek } = geo; Object.assign(say.style, { left: `${cx}px`, top: `${CR ? geo.H-ch-62 : PT ? geo.H-ch-26 : TR ? geo.H-ch-54 : PIN ? geo.ch*.42+56 : SA ? geo.H - ch - 76 : G === 'hearts' && S?.trick.length ? geo.H - ch - 22 : EU ? S?.trick.length || S?.phase === 'trump' ? ch * .42 + 51 : cy - 15 : FAMILY && S?.low ? geo.H - ch - 26 : FAMILY && S?.trick.length ? geo.H - ch - 50 : JASS && S?.phase === 'play' && S.trick.length ? geo.H - ch - 59 : cy - ch * 0.42}px`, maxWidth: `${W - peek * 2 - 24}px` }); say.innerHTML = view.text(text); say.classList.toggle('big', big);
+  function tell(text, big = false) { const { cx, cy, ch, W, peek } = geo; Object.assign(say.style, { left: `${cx}px`, top: `${CH ? geo.H-ch-61 : CR ? geo.H-ch-62 : PT ? geo.H-ch-26 : TR ? geo.H-ch-54 : PIN ? geo.ch*.42+56 : SA ? geo.H - ch - 76 : G === 'hearts' && S?.trick.length ? geo.H - ch - 22 : EU ? S?.trick.length || S?.phase === 'trump' ? ch * .42 + 51 : cy - 15 : FAMILY && S?.low ? geo.H - ch - 26 : FAMILY && S?.trick.length ? geo.H - ch - 50 : JASS && S?.phase === 'play' && S.trick.length ? geo.H - ch - 59 : cy - ch * 0.42}px`, maxWidth: `${W - peek * 2 - 24}px` }); say.innerHTML = view.text(text); say.classList.toggle('big', big);
     if (G === 'hearts') tags[0].hidden = !!(text && S?.trick.length); }
   function flash(list) { list.filter(Boolean).forEach((e) => { e.classList.remove('hint'); void e.offsetWidth; e.classList.add('hint'); setTimeout(() => e.classList.remove('hint'), 1300); }); }
 
@@ -2410,7 +2660,7 @@ function deckView(cfg) {
   }
   function placeBox() {
     box.style.left = geo.cx + 'px';
-    if (TR) { box.style.top = geo.cy+'px'; return; }
+    if (CH || TR) { box.style.top = (CH ? Math.max(geo.cy,geo.ch*.42+181) : geo.cy)+'px'; return; }
     if (HR) { box.style.top = (geo.cy-(S.phase === 'trump' ? 65 : 0))+'px'; return; }
     if (CR) { box.style.top = geo.cy+'px'; return; }
     if (PIN) { box.style.top = (S.phase === 'meld' ? geo.H-geo.hand-107 : geo.cy)+'px'; return; }
@@ -2434,6 +2684,11 @@ function deckView(cfg) {
       labels.forEach((l, i) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = view.text(l);
         const suit = choices?.[i];
         if (suit >= 0 && l === SUIT[suit]) { b.className = suit % 2 ? 'r' : ''; b.setAttribute('aria-label', pack.suits[suit]); }
+        if (CH) {
+          b.dataset.bid=suit;
+          const note=(suit===4 ? T.up : suit===5 ? T.down : '')+chTimes(suit);
+          if (note) b.innerHTML+='<small>'+note+'</small>';
+        }
         if (CR) { b.dataset.bid = suit; if (suit) b.innerHTML = '<b>'+suit+'</b><span>= '+33*suit+' '+T.need+'</span>'; }
         if (SA && allowed) { b.dataset.bid = suit; b.disabled = !allowed.includes(suit); }
         if (OH) b.disabled = !R.bids(S,0).includes(i);
@@ -2442,10 +2697,10 @@ function deckView(cfg) {
           if (suit >= 0 && suit < 4 && suit % 2) b.className = 'r';
         }
         b.onclick = () => { box.remove(); box = null; ok(i); }; row.append(b); });
-      if (CR) box.className = 'pick auction';
+      if (CH || CR) box.className = 'pick auction';
       if (HR) box.className = choices ? 'pick auction' : 'pick meld';
       if (SA || BG) box.className = allowed ? 'pick auction' : 'pick meld';
-      placeBox(); board.append(box); row.querySelector('button:enabled').focus(SA || HR || CR ? {preventScroll:true} : undefined);
+      placeBox(); board.append(box); row.querySelector('button:enabled').focus(CH || SA || HR || CR ? {preventScroll:true} : undefined);
     });
   }
 
@@ -2815,11 +3070,12 @@ function deckView(cfg) {
   function newMatch() { sheet = []; carry = 0; matchRules = { ...rules }; totals = [0, 0, 0, 0]; bags = [0, 0]; handNo = 0; dealer = CR ? R.seats(rules.players)[Math.floor(Math.random()*rules.players)] : Math.floor(Math.random() * 4); newHand(true); }
   function newHand(fresh = false) {
     if (box) { box.remove(); box = null; }
-    if (JASS) call.textContent = '';
+    if (CH || JASS) call.textContent = '';
+    if (CH) call.classList.remove('weis','notice');
     if (HR) call.classList.remove('zvanja');
     gen++; busy = true; picks = []; lastHand = null; $('end').hidden = true; tell('');
     const cutPack = FR && !fresh && S ? S.won.flat() : undefined;
-    S = TR ? R.start(dealer,matchRules,handNo,sheet) : R.start(dealer, JASS || FAMILY || EU || PIN || CR || PT || HOME ? matchRules : { ...rules }, handNo, cutPack); if (TR || CR) layout(); save(); render();
+    S = TR ? R.start(dealer,matchRules,handNo,sheet) : R.start(dealer, CH || JASS || FAMILY || EU || PIN || CR || PT || HOME ? matchRules : { ...rules }, handNo, cutPack); if (TR || CR) layout(); save(); render();
     run(async () => { await dealAnim(); await next(); });
   }
   async function dealAnim() { const keep = S; S = { ...S, hand: [[], [], [], []] }; render(); S = keep; await hold(120); render(); await hold(quiet ? 0 : 520); }
@@ -2846,13 +3102,51 @@ function deckView(cfg) {
     }
     S.choice = picked;
   }
+  // Schieber. Forehand keeps the lead after pushing the choice across.
+  const chName = t => t<0 ? T.push : t===4 ? T.high : t===5 ? T.low : SUIT[t]+' '+view.suit(t);
+  const chTimes = t => S.o.factors && t>=0 ? ' ×'+R.factor(S,t) : '';
+  async function chTrump() {
+    busy=true; render();
+    const p=S.turn, list=R.options(S);
+    if (p) await hold(650);
+    const t=p ? R.chooseTrump(S,p,level) : list[await ask(S.pushed ? T.pushed : T.ask,list.map(chName),list)];
+    R.take(S,t,totals); save(); render();
+    if (t<0) {
+      call.textContent=p ? SEAT[p]+' '+T.shove : T.sent;
+      await hold(1350); call.textContent='';
+    } else await hold(650);
+  }
+  async function chShow(p,key,pts,a) {
+    call.classList.toggle('weis',!!a);
+    call.classList.toggle('notice',!a);
+    const cards=a ? '<br>'+view.text(a.square ? '4 × '+NAME[rk(a.cards[0])] : SUIT[su(a.cards[0])]+' '+a.cards.map(c=>NAME[rk(c)]).join(' ')) : '';
+    call.innerHTML=esc(SEAT[p]+' · '+T[key]+' '+pts+chTimes(S.trump))+cards;
+    await hold(a ? 2200 : 1100);
+    call.textContent=''; call.classList.remove('weis','notice');
+  }
+  function chEnd(restore=false) {
+    const r=R.score(S);
+    busy=false;
+    if (!restore) {
+      S.result=r; handNo++; dealer=S.fore;
+      for (const k of [0,1]) totals[k]+=r.pts[k];
+    }
+    const over=Math.max(...totals)>=S.o.target, win=totals[0]>=S.o.target;
+    if (over && !restore) wins[win ? 0 : 1]++;
+    render(); save();
+    const rows=['cards','last','extra','weis','stock'].filter(k=>k==='cards' || r[k].some(Boolean)).map(k=>[T[k],r[k]]);
+    rows.push([T.thisHand+chTimes(S.trump),r.pts],[T.game,totals]);
+    const html='<p>'+contract.innerHTML+'</p><table><thead><tr><th></th><th>'+T.us+'</th><th>'+T.them+'</th></tr></thead><tbody>'+
+      rows.map(([n,v])=>'<tr class="'+(v===totals ? 'sum' : '')+'"><th>'+n+'</th><td>'+v[0]+'</td><td>'+v[1]+'</td></tr>').join('')+'</tbody></table>';
+    finish(over ? win ? T.won : T.lost : T.handEnd,win,html,over ? T.again : T.next,()=>over ? newMatch() : newHand());
+  }
   async function next() {
     for (;;) {
       if (TR && !['play','done'].includes(S.phase)) { await trTurn(); continue; }
       if (CR && S.phase === 'bid') { await crAuction(); continue; }
       if (CR && S.phase === 'redeal') { tell(T.redeal); await hold(1450); dealer = S.next[S.dealer]; return newHand(); }
       if (PIN && !['play','done'].includes(S.phase)) { if (!await pinTurn()) return; continue; }
-      if (S.phase === 'trump') { await trump(); continue; }
+      if (S.phase === 'trump') { if (CH) await chTrump(); else await trump(); continue; }
       if (HR && S.phase === 'meld') { await hrMelds(); continue; }
       if (S.phase === 'discard') {
         busy = !!S.turn; render();
@@ -2885,8 +3179,13 @@ function deckView(cfg) {
   async function playCard(p, c) {
     if (SA) els[c].classList.remove('hint');
     const bonus = CR && R.call(S,p,c);
-    const w = R.play(S, p, c); if (!p) Soli.played();
+    const w = CH ? R.play(S,p,c,totals) : R.play(S, p, c); if (!p) Soli.played();
     if (bonus) { render(); tell(crSeat(p)+' · '+T.call+' +'+bonus); await hold(1050); tell(''); }
+    if (CH && S.calls.length) {
+      if (w>=0) S.collect=S.last;
+      render();
+      for (const [q,key,n] of S.calls) await chShow(q,key,n);
+    }
     if (JASS && S.calls.length) {
       if (w >= 0) S.collect = S.last;
       render();
@@ -2894,6 +3193,7 @@ function deckView(cfg) {
     }
     if (w < 0) { render(); save(); await hold(120); return; }
     S.collect = S.last; render(); await hold(950); S.collect = null; render(); save();
+    if (CH && S.tricks===1) for (const a of S.open) await chShow(a.p,'weis',a.pts,a);
     if (SA && S.tricks === 1 && S.best) {
       const p = S.bestSeat, a = S.projects[p][0];
       if (S.declared.some((v,q) => q%2 !== S.owner && v === a.type))
@@ -2911,7 +3211,8 @@ function deckView(cfg) {
     if (S.phase === 'pass') { picks = picks.includes(c) ? picks.filter((x) => x !== c) : picks.length < 3 ? [...picks, c] : picks; render(); return; }
     if (S.phase !== 'play' || !myTurn()) return;
     const L = R.legal(S, S.turn); if (!L.includes(c)) {
-      if (TR) tell(!S.trick.length && !S.broken && S.trump >= 0 ? T.ban : T.follow);
+      if (CH) tell(su(c)===S.trump ? T.cut : S.trump>=4 || su(S.trick[0][1])===S.trump ? T.same : T.follow);
+      else if (TR) tell(!S.trick.length && !S.broken && S.trump >= 0 ? T.ban : T.follow);
       else if (SA) tell(saTip());
       else if (PIN || CR) {
         const suit = su(L[0]);
@@ -2991,6 +3292,7 @@ function deckView(cfg) {
     finish(over ? draw ? T.draw : win ? T.won : T.lost : T.handEnd, over && win && !PL, html, over ? T.again : S.handNo === 10 && polish ? T.lottery : T.next, () => over ? newMatch() : newHand());
   }
   function endHand(restore = false) {
+    if (CH) return chEnd();
     if (TR) return trEnd();
     if (CR) return crEnd();
     if (FAMILY) return familyEnd();
@@ -3018,6 +3320,7 @@ function deckView(cfg) {
   board.addEventListener('click', (ev) => { const e = ev.target.closest('.card.mine'); if (e) tapCard(Number(e.dataset.c)); });
   board.addEventListener('keydown', (ev) => { const e = ev.target.closest('.card.mine'); if (e && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); tapCard(Number(e.dataset.c)); } });
   $('hint').onclick = () => {
+    if (CH && box && S.phase==='trump') return flash([box.querySelector('[data-bid="'+R.chooseTrump(S,0,3)+'"]')]);
     if (busy || !S) return;
     if (CR && S.phase === 'bid') return flash([box?.querySelector('[data-bid="'+R.chooseBid(S,0,3)+'"]')]);
     if (PIN && S.phase === 'exchange') { picks = R.choosePass(S,0,3); return render(); }
@@ -3042,7 +3345,7 @@ function deckView(cfg) {
   const paint = () => { for (const k in look) root.dataset[k] = look[k]; }; paint();
   const sty = $('sty');
   sty.innerHTML = Object.entries({ table: ['green', 'blue', 'wine', 'night'], back: ['red', 'blue', 'green', 'black'], cards: ['classic', 'big'] }).map(([k, v]) => `<div data-row="${k}">${v.map((x) => `<button type="button" class="sw sw-${k}" data-k="${k}" data-v="${x}" aria-label="${k}: ${x}"></button>`).join('')}</div>`).join('');
-  if ((HR || CR || PT || G === 'hearts') && T.styles) {
+  if ((CH || HR || CR || PT || G === 'hearts') && T.styles) {
     $('style').setAttribute('aria-label', T.style);
     for (const b of sty.querySelectorAll('button')) b.setAttribute('aria-label', T.styles[b.dataset.k] + ' · ' + T.styles[b.dataset.v]);
   }
@@ -3062,6 +3365,6 @@ function deckView(cfg) {
   addEventListener('resize', () => { if (innerWidth === size[0] && Math.abs(innerHeight - size[1]) < 140) return; size = [innerWidth, innerHeight]; layout(); render(); });
   layout();
   let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* nothing saved */ }
-  if (saved?.S?.g === G || (FAMILY && saved?.S?.g === 'hearts')) { ({ S, totals, bags, handNo, dealer, wins, carry = 0, sheet = [] } = saved); matchRules = S.o; if (TR || CR) layout(); if (CR && S.phase === 'done') crEnd(); else if (TR && S.phase === 'done') trEnd(sheet.length > S.handNo); else if (FAMILY && S.phase === 'done') familyEnd(sheet.length > S.handNo); else if ((JASS || EU || PIN || PT) && S.phase === 'done') jEnd(!!S.result); else if (HOME && S.phase === 'done') endHand(handNo>S.handNo); else if (S.phase === 'done') { render(); newHand(); } else { render(); busy = true; run(next); } } else newMatch();
+  if (saved?.S?.g === G || (FAMILY && saved?.S?.g === 'hearts')) { ({ S, totals, bags, handNo, dealer, wins, carry = 0, sheet = [] } = saved); matchRules = S.o; if (TR || CR) layout(); if (CH && S.phase === 'done') chEnd(!!S.result); else if (CR && S.phase === 'done') crEnd(); else if (TR && S.phase === 'done') trEnd(sheet.length > S.handNo); else if (FAMILY && S.phase === 'done') familyEnd(sheet.length > S.handNo); else if ((JASS || EU || PIN || PT) && S.phase === 'done') jEnd(!!S.result); else if (HOME && S.phase === 'done') endHand(handNo>S.handNo); else if (S.phase === 'done') { render(); newHand(); } else { render(); busy = true; run(next); } } else newMatch();
   requestAnimationFrame(() => requestAnimationFrame(() => board.classList.add('ready')));
 })();

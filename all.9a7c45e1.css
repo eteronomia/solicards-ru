@@ -27,8 +27,29 @@ a { color: inherit; text-underline-offset: 4px; }
 .games a { padding: 10px 0 7px; border-bottom: 3px solid transparent; text-decoration: none; white-space: nowrap; font-weight: 500; }
 .games a:hover { border-color: var(--color-rule); } .games a[aria-current] { border-color: var(--color-accent); font-weight: 700; }
 .lang { white-space: nowrap; font-size: 17px; color: var(--color-ink-2); }
-.bar { display: flex; align-items: center; gap: var(--space-sm) 10px; flex-wrap: wrap; padding-block: 6px 14px; }
-.bar h1 { flex: 1 1 260px; min-width: 0; margin: 0; font: 700 clamp(21px, 2vw, 26px)/1.2 var(--font-display); letter-spacing: -.01em; overflow-wrap: anywhere; text-wrap: balance; }
+.bar { display: flex; align-items: center; gap: var(--space-sm) 10px; padding-block: 6px 14px; }
+.bar h1 { flex: 1 0 max-content; min-width: 0; margin: 0; font: 700 clamp(21px, 2vw, 26px)/1.2 var(--font-display); letter-spacing: -.01em; overflow-wrap: anywhere; text-wrap: balance; }
+.bar-controls { display: flex; align-items: center; gap: inherit; flex: none; }
+.bar-actions { display: contents; }
+.bar.stacked { flex-direction: column; align-items: flex-start; }
+.bar.stacked h1 { flex: none; max-width: 100%; }
+.bar.tight { column-gap: 6px; }
+.bar.tight :is(button:not(.help),select) { padding-inline: 8px; font-size: 15px; }
+.bar.compact .bar-controls { max-width: 100%; }
+.bar.compact select { min-width: 60px; text-overflow: ellipsis; }
+.bar.compact #day span { display: none; }
+@media (max-width: 760px) {
+  body:not(.embed) .bar { flex-wrap: wrap; }
+  body:not(.embed) .bar-controls { display: contents; }
+  body:not(.embed) .bar-actions { display: flex; align-items: center; gap: inherit; flex: 0 0 100%; min-width: 0; }
+  .embed .bar-controls { flex: 0 1 auto; min-width: 0; }
+  .bar button:not(.help) { flex: 1 1 min-content; min-width: 0; white-space: normal; overflow-wrap: break-word; line-height: 1.12; padding: 3px 4px; font-size: 14px; }
+  .bar select { flex: 2 1 105px; min-width: 60px; width: 105px; padding: 0 3px; font-size: 14px; text-overflow: ellipsis; }
+  .bar #shape { flex: 0 1 auto; width: auto; max-width: 38%; field-sizing: content; }
+  .bar #hint[data-n]:not([data-n=""])::after { display: block; margin-inline-start: 0; }
+  .bar #day { flex: none; padding-inline: 8px; }
+  .bar #new { flex-grow: 1.5; }
+}
 .stat { color: var(--color-ink-2); font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; } .stat b { color: var(--color-ink); font: 700 1.12em/1 var(--font-display); }
 button, select { min-height: 46px; padding: 0 17px; border: 1.5px solid var(--color-ink); border-radius: var(--radius); background: var(--color-paper); color: var(--color-ink); font: 600 17px/1 var(--font-body); white-space: nowrap; cursor: pointer; }
 button:hover:not(:disabled), select:hover { background: var(--color-paper-2); } button:active:not(:disabled) { transform: translateY(1px); } button:disabled { border-color: var(--color-rule); color: var(--color-ink-2); opacity: .62; cursor: default; }
@@ -46,7 +67,7 @@ button:hover:not(:disabled), select:hover { background: var(--color-paper-2); } 
 #board { position: relative; direction: ltr; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; min-height: 56vh; }
 .slot, .card { position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch); border-radius: calc(var(--cw) * .065); }
 .slot { border: 2px solid var(--color-slot); } .slot--f::after, .slot--stock::after { position: absolute; inset: 0; display: grid; place-items: center; font: 700 calc(var(--cw) * .42)/1 var(--font-display); color: var(--color-slot); content: "A"; }
-.slot--stock { cursor: pointer; } .slot--stock::after { content: "↻"; } .spider .slot::after { content: none; } .spider .slot--f:not([data-p="f0"]) { border-color: transparent; } .br { display: none; }
+.slot--stock { cursor: pointer; } .slot--stock::after { content: "↻"; } .spider .slot::after { content: none; } .spider .slot--f:not([data-p="f0"]) { border-color: transparent; }
 .card { touch-action: none; perspective: 700px; } .card.up { cursor: grab; } .ready .card { transition: transform .2s var(--ease-out); } .ready .card i { transition: transform .24s var(--ease-out); } .ready .card.drag { transition: none; cursor: grabbing; } .card.deep { visibility: hidden; }
 .card i { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 0 0 1px var(--color-shade), 0 2px 4px var(--color-shade); font-style: normal; }
 .face { background: var(--color-card) var(--deck) calc(var(--r) * 100% / 12) calc(var(--s) * 100% / 3) / 1300% 400%; color: var(--color-ink); transform: rotateY(180deg); }
@@ -66,9 +87,9 @@ button:hover:not(:disabled), select:hover { background: var(--color-paper-2); } 
 footer { border-top: 1.5px solid var(--color-rule); background: var(--color-paper-2); padding-block: 36px 52px; } footer h2 { margin: 0 0 12px; font: 700 21px/1.2 var(--font-display); } footer ul { list-style: none; margin: 0; padding: 0; columns: 150px; } footer li a { display: inline-block; padding: 6px 0; text-decoration: none; white-space: nowrap; } footer li a:hover { text-decoration: underline; } footer li a[aria-current] { font-weight: 700; color: var(--color-accent); }
 footer summary { list-style: none; pointer-events: none; } footer summary::-webkit-details-marker { display: none; } footer summary span { display: none; }
 @media (max-width: 760px) { footer { padding-block: 8px 12px; } footer summary { display: flex; align-items: center; gap: 10px; min-height: 44px; pointer-events: auto; cursor: pointer; } footer h2 { margin: 0; font-size: 18px; } footer summary span { display: block; font-size: 17px; color: var(--color-ink-2); } footer summary::after { content: ''; width: 8px; height: 8px; margin: 0 4px; margin-inline-start: auto; border: solid currentColor; border-width: 0 1.8px 1.8px 0; translate: 0 -2px; rotate: 45deg; } footer details[open] summary::after { translate: 0 2px; rotate: 225deg; } footer ul { display: flex; flex-wrap: wrap; gap: 0 18px; columns: auto; padding-block: 2px 10px; } }
-@media (min-width: 761px) and (max-width: 1060px) { .bar h1 { flex-basis: 100%; } .stat + .stat { margin-inline-end: auto; } }
+@media (min-width: 761px) and (max-width: 1060px) { .stat + .stat { margin-inline-end: auto; } }
 @media (max-width: 760px) { .head { flex-wrap: wrap; padding-block: 8px 0; } .brand { font-size: 23px; } .brand svg { width: 28px; height: 28px; } .lang { margin-inline-start: auto; } .games { order: 3; flex-basis: 100%; margin: 0; gap: 0 18px; flex-wrap: wrap; } .games a { font-size: 17px; padding-top: 8px; }
-  .bar { gap: 8px 6px; padding-block: 10px; } .bar h1 { flex: 1 1 0; font-size: 19px; } .stat { font-size: 15px; } .br { display: block; flex-basis: 100%; } .bar button { flex: 1 0 auto; padding: 0 8px; font-size: 15px; } .bar select { flex: 1 1 92px; min-width: 92px; width: 92px; padding: 0 6px; font-size: 15px; text-overflow: ellipsis; } .desk { padding: 0; border-radius: 0; } .felt { padding: 10px 6px; border-radius: 0; } .text { padding-top: 44px; } }
+  .bar { gap: 8px 4px; padding-block: 10px; } .bar h1 { flex: 1 1 0; font-size: 19px; } .stat { font-size: 15px; } .desk { padding: 0; border-radius: 0; } .felt { padding: 10px 6px; border-radius: 0; } .text { padding-top: 44px; } }
 @media (prefers-reduced-motion: reduce) { .card, .card i { transition: none !important; } .hint i, .fan i { animation-duration: .01s; } }
 
 .lang { position: relative; z-index: 30; } .lang summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid var(--color-rule); border-radius: var(--radius); list-style: none; color: var(--color-ink); cursor: pointer; } .lang summary::-webkit-details-marker { display: none; } .lang summary:hover, .lang[open] summary { border-color: var(--color-ink); } .lang svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; }
@@ -81,7 +102,7 @@ footer summary { list-style: none; pointer-events: none; } footer summary::-webk
 #day { display: inline-flex; align-items: center; gap: 9px; } #day svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; } .slot.off { opacity: .28; }
 #hint[data-n]:not([data-n=""])::after { content: "\1F0CF\00A0" attr(data-n); margin-inline-start: 9px; } #joker { position: fixed; left: 50%; top: 46%; z-index: 800; width: clamp(150px, 18vw, 220px); height: auto; border-radius: 12px; box-shadow: 0 0 0 1px var(--color-shade), 0 30px 60px -10px var(--color-shade); pointer-events: none; } #joker[hidden] { display: none; }
 #cal, #sty { width: min(420px, calc(100vw - 24px)); padding: 24px; border: 1.5px solid var(--color-ink); border-radius: var(--radius); background: var(--color-paper); color: var(--color-ink); } #cal::backdrop, #sty::backdrop { background: var(--color-veil); } #cal h2 { margin: 0 0 14px; font: 700 27px/1.2 var(--font-display); } #cal p { display: flex; align-items: center; justify-content: space-between; margin: 0 0 12px; } #cal div { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; text-align: center; } #cal i { font-style: normal; color: var(--color-ink-2); } #cal div button { min-height: 44px; padding: 0; border-color: var(--color-rule); } #cal .won { border-color: var(--color-baize); background: var(--color-baize); color: var(--color-paper); }
-@media (max-width: 1180px) { #day span { display: none; } } @media (max-width: 760px) { .score { gap: 2px 16px; font-size: 15px; } #day { flex: 0 0 auto; padding: 0 10px; } }
+@media (max-width: 760px) { .score { gap: 2px 16px; font-size: 15px; } #day { flex: 0 0 auto; padding: 0 10px; } }
 #trail { position: fixed; inset: 0; z-index: 850; cursor: pointer; } #style svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; } button.help { padding: 0; }
 [data-table="blue"] { --color-baize: oklch(44% .085 250); --color-baize-2: oklch(32% .075 255); } [data-table="wine"] { --color-baize: oklch(41% .1 15); --color-baize-2: oklch(29% .08 12); } [data-table="night"] { --color-baize: oklch(36% .014 260); --color-baize-2: oklch(25% .014 260); }
 [data-back="blue"] .back { filter: hue-rotate(232deg) saturate(1.15); } [data-back="green"] .back { filter: hue-rotate(150deg) saturate(.8); } [data-back="black"] .back { filter: grayscale(1) brightness(.82); }
@@ -92,10 +113,9 @@ footer summary { list-style: none; pointer-events: none; } footer summary::-webk
 [dir="rtl"] .games { --fade: 270deg; }
 @media (max-width: 760px) {
   .games { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(var(--fade, 90deg), #000 90%, transparent); mask-image: linear-gradient(var(--fade, 90deg), #000 90%, transparent); }
-  .bar #day + select { flex-basis: max-content; width: auto; max-width: calc(100% - 50px); }
 }
 .slot--q, .slot--o { display: none; } .games { flex-wrap: wrap; justify-content: center; gap: 0 20px; } .games a { font-size: 18px; }
-@media (max-width: 1340px) { #day span { display: none; } } @media (max-width: 760px) { .games { justify-content: flex-start; flex-wrap: nowrap; } .games a { font-size: 17px; } .bar .help { flex: 0 0 40px; } .bar h1 { flex: 1 1 0; } }
+@media (max-width: 760px) { #day span { display: none; } } @media (max-width: 760px) { .games { justify-content: flex-start; flex-wrap: nowrap; } .games a { font-size: 17px; } .bar .help { flex: 0 0 40px; } .bar h1 { flex: 1 1 0; } }
 
 /* Card games against the computer (Briscola, Scopa, 14 Dec 2026): the same table, cards and buttons as the solitaire games. */
 .games .sep { flex: 0 0 1.5px; align-self: stretch; margin: 12px 2px 9px; background: var(--color-rule); }
@@ -136,6 +156,9 @@ footer summary { list-style: none; pointer-events: none; } footer summary::-webk
 .rules .decks { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .rules .decks button { display: grid; justify-items: center; gap: 6px; min-height: 0; padding: 10px 6px 8px; border-color: var(--color-rule); font-size: 15px; } .rules .decks .mini { width: 44px; }
 .rules .decks button[aria-pressed="true"] { border-color: var(--color-accent); outline: 2px solid var(--color-accent); outline-offset: -1px; }
+html:is([lang="de"], [lang="en"]) body:has(.scopa) .rules { width: min(536px, calc(100vw - 24px)); }
+html:is([lang="de"], [lang="en"]) body:has(.scopa) .decks { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+html:is([lang="de"], [lang="en"]) body:has(.scopa) .decks button { white-space: normal; line-height: 1.2; text-wrap: balance; }
 .rules .opt { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1.5px solid var(--color-rule); font-weight: 600; } .rules .opt input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--color-accent); flex: none; }
 .rules .opt small { display: block; margin-top: 2px; font-weight: 400; font-size: 15px; line-height: 1.4; color: var(--color-ink-2); } .rules .opt select { min-height: 40px; margin-inline-start: auto; }
 .rules .note { margin: 12px 0 16px; font-size: 15px; color: var(--color-ink-2); } .rules .done { width: 100%; border-color: var(--color-accent); background: var(--color-accent); color: var(--color-paper); } .rules .done:hover { background: var(--color-accent-2); }
@@ -148,6 +171,13 @@ footer summary { list-style: none; pointer-events: none; } footer summary::-webk
 .duel .act { position: absolute; z-index: 640; translate: -50% -50%; /* not transform: a pressed button moves by transform, which must not undo the centring */ min-width: calc(var(--cw) * 1.05); padding: 10px 14px; border: 2px solid var(--color-paper); border-radius: 999px; background: var(--color-accent); color: var(--color-paper); font: 700 16px/1.1 var(--font-body); box-shadow: 0 8px 18px -6px oklch(10% .02 160 / .55); cursor: pointer; }
 .duel .act:hover { background: var(--color-accent-2); } .duel .act[hidden] { display: none; }
 .duel .say.up { transform: translate(-50%, -100%); } /* Durak: the tip sits on top of your hand, never over it */
+.durak:lang(de) .say.up { margin-top: -6px; }
+.durak:lang(de) .act { padding-inline: 8px; min-width: max(80px, var(--cw)); }
+.durak:lang(de).jumbo .face b { font-family: Georgia, serif; } /* One typeface for digits and Cyrillic ranks. */
+.durak.jumbo.overlap .mine .face :is(b,u) { left: 3%; right: auto; width: var(--corner); font-size: var(--corner); text-align: center; }
+.durak.jumbo.overlap .mine .face u { top: 31%; }
+.durak.jumbo.overlap .mine .face em { inset: 52% 7% 4%; font-size: calc(var(--cw) * .52); }
+.durak.jumbo.overlap .mine.pic .face em { font-size: 0; }
 [data-fixedback] .back { filter: none !important; } [data-fixedback] #sty [data-row="back"] { display: none; } /* the Atlas back keeps its own colours */
 .duel .card.joker .face { background: var(--color-card) url(/img/joker.webp) center / 100% 100% !important; } .duel .card.joker.red .face { filter: hue-rotate(300deg) saturate(1.5); } /* jokers: their own picture (the red one tinted) */
 .pick.bids .nums { display: grid; grid-template-columns: repeat(7, minmax(36px, 1fr)); gap: 6px; } .pick.bids .nums button { min-width: 0; padding: 8px 0; } /* four seats: bid buttons */
@@ -263,7 +293,6 @@ html:is(:lang(ko), :lang(vi), :lang(th), :lang(ar), :lang(hi), :lang(zh)) :is(.b
 @media (max-width: 760px) {
   /* Fit the English card games together at the end of the scrolling row. */
   .games:lang(en):has(.cg) { column-gap: 10px; padding-inline-end: 20px; mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent); }
-  .bar:lang(id) #day + select { padding-inline: 4px; }
 }
 :lang(ja) .text, :lang(ja).text { word-break: auto-phrase; line-break: strict; } .guide h2, .guide h3 { text-wrap: balance; }
 /* The overview of all card games of a language (src/hub.json): each game with a fan of its own cards. */
@@ -630,6 +659,19 @@ body:has(.romme) #end.rummyEnd tr.sum.won td { color: var(--color-brass); }
 #book h2 { font-size: clamp(16px,3vw,22px); margin: 0; }
 #book header button { padding: 0 10px; min-height: 40px; }
 #book .off h3::after { content: '無効'; font-size: 15px; }
+:lang(en)#book .off h3::after { content: 'Off'; }
+/* The Latin file can shape ō from o and a combining macron when both are in range. */
+@font-face {
+  font-family: "Atkinson Hana";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url(/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2) format("woff2");
+}
+body:lang(en):has(.koikoi) :is(.yaku h3, .faq p, .koikoi small, #callBox .made strong) {
+  font-family: "Atkinson Hana", var(--font-body);
+}
+.koikoi:lang(en) small { height: auto; min-height: 20px; }
+.koikoi:lang(en) #message { line-height: 1.1; }
 #callBox { text-align: center; padding: 20px; }
 .made { --w: clamp(40px,14vw,66px); margin-bottom: 12px; }
 .made strong, #end.hanaEnd .made strong { display: block; font-size: clamp(22px,5vw,30px); line-height: 1.35; margin-bottom: 8px; }
@@ -660,6 +702,10 @@ body:has(.romme) #end.rummyEnd tr.sum.won td { color: var(--color-brass); }
   .felt:has(.koikoi) .score { font-size: 14px; gap: 10px; }
   #book .yaku { gap: 12px; }
   .koikoi .takes span { min-width: 2em; }
+  .koikoi:lang(en) .takes > div { flex-direction: column; gap: 1px; }
+  .koikoi:lang(en) .takes b { display: inline; }
+  .koikoi:lang(en) .takes .hf { min-width: min(25px,var(--w)); }
+  .koikoi:lang(en) #message { font-size: 15px; text-wrap: balance; }
   .koikoi #rival { font-size: clamp(12px,3.55vw,14px); }
 }
 @media (min-width:1100px) and (min-height:780px) {
@@ -807,14 +853,14 @@ body:has(.romme) #end.rummyEnd tr.sum.won td { color: var(--color-brass); }
 }
 
 /* Spanish picture cards keep their printed indices. Escoba uses different values to make 15. */
-.escoba .say.big { font-size: clamp(30px, 8vw, 60px); }
+.escoba .say.big, html:is([lang="de"], [lang="en"]) .scopa .say.big { font-size: clamp(30px, 8vw, 60px); }
 .escoba .face small { position: absolute; bottom: 3%; left: 50%; translate: -50%; padding: 3px 4px; background: var(--color-paper); color: var(--color-ink); border-radius: 4px; font: 700 clamp(12px, calc(var(--cw) * .145), 16px)/1 var(--font-body); white-space: nowrap; box-shadow: 0 0 0 1px var(--color-shade); }
 .escoba .pick { max-height: calc(var(--ch) * 1.09); overflow: auto; padding: 10px; }
 .escoba .pick button:not(.no) { flex-direction: column; font: 700 16px/1 var(--font-body); }
 .escoba .pick button span { display: flex; gap: 5px; }
 .escoba .pick button.no { flex-basis: auto; align-self: center; }
 .escoba .pick .mini { width: clamp(26px, calc(var(--cw) * .32), 36px); }
-.escoba[data-turn="me"]:has(.pick) .card.mine.up:hover .face { transform: none; }
+:is(.escoba, html:is([lang="de"], [lang="en"]) .scopa)[data-turn="me"]:has(.pick) .card.mine.up:hover .face { transform: none; }
 .brisca .act { padding: 9px 6px; font-size: clamp(14px, calc(var(--cw) * .17), 16px); }
 .brisca .act.hint { outline: 4px solid var(--color-brass); }
 
@@ -1187,7 +1233,6 @@ body:has(.baloot) .rules :is(.opt small, .note) { font-size: 17px; }
 }
 /* Mahjong. Faces are 3:4 on a nine by five sheet. The ivory lip and the coloured
    backing project down and right by the same amount each layer steps up and left. */
-.mj .bar h1 { flex-basis: 155px; }
 #board.mahjong { min-height: 0; --edge: #137653; --rim: #064531; --r: calc(var(--tw)*.115); }
 #board[data-tiles="blue"] { --edge: #235e99; --rim: #113961; }
 #board[data-tiles="bamboo"] { --edge: #c99346; --rim: #7c511f; }
@@ -1216,13 +1261,9 @@ body:has(.baloot) .rules :is(.opt small, .note) { font-size: 17px; }
 .mj-ex i, .mj #won .fan i, .hub .mj-hub i { width:var(--w); aspect-ratio:3/4; border-radius:12%; box-shadow:0 3px #c5b99d, 0 7px #187354, 2px 9px 5px #0006; }
 .mj #won .fan i { --col:var(--s); --row:3; }
 @media (max-width:760px) {
-  .mj .bar h1 { flex:1 1 0; }
-  .mj .bar #shape, .mj .bar #opt { flex:0 0 auto; width:auto; min-width:70px; padding-inline:3px; field-sizing:content; }
-  .mj .bar button:not(.help) { flex:1 0 min-content; padding-inline:4px; white-space:normal; line-height:1.12; word-break:keep-all; }
   .mj .bar #day { flex:0 0 36px; }
   .mj .bar #hint[data-n]:not([data-n=""])::after { display:block; margin-inline-start:0; }
   .mj .bar { gap:4px; }
-  .mj .br { height:0; }
   .mj .score { gap:2px 12px; }
 }
 
@@ -1423,7 +1464,6 @@ body:has(.baloot) .rules :is(.opt small, .note) { font-size: 17px; }
 }
 @media(max-width:440px) {
   .backgammon-page .bar button:not(.help), .backgammon-page .bar select { padding-inline: 4px; font-size: 14px; }
-  .backgammon-page .bar select { flex-basis: 84px; min-width: 84px; padding-inline: 2px; }
   .backgammon .actions span { white-space: normal; text-align: center; }
 }
 
@@ -1469,7 +1509,6 @@ body:has(.baloot) .rules :is(.opt small, .note) { font-size: 17px; }
 }
 @media (max-width: 760px) {
   .checkers-page .bar button:not(.help), .checkers-page .bar select { padding-inline: 5px; font-size: 14px; }
-  .checkers-page .bar select { min-width: 100px; flex-basis: 100px; }
   .checkers-page .rules .opt { flex-wrap: wrap; }
   .checkers-page .rules .opt span { flex: 1 0 135px; }
   .checkers-page .rules .opt select { padding-inline: 7px; font-size: 16px; }
@@ -1542,8 +1581,6 @@ body:has(.baloot) .rules :is(.opt small, .note) { font-size: 17px; }
   .yatzy .heading > *, .yatzy .foot > * { min-height: 24px; }
   .yatzy .foot { font-size: 16px; }
   .yatzyPage .bar { gap: 3px 5px; padding-block: 4px 8px; }
-  .yatzyPage .bar button, .yatzyPage .bar select { min-height: 40px; font-size: 14px; padding-inline: 5px; }
-  .yatzyPage .bar select { min-width: 78px; }
 }
 @media(prefers-reduced-motion: reduce) { .yatzyPage .die { transition: none !important; } }
 /* English home games */
@@ -1702,15 +1739,17 @@ html[lang="zh"] .xiangqi { --font-body: "PingFang SC", "Microsoft YaHei", "Noto 
 /* The frame keeps just the controls, the table and a link to the full game. */
 .frame-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 .embed .bar { justify-content: center; padding: 8px; gap: 6px; }
-.embed .br { display: none; }
 .embed .bar button, .embed .bar select { min-height: 40px; margin: 0; }
-.embed .bar button { flex: 0 1 auto; }
-.embed .bar #day + select { flex: 1 1 100px; max-width: 240px; width: 100px; }
 .embed .source { display: block; width: fit-content; margin: auto; font-size: 15px; line-height: 32px; }
 .embed #board:not(.duel) { min-height: 42vh; }
 @media (max-width: 440px) {
   .embed .bar { gap: 5px; padding: 6px; }
-  .embed .bar button:not(.help), .embed .bar select { padding-inline: 7px; font-size: 14px; }
+  /* In small frames, keep setup controls above the three play buttons. */
+  .embed:not(.mines) .bar-controls:has(#day) { flex: 1; display: grid; grid-template-columns: auto auto minmax(0,1fr); }
+  .embed.mj .bar-controls:has(#day) { grid-template-columns: auto minmax(0,1fr) auto minmax(0,1fr); }
+  .embed .bar-controls:has(#day) :is(#opt,#shape) { width: 100%; max-width: none; }
+  .embed:not(.mines) .bar-controls:has(#day) .bar-actions { display: flex; grid-column: 1 / -1; gap: inherit; align-items: center; min-width: 0; }
+  .embed .bar button:not(.help), .embed .bar select { padding-inline: 3px; font-size: 14px; }
   .embed .score { gap: 2px 10px; font-size: 14px; }
 }
 .footer-links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 16px; font-size: 16px; color: var(--color-ink-2); }
@@ -1730,6 +1769,16 @@ html:lang(hi) :is(.info, .footer-links, .week, #install) { --font-body: "Kohinoo
 .snippet textarea { field-sizing: content; flex: 1 1 520px; min-width: 0; padding: 10px; font: 14px/1.5 monospace; background: var(--color-paper-2); color: inherit; border: 1px solid var(--color-rule); border-radius: var(--radius); resize: vertical; }
 #copy { background: var(--color-accent); color: var(--color-paper); white-space: normal; }
 #preview { display: block; max-width: 100%; border: 0; margin: 16px auto; }
+#day[aria-pressed=true] { background: var(--color-brass); color: var(--color-ink); }
+.other-days { padding: 0; min-height: 28px; font: inherit; font-size: 15px; color: inherit; text-decoration: underline; text-underline-offset: 3px; border: 0; background: none; }
+.other-days:hover:not(:disabled) { background: none; color: var(--color-brass); }
+#won:has(#daily-win:not([hidden])) { overflow: auto; align-content: safe center; padding: 20px; gap: 16px; }
+#daily-win { width: min(360px, 100%); font-size: 17px; }
+#daily-win .week { border-block: 1px solid #fff4; padding-block: 10px; margin-bottom: 12px; }
+#daily-win .week div { display: grid; grid-template-columns: repeat(7,1fr); margin-top: 6px; }
+#daily-win .played { background: var(--color-brass); color: var(--color-ink); }
+#daily-win time:last-child { outline-color: var(--color-paper); }
+#past { display: block; margin: 4px auto 0; }
 #cal .week { border-block: 1px solid var(--color-rule); padding-block: 10px; margin-bottom: 14px; font-size: 16px; color: var(--color-ink-2); }
 .week time { margin: 4px auto; border-radius: 50%; width: 28px; line-height: 28px; }
 .week time:last-child { outline: 1px solid var(--color-baize); }
@@ -1955,3 +2004,75 @@ main:has(#install:not([hidden])) #board:not(.duel) { min-height: 48vh; }
   .cruce .say { font-size: 15px; }
   .cruce + .score { font-size: 14px; gap: 10px; }
 }
+
+/* Swiss Schieber */
+/* The Swiss scan has an ochre back. Match the previews and cards to the colour names. */
+[data-back="red"] .jass.table4 .back, .desk:has(.jass.table4) ~ #sty .sw-back[data-v="red"] { filter: hue-rotate(-38deg) saturate(1.35); }
+[data-back="blue"] .jass.table4 .back, .desk:has(.jass.table4) ~ #sty .sw-back[data-v="blue"] { filter: hue-rotate(190deg) saturate(1.15); }
+[data-back="green"] .jass.table4 .back, .desk:has(.jass.table4) ~ #sty .sw-back[data-v="green"] { filter: hue-rotate(85deg); }
+.jass.table4 .tag { font-size: 15px; }
+.jass.table4 .contract { right: 50%; translate: 50% 0; }
+.jass.table4 .say { font: 700 16px/1.2 var(--font-body); }
+.jass.table4 .pick { transform: none; translate: -50% -50%; width: min(84%,400px); gap: 10px; }
+.jass.table4 .nums { display: grid; width: 100%; gap: 7px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.jass.table4 .pick button { justify-content: center; padding: 6px 4px; min-height: 53px; gap: 5px; font: 700 17px/1.15 var(--font-body); }
+.jass.table4 .pick button:focus-visible { outline-offset: -4px; }
+.jass.table4 .pick .suit-sign { width: 30px; }
+.jass.table4 .pick small { font: 600 14px/1.1 var(--font-body); color: var(--color-ink-2); }
+.jass.table4 .pick button:is([data-bid="4"],[data-bid="5"]) { flex-direction: column; }
+.jass.table4 .pick button[data-bid="-1"] { grid-column: span 2; background: var(--color-accent); color: var(--color-paper); min-height: 45px; }
+.jass.table4 .calling { text-align: center; font-size: 18px; padding: 10px 16px; border-radius: var(--radius); }
+.jass.table4 .calling.notice { top: auto !important; bottom: calc(var(--ch) + 42px); translate: -50% 0; padding: 3px 12px; font-size: 15px; }
+.jass.table4 .calling.weis { line-height: 1.65; background: var(--color-paper); }
+@media (max-width: 760px) {
+  .jass.table4 .tag, .jass.table4 .contract { font-size: 14px; }
+  .jass.table4 .pick { padding: 10px; }
+  .jass.table4 .pick button { font-size: 15px; gap: 3px; }
+  .jass.table4 .pick .suit-sign { width: 25px; }
+}
+/* Prší */
+.prsi .tag { font-size: 15px; }
+.prsi .trump { font-size: 16px; padding: 6px 9px; }
+.prsi .act { border-radius: var(--radius); min-width: 104px; padding-inline: 8px; }
+.prsi .act.hint { outline: 3px solid var(--color-brass); }
+.prsi .pick { transform: translate(-50%, -50%); padding: 7px; gap: 5px; max-width: 100%; }
+.prsi .pick p { margin: 0; font-size: 16px; }
+.prsi .pick button { font: 700 16px/1 var(--font-body); padding: 6px; min-height: 40px; }
+.prsi .stacked .face::before, .prsi.packed .mine .face::before { content: ''; position: absolute; inset: 0 0 auto; height: 48px; background: var(--color-card); }
+.prsi .stacked .face :is(b,u), .prsi.packed .mine .face :is(b,u) { display: block; inset: 3px auto auto 1px; width: 34px; text-align: center; font: 700 16px/1.1 var(--font-body); letter-spacing: -.04em; }
+.prsi .stacked .face :is(b,u) { width: calc(var(--cw)*.31); font-size: 13px; }
+.prsi .stacked .face u, .prsi.packed .mine .face u { top: 23px; }
+.prsi.packed.jumbo .mine .face em { top: 46%; }
+/* Volený mariáš */
+.marias { overflow: hidden; }
+.marias .tag { font-size: clamp(14px,1.4vw,16px); transition: none; }
+.marias .pick { left: 50%; translate: -50% -50%; transform: none; max-width: min(96%,450px); }
+.marias .pick[hidden] { display: none; }
+.marias .pick > span { flex-basis: 100%; text-align: center; font-size: 15px; text-wrap: balance; }
+.marias .pick button { justify-content: center; border-radius: var(--radius); font: 700 17px/1.15 var(--font-body); }
+.marias .pick button[data-a=bury]:enabled { background: var(--color-accent); color: var(--color-paper); }
+.marias .pick button.hint { outline: 4px solid var(--color-brass); }
+.marias .ma-call { position: absolute; left: 50%; translate: -50%; width: max-content; max-width: 98%; padding: 5px 10px; text-align: center; border-radius: var(--radius); background: var(--color-paper); color: var(--color-ink); font: 700 clamp(15px,1.5vw,18px)/1.2 var(--font-body); }
+.marias .ma-call:empty { padding: 0; }
+.marias + .score { gap: 4px 14px; }
+.marias-end#end { padding: 16px; gap: 22px; }
+.marias-end#end strong { font-size: clamp(34px,5vw,54px); }
+.marias-end#end p { margin: 8px auto; font-size: clamp(20px,2.1vw,26px); }
+.marias-end#end .ma-net { margin: 18px auto; color: var(--color-brass); }
+.marias-end#end table { margin: auto; background: oklch(17% .035 165); }
+.marias-end#end th, .marias-end#end td { padding: 10px 7px; min-width: 62px; font: 700 17px/1.2 var(--font-body); }
+.marias-end#end tbody tr:last-child { color: var(--color-brass); border-top: 1px solid; }
+@media (max-width: 680px) {
+  .marias .pick { padding: 10px; gap: 6px; }
+  .marias .pick button { min-height: 40px; padding: 6px 8px; font-size: 16px; }
+  .marias + .score { gap: 4px 9px; font-size: 14px; }
+}
+/* Sedma, Șeptică and Zsírozás */
+.sedma.duel .tag { font-size: 14px; }
+.sedma .holder, .sedma .decisions { position: absolute; width: 100%; display: flex; justify-content: center; align-items: center; gap: 10px; height: 44px; color: var(--color-paper); font: 600 17px/1.2 var(--font-body); }
+.sedma .holder { height: 28px; font: 700 21px/1.1 var(--font-display); color: var(--color-brass); }
+.sedma .decisions[hidden] { display: none; }
+.sedma .decisions button { padding: 0 15px; border-radius: var(--radius); background: var(--color-paper); font-size: 17px; }
+.sedma .decisions button:first-child { background: var(--color-brass); }
+.sedma .decisions button.hint { animation: glow .62s 2; }
+.sedma .card.holding .face { box-shadow: 0 0 0 4px var(--color-brass), 0 4px 10px var(--color-shade); }

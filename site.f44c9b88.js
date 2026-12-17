@@ -1,6 +1,25 @@
 // Frames play in memory, even when the browser blocks third-party storage.
 const Soli = (() => {
   const embed = document.body.classList.contains('embed'), lang = document.documentElement.lang;
+  const bar = document.querySelector('.bar');
+  if (bar) {
+    const controls = bar.querySelector('.bar-controls');
+    function fit() {
+      bar.classList.remove('stacked','tight','compact');
+      if (matchMedia('(max-width: 760px)').matches) return;
+      const available = bar.clientWidth - 2 * parseFloat(getComputedStyle(bar).paddingInlineStart);
+      if (controls.getBoundingClientRect().width > available) bar.classList.add('tight');
+      if (controls.getBoundingClientRect().width > available) bar.classList.add('compact');
+      if (!embed && bar.querySelector('h1').getBoundingClientRect().width + controls.getBoundingClientRect().width + parseFloat(getComputedStyle(bar).columnGap) > available + 0.1) bar.classList.add('stacked');
+    }
+    fit();
+    addEventListener('resize', fit);
+    document.fonts.ready.then(fit);
+    // Hint counters and game-specific labels can change after the deal.
+    new MutationObserver(changes => {
+      if (changes.some(c => c.type === 'childList' || c.oldValue !== c.target.getAttribute(c.attributeName))) fit();
+    }).observe(controls, { subtree:true, childList:true, attributeOldValue:true, attributeFilter:['data-n','aria-pressed'] });
+  }
   let store;
   if (!embed) try { store = window.localStorage; } catch {}
   const persistent = !!store;
@@ -21,6 +40,30 @@ const Soli = (() => {
       const day = date(i-6);
       return `<time datetime="${day}"${days.includes(day) ? ' class="played"' : ''}>${Number(day.slice(-2)).toLocaleString(lang)}</time>`;
     }).join('')}</div></section>`;
+  }
+  function daily(T, daysWon, dailyKey, start) {
+    const $ = id => document.getElementById(id);
+    const cal = $('cal'), two = (n) => String(n).padStart(2, '0');
+    function calendar(off) {
+      const now = new Date(), m = new Date(now.getFullYear(), now.getMonth() + off, 1), y = m.getFullYear(), lang = document.documentElement.lang, key = (d) => `${y}-${two(m.getMonth() + 1)}-${two(d)}`;
+      const days = Array.from({ length: new Date(y, m.getMonth() + 1, 0).getDate() }, (_, i) => `<button type="button" data-day="${key(i + 1)}"${new Date(y, m.getMonth(), i + 1) > now ? ' disabled' : ''}${daysWon[dailyKey(key(i + 1))] ? ' class="won"' : ''}>${i + 1}</button>`).join('');
+      cal.innerHTML = `<h2>${T.other}</h2>${week(T.streak)}<p><button type="button" data-m="${off - 1}" aria-label="-">\u2039</button><b>${m.toLocaleDateString(lang, { month: 'long', year: 'numeric' })}</b><button type="button" data-m="${off + 1}" aria-label="+"${off < 0 ? '' : ' disabled'}>\u203A</button></p><div>${Array.from({ length: 7 }, (_, i) => `<i>${new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'narrow' })}</i>`).join('')}${'<i></i>'.repeat((m.getDay() + 6) % 7)}${days}</div>`;
+      if (!cal.open) cal.showModal();
+    }
+    cal.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === cal) cal.close(); } else if (b.dataset.m) calendar(Number(b.dataset.m)); else { cal.close(); start(b.dataset.day); } };
+    const today = () => start(date());
+    $('day').onclick = today;
+    $('other').onclick = () => calendar(0);
+    $('past').onclick = () => calendar(0);
+    return {
+      today,
+      show(day, won) {
+        $('day').setAttribute('aria-pressed', !!day);
+        $('other').hidden = !day;
+        $('daily-win').hidden = !(day && won);
+        if (day && won) $('last-week').innerHTML = week(T.streak);
+      }
+    };
   }
   const box = document.getElementById('install'), ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
   let prompt, last;
@@ -63,5 +106,5 @@ const Soli = (() => {
       }).catch(() => {});
     }
   }
-  return { store, height, played, week };
+  return { store, height, played, week, daily };
 })();

@@ -653,6 +653,7 @@ var Duel = (() => {
   // Each game: deck, cards each, how the first card is turned, and its special cards. draw: a penalty the next player
   // passes on with a counter card or takes; wild: plays on anything and names a suit; again: the same player plays again.
   const EG = {
+    prsi: { cards: 32, hand: 4, wild: c => er(c) === RQ, counter: (S, c) => er(c) === R7, wait: c => er(c) === RA },
     pisyedili: { cards: 52, hand: 7, start: 'clubs', wild: (c) => er(c) === RJ, notOnWild: true, counter: (S, c) => er(c) === R7 },
     // pagat: 52 cards, 7 each; 8 wild (any time, not on a 2 penalty); 2 the next player draws two, passed on with another
     // 2; queen skips; ace reverses (nothing with two players). A special first card acts as if the dealer had played it.
@@ -676,13 +677,13 @@ var Duel = (() => {
     macao: { cards: 54, hand: 5, start: 'bury', special: (c) => JOKER(c) || [RA, R2, R3, R4, RK].includes(er(c)), wild: (c) => er(c) === RA, jokerAny: true, draw: (c) => (c === 52 ? 5 : c === 53 ? 10 : er(c) === R2 ? 2 : er(c) === R3 ? 3 : er(c) === RK ? 5 : 0), counter: (S, c) => JOKER(c) || [R2, R3, RK].includes(er(c)), wait: (c) => er(c) === R4, multi: true },
   };
   const ECFG = { K: 96, H: 20 }; // hard: guesses per move, and turns looked ahead (tested: beats 48 and 12)
-  const EOPT = { pisyedili: { deals: 3, auto: false, tuzla: false }, crazy8: {}, maumau: { stack: true }, makao: { stack: true }, pesten: { stack: true }, agonia: { target: 50 }, macao: {} };
+  const EOPT = { prsi: { red: false }, pisyedili: { deals: 3, auto: false, tuzla: false }, crazy8: {}, maumau: { stack: true }, makao: { stack: true }, pesten: { stack: true }, agonia: { target: 50 }, macao: {} };
   const top = (S) => S.pile[S.pile.length - 1];
   const eSuit = (S) => (S.suit >= 0 ? S.suit : es(top(S)));
-  function eStart(game, first, o = {}) {
+  function eStart(game, first, o = {}, match) {
     const G = EG[game], ids = G.cards === 32 ? range(52).filter((c) => er(c) === RA || er(c) >= R7) : range(G.cards);
     const S = { g: game, o: { ...EOPT[game], ...o }, hand: [[], []], deck: shuffle(ids), pile: [], suit: -1, suitBy: -1, draw: 0, wait: 0, waiter: -1, demand: -1, demandLeft: 0, turn: first, first, phase: 'play', more: -1, res: -1, void: [[], []], drawnCard: -1, turns: 0 };
-    for (let i = 0; i < (S.o.hand || G.hand); i++) for (const p of [first, 1 - first]) S.hand[p].push(S.deck.pop());
+    for (let i = 0; i < (S.o.hand || G.hand); i++) for (const p of [first, 1 - first]) if (!match || i < G.hand - match[p]) S.hand[p].push(S.deck.pop());
     if (G.start === 'clubs') return Object.assign(S, { opening: 2, missed: false, deal: 1 });
     // the first card: never a special one (turned until a plain card comes), or its function ignored, or (Crazy Eights)
     // played as if by the dealer
@@ -819,6 +820,89 @@ var Duel = (() => {
   }
   function eScore(S) { const G = EG[S.g], pts = (h) => sum(h, (c) => (G.points ? G.points(c) : JOKER(c) ? 25 : er(c) === R8 && S.g === 'crazy8' ? 50 : er(c) >= RJ ? 10 : er(c) + 1)); return [pts(S.hand[0]), pts(S.hand[1])]; }
   const eights = (game) => ({ size: EG[game].cards === 54 ? 54 : 52, suit: es, rank: er, start: (first, o) => eStart(game, first, o), moves: eMoves, play: ePlay, fits: eFits, choose: eChoose, score: eScore, spec: EG[game], top, suitNow: eSuit });
+  // Prší (cs.wikipedia). The winner gets one fewer card next time, down to zero.
+  const RED7 = 13 + R7;
+  function prStart(first, o = {}, match = [0, 0]) {
+    const S = eStart('prsi', first, o, match), c = top(S), bottom = es(S.deck[0]);
+    if (er(c) === RQ) S.suit = bottom;
+    if (er(c) === R7 && es(c) === bottom) S.draw = 2;
+    if (er(c) === RA) { S.wait = 1; S.waiter = first; }
+    return S;
+  }
+  function prMoves(S) {
+    if (S.res >= 0) return [];
+    if (S.phase !== 'return') return eMoves(S);
+    return S.hand[S.turn].includes(RED7) ? [{ c: RED7 }, { pass: true }] : [{ pass: true }];
+  }
+  function prPlay(S, m) {
+    const p = S.turn, o = 1 - p, h = S.hand[p];
+    S.turns++; S.turn = o;
+    if (m.pass) { S.phase = 'play'; S.res = o; return []; }
+    if (m.wait) { S.wait = 0; S.waiter = -1; return []; }
+    if (m.draw || m.take) { const n = S.draw || 1; S.draw = 0; return eTake(S, p, n); }
+    const c = m.c, r = er(c);
+    S.pile.push(h.splice(h.indexOf(c), 1)[0]);
+    S.suit = r === RQ ? m.suit : -1;
+    S.wait = r === RA ? 1 : 0; S.waiter = S.wait ? o : -1;
+    S.draw = r === R7 ? S.draw + 2 : 0;
+    if (S.phase === 'return') {
+      // Červená sedma vrací is distinct from the variant where the whole chain comes back.
+      S.phase = 'play'; S.draw = 0;
+      if (!h.length) S.res = p;
+      return eTake(S, o, 2);
+    }
+    if (!h.length) {
+      if (S.o.red && c !== RED7 && eFits(S, RED7)) S.phase = 'return';
+      else S.res = p;
+    }
+    return [];
+  }
+  function prMedium(S, p) {
+    if (S.phase === 'return') return prMoves(S)[0];
+    const h = S.hand[p], n = [0, 0, 0, 0];
+    for (const c of h) n[es(c)]++;
+    let best = -1, v = -Infinity;
+    for (const c of h) if (eFits(S, c)) {
+      const x = er(c) === RQ ? -1 : n[es(c)];
+      if (x > v) { best = c; v = x; }
+    }
+    if (best < 0) return S.draw ? { take: true } : S.wait ? { wait: true } : { draw: true };
+    return er(best) === RQ ? { c: best, suit: eBestSuit(S, p, best) } : { c: best };
+  }
+  function prChoose(S, p, level) {
+    if (S.phase === 'return') return prMoves(S)[0];
+    if (level === 2) return prMedium(S, p);
+    const moves = prMoves(S), fallback = moves.pop();
+    if (!moves.length) return fallback;
+    if (level === 1) {
+      if ((S.draw || S.wait) && rand() < .5) return fallback;
+      const m = moves[Math.floor(rand() * moves.length)];
+      if (er(m.c) === RQ) m.suit = Math.floor(rand() * 4);
+      return m;
+    }
+    const mine = S.hand[p], o = 1 - p, count = S.hand[o].length, cards = [];
+    // Uppers are interchangeable once the suit is named.
+    let upper = false;
+    for (const m of moves) {
+      if (er(m.c) !== RQ) cards.push(m);
+      else if (!upper) { upper = true; for (let suit = 0; suit < 4; suit++) cards.push({ c: m.c, suit }); }
+    }
+    if (cards.length === 1 || (mine.length === 1 && !S.o.red)) return cards[0];
+    const seen = new Set([...mine, ...S.pile]), pool = range(52).filter(c => (er(c) === RA || er(c) >= R7) && !seen.has(c));
+    const scores = cards.map(() => 0);
+    for (let k = 0; k < 48; k++) {
+      shuffle(pool);
+      for (let i = 0; i < cards.length; i++) {
+        const hand = []; hand[p] = mine.slice(); hand[o] = pool.slice(0, count);
+        const T = { ...S, hand, deck: pool.slice(count), pile: S.pile.slice() };
+        prPlay(T, cards[i]);
+        for (let j = 0; j < 12 && T.res < 0; j++) prPlay(T, prMedium(T, T.turn));
+        scores[i] += T.res === p ? 30 : T.res === o ? -30 : hand[o].length - hand[p].length;
+      }
+    }
+    return cards[scores.indexOf(Math.max(...scores))];
+  }
+  const PRSI = { ...eights('prsi'), start: prStart, play: prPlay, moves: prMoves, choose: prChoose, score: S => [+(S.res === 0), +(S.res === 1)] };
   // Pis Yedili (Turkish Wikipedia). Both players open with clubs. A ten reverses the order,
   // which leaves the same opponent next at this two-seat table. Tuzla plays eights as plain cards.
   function yMoves(S) {
@@ -1188,13 +1272,136 @@ var Duel = (() => {
       names: (at ? ['B','D','K','10','A'] : ['9','J','Q','K','10','A']), points, start, legal, actions, marriage, play, collect, choose, tally, cfg };
   }
 
+  // Sedma, Zsírozás and Șeptică. Seats numbered clockwise, partners share a pile.
+  // Pagat (Sedma, Zsírozás), Czech and Hungarian Wikipedia. Romanian house rules in sedma.json.
+  function sedma() {
+    const cards = range(32), rank = c => c % 8, fat = c => rank(c) === 3 || rank(c) === 7;
+    const points = a => sum(a,c => fat(c) ? 10 : 0), cfg = { samples: 32, save: true };
+    const next = (S,p) => (p + (S.o.country === 'hu' ? S.n-1 : 1)) % S.n;
+    const equal = a => a.length === 4 && a.every(c => rank(c) === rank(a[0]));
+    function burn(S,p) {
+      if (S.o.country === 'cs' && equal(S.hand[p])) { S.burn = 4; S.winner = p; S.over = true; }
+    }
+    function start(first,o = {},prev) {
+      const n = o.players || 2;
+      if (prev) {
+        const w = score(prev).win;
+        if (o.country === 'sk') first = (o.exact ? w === first%2 : points(prev.pile[first%2]) >= 60) ? next(prev,first) : first;
+        else if (o.country === 'cs') first = (first + (w === first%2 ? 2 : 1)) % n;
+        else first = next(prev,first);
+      }
+      const S = {g:'sedma',n,o,first,turn:first,lead:first,winner:first,deck:shuffle(cards.slice()),hand:range(n).map(()=>[]),
+        trick:[],pile:[[],[]],take:false,over:false,swap:!!prev && n === 4 && o.country === 'cs'};
+      for (let i=0; i<2; i++) for (let j=0,p=first; j<n; j++,p=next(S,p)) S.hand[p].push(S.deck.pop(),S.deck.pop());
+      for (let j=0,p=first; j<n && !S.over; j++,p=next(S,p)) burn(S,p);
+      return S;
+    }
+    const beats = (S,c) => !rank(c) || rank(c) === rank(S.trick[0][1]);
+    function moves(S) {
+      if (S.take || S.over) return [];
+      if (S.swap) return ['keep','swap'];
+      const a = S.trick, h = S.hand[S.turn], n = a.length;
+      if (n && S.turn === S.lead) return [...h.filter(c => beats(S,c)),'stop'];
+      if (S.o.country === 'cs' && n%S.n >= 2 && rank(a[n-1][1]) === rank(a[n-2][1])) {
+        const forced = h.filter(c => rank(c) === rank(a[n-1][1]));
+        if (forced.length) return forced;
+      }
+      return h;
+    }
+    function play(S,c) {
+      const p = S.turn, a = S.trick, h = S.hand[p];
+      if (S.swap) {
+        const q = (p+2)%4;
+        if (c === 'swap') [S.hand[p],S.hand[q]] = [S.hand[q],h];
+        S.swap = false; return;
+      }
+      if (c === 'stop') { S.take = true; return; }
+      h.splice(h.indexOf(c),1); a.push([p,c]);
+      // In Slovak 60:20 the final seven cannot save a side with no tricks.
+      if (beats(S,c) && !(S.o.exact && !rank(c) && !S.deck.length && !h.length && !(a.length%S.n) && !S.pile[p%2].length)) S.winner = p;
+      S.turn = next(S,p);
+      if (S.turn !== S.lead) return;
+      if (S.o.country === 'cs' && a.length === 4 && equal(a.map(x=>x[1]))) { S.burn = 1; S.over = true; return; }
+      const closed = S.o.country === 'cs' ? !a.slice(1-S.n).some(x => beats(S,x[1])) :
+        S.o.country !== 'sk' && S.winner%2 === S.lead%2;
+      S.take = closed || !S.hand[S.lead].some(x => beats(S,x));
+    }
+    function collect(S) {
+      const w = S.winner, out = [];
+      for (const [,c] of S.trick) S.pile[w%2].push(c);
+      S.lead = S.turn = w; S.take = false; S.trick = [];
+      const count = Math.min(4-S.hand[w].length,S.deck.length/S.n);
+      for (let i=0,p=w; i<count*S.n; i++) {
+        const c = S.deck.pop(); S.hand[p].push(c); out.push(c); burn(S,p);
+        if (S.over) break;
+        if (S.o.country !== 'hu' || (i+1)%count === 0) p = next(S,p);
+      }
+      if (!S.hand[w].length) S.over = true;
+      return out;
+    }
+    function score(S) {
+      const last = S.winner%2, pts = S.pile.map(points);
+      if (S.burn) return {pts,win:last,value:S.burn};
+      if (S.o.country === 'cs') pts[last] += 10;
+      let win = pts[0] === pts[1] ? S.o.country === 'hu' ? last : -1 : +(pts[1]>pts[0]);
+      const all = S.pile.some(a => a.length === 32);
+      if (S.o.exact && !all && pts[win] !== 60) win = -1;
+      return {pts,win,value:win < 0 ? 0 : all ? S.o.exact ? 2 : 3 : !pts[1-win] ? 2 : 1};
+    }
+    // Medium takes a trick when possible. In rollouts save lone sevens for points
+    // and lead from pairs, so a second copy can defend the first.
+    function quick(S,list,smart) {
+      const h = S.hand[S.turn], a = S.trick, held = S.winner%2 === S.turn%2;
+      const rich = smart && (a.some(x => fat(x[1])) || (!S.deck.length && h.length === 1));
+      let best, top = -Infinity;
+      for (const c of list) {
+        const pair = smart && h.some(x => c !== x && rank(c) === rank(x));
+        const v = c === 'stop' ? 0 : !a.length ? !rank(c) ? -6 : (pair ? 4 : 0) - (fat(c) ? 2 : 0) :
+          held ? fat(c) ? 5 : !rank(c) ? -3 : 0 :
+          beats(S,c) ? !rank(c) && smart && !rich ? -2 : fat(c) ? 6 : rank(c) ? 5 : 4 : fat(c) ? -4 : 0;
+        const t = v + rand();
+        if (t > top) { top = t; best = c; }
+      }
+      return best;
+    }
+    function choose(S,p,level) {
+      const list = moves(S);
+      if (list.length === 1) return list[0];
+      if (level === 1) return list[Math.floor(rand()*list.length)];
+      if (S.swap) return S.hand[p].some(c => !rank(c) || fat(c)) ? 'keep' : 'swap';
+      if (level === 2) return quick(S,list,false);
+      const seen = new Set([...S.hand[p],...S.pile[0],...S.pile[1],...S.trick.map(x=>x[1])]);
+      const pool = cards.filter(c => !seen.has(c)), sums = list.map(()=>0);
+      // Compare all plays on the same samples. Neither the stock nor anyone else's
+      // cards are read, including the partner's. Suits are interchangeable.
+      for (let i=0; i<cfg.samples; i++) {
+        shuffle(pool);
+        let k = 0;
+        const hands = S.hand.map((h,q) => q === p ? h : pool.slice(k,k+=h.length));
+        list.forEach((c,j) => {
+          const T = {...S,hand:hands.map(h=>h.slice()),deck:pool.slice(k),pile:S.pile.map(a=>a.slice()),trick:S.trick.slice()};
+          play(T,c);
+          while (!T.over) {
+            if (T.take) collect(T);
+            else play(T,quick(T,moves(T),cfg.save));
+          }
+          const r = score(T);
+          sums[j] += (r.win < 0 ? 0 : r.win === p%2 ? 1 : -1)*r.value + (r.pts[p%2]-r.pts[1-p%2])/100;
+        });
+      }
+      return list[sums.indexOf(Math.max(...sums))];
+    }
+    return {size:32, suit:c=>c>>3, rank, col:c=>(rank(c)+6)%13, pic:c=>rank(c)>=4 && rank(c)<7,
+      names:['7','8','9','10','J','Q','K','A'], start, moves, play, collect, score, choose, points, cfg};
+  }
+
   const fishing = (game) => ({ size: 52, suit: su, rank: rk, worth: (c) => FW[game][c], start: (first, o) => fStart(game, first, o), takes: (c, table, o, S) => fTakes(S, c), moves: fMoves, play: fPlay, deal: fDeal, empty: sEmpty, sweepUp: fSweepUp, score: fScore, choose: fChoose, unseen: fUnseen });
 
   return {
     suit, kk, VAL, PTS, STR, PRIM, SETTE, setRandom: (f) => { rand = f; },
-    santase: sixty(false), schnapsen: sixty(true),
+    sedma: sedma(), santase: sixty(false), schnapsen: sixty(true),
     pisti: fishing('pisti'), xeri: fishing('xeri'), fishCfg: FCFG,
-    pisyedili: YEDILI, eightsCfg: ECFG, whot: WHOT_GAME, crazy8: eights('crazy8'), maumau: eights('maumau'), makao: eights('makao'), pesten: eights('pesten'), agonia: eights('agonia'), macao: eights('macao'),
+    prsi: PRSI, pisyedili: YEDILI, eightsCfg: ECFG, whot: WHOT_GAME, crazy8: eights('crazy8'), maumau: eights('maumau'), makao: eights('makao'), pesten: eights('pesten'), agonia: eights('agonia'), macao: eights('macao'),
     // Durak: 36 cards on the French picture (column 0 the ace, 5 the six); play(S, m), the player to act is S.turn
     durak: { size: 36, suit: dsu, rank: dk, col: (c) => (dk(c) === 8 ? 0 : dk(c) + 5), pic: (c) => dk(c) >= 5 && dk(c) <= 7, names: ['6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'], start: dStart, moves: dMoves, play: dPlay, beats: dBeats, choose: dChoose },
     tressette: { start: tStart, legal: tLegal, play: tPlay, winner: tWinner, collect: tCollect, draw: tDraw, over: tOver, thirds: tThirds, score: tScore, accusi: tAccusi, choose: tChoose },
@@ -1296,9 +1503,10 @@ function deckView(cfg) {
 (() => {
   const localStorage = Soli.store;
   const cfg = JSON.parse(document.getElementById('cfg').textContent), G = cfg.game, T = cfg.t, $ = (id) => document.getElementById(id);
-  const R = Duel[G], PY = G === 'pisyedili', AT = G === 'schnapsen', SIX = AT || G === 'santase', PILE = G === 'pisti' || G === 'xeri', DK = G === 'durak', CK = G === 'chkobba', ES = G === 'escoba', BR = G === 'brisca', BS = SIX || BR || G === 'briscola', SC = G === 'scopa' || CK || ES, SH = !!R.spec, TR = !PILE && !DK && !SC && !SH, TS = G === 'tressette', MATCH = G !== 'briscola', N = R.size || 40;
-  const suit = R.suit || Duel.suit, kk = R.rank || Duel.kk, BIG = N >= 52, board = $('board'), quiet = matchMedia('(prefers-reduced-motion: reduce)').matches, KEY = `solicards-${G}`;
+  const R = Duel[G], SD = G === 'sedma', PY = G === 'pisyedili', PR = G === 'prsi', wide = PY || PR, AT = G === 'schnapsen', SIX = AT || G === 'santase', PILE = G === 'pisti' || G === 'xeri', DK = G === 'durak', CK = G === 'chkobba', ES = G === 'escoba', BR = G === 'brisca', BS = SIX || BR || G === 'briscola', SC = G === 'scopa' || CK || ES, SH = !!R.spec, TR = !PILE && !DK && !SC && !SH, TS = G === 'tressette', MATCH = G !== 'briscola', N = R.size || 40;
+  const suit = R.suit || Duel.suit, kk = R.rank || Duel.kk, BIG = N >= 52, board = $('board'), quiet = matchMedia('(prefers-reduced-motion: reduce)').matches, KEY = `solicards-${G}` + (SD ? `-${T.country}` : '');
   const JOK = SH && N === 54 && !R.symbols, ROW = (c) => (R.row ? R.row(c) : suit(c)); // jokers (Pesten, Macao); a card's row in its picture
+  const localizedScopa = G === 'scopa' && ['de', 'en'].includes(document.documentElement.lang);
   const view = deckView(cfg), SUIT = R.symbols || view.symbols, NAME = R.names || (BIG ? ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'] : ['A', '2', '3', '4', '5', '6', '7', 'J', 'Q', 'K']);
   // a card's name for screen readers, in the page's language: "Asso di denari", "Άσος καρό", "Karo as" (Turkish names the suit first)
   const label = (c) => {
@@ -1315,11 +1523,11 @@ function deckView(cfg) {
   // French deck is the solitaire picture of 13 columns.
   const DECKS = view.decks, signed = DECKS.some(d => d.signs);
   let pack = view.pack;
-  if (!SIX && pack.letters) { NAME.splice(-3, 3, ...pack.letters.slice(0, 3)); NAME[0] = pack.letters[3] || 'A'; }
+  const germanDurak = DK && document.documentElement.lang === 'de';
   const OPTS = cfg.options || [], RKEY = `${KEY}-rules`, rules = Object.fromEntries(OPTS.map((o) => [o.id, o.def]));
   if (PY) delete rules.auto; // until explicitly set, Tek follows the level
   try { Object.assign(rules, JSON.parse(localStorage.getItem(RKEY) || '{}')); } catch { /* private window */ }
-  const ruleSet = () => ({ ...(PY ? { auto: level === 1 } : {}), ...rules, jackHigh: !!rules.jackHigh && pack.cols === 13 });
+  const ruleSet = () => ({ ...(PY ? { auto: level === 1 } : {}), ...rules, ...(SD ? {country:T.country} : {}), jackHigh: !!rules.jackHigh && pack.cols === 13 });
   const col = (c) => (R.col ? R.col(c) : BIG ? kk(c) : pack.cols === 10 ? kk(c) : [0, 1, 2, 3, 4, 5, 6, 10, 11, 12][kk(c)]);
   /** A small picture of a card in the chosen deck, for the capture choice and the score table. */
   const mini = (c) => `<i class="mini${suit(c) % 2 ? ' red' : ''}" role="img" aria-label="${label(c)}" style="--r:${col(c)};--s:${ROW(c)}"><b>${pack.cols === 10 ? '' : NAME[kk(c)] + SUIT[suit(c)]}</b></i>`;
@@ -1344,15 +1552,20 @@ function deckView(cfg) {
   });
   /** Puts the chosen deck on the cards (and on the fan of the winning screen). */
   function dress() {
+    if (!SIX && !germanDurak && pack.letters) { NAME.splice(-3, 3, ...pack.letters.slice(0, 3)); NAME[0] = pack.letters[3] || 'A'; }
+    // German Durak can switch packs. Its last four ranks are jack through ace.
+    const ranks = germanDurak ? [...NAME.slice(0, -4), ...pack.letters.slice(0, 3), pack.letters[3] || 'A'] : NAME;
     const it = pack.cols === 10; board.classList.toggle('italian', it);
     view.dress();
     document.documentElement.toggleAttribute('data-fixedback', !!pack.fixedBack); // a back printed in its own colours (the Atlas deck)
     // Italian cards carry no corner numbers; a small number (1 to 10, ace to re) lets a fanned hand be read, as on numbered decks.
     els.forEach((e, c) => {
       if (JOK && c >= 52) return e.setAttribute('aria-label', T.joker || 'Joker');
+      // Mau-Mau uses 52 ids. The empty columns in the German sheet have no card.
+      if (SH && signed) e.hidden = PR ? kk(c) > 0 && kk(c) < 6 : !!pack.indices && !pack.indices[col(c)];
       e.firstChild.style.setProperty('--r', col(c));
       e.setAttribute('aria-label', label(c));
-      const rank = it ? kk(c) + ((ES || BR) && kk(c) >= 7 ? 3 : 1) : pack.indices?.[col(c)] ?? NAME[kk(c)];
+      const rank = it ? kk(c) + ((ES || BR) && kk(c) >= 7 ? 3 : 1) : pack.indices?.[col(c)] ?? ranks[kk(c)];
       view.face(e, rank, SUIT[suit(c)]);
     });
     $('end').querySelectorAll('.fan i').forEach((e) => { const [k, s2] = e.dataset.c.split(','); e.style.setProperty('--r', pack.cols === 10 && k > 9 ? k - 3 : k); e.style.setProperty('--s', s2); });
@@ -1371,9 +1584,108 @@ function deckView(cfg) {
   }
   if (DK) { pileSlot[0].style.display = 'none'; tags[0].style.display = 'none'; tags[1].textContent = T.outPile; act.type = 'button'; act.hidden = true; act.onclick = () => doAct(); }
   if (SH) { for (const e of [...pileSlot, ...tags]) e.style.display = 'none'; act.type = 'button'; act.hidden = true; act.onclick = () => doAct(); deckSlot.onclick = () => drawCard(); }
-  const countTag = PY ? add('span', 'tag') : null;
+  const countTag = wide ? add('span', 'tag') : null;
   if (PY) { pileSlot[0].style.display = ''; $('p1').parentNode.after(Object.assign(document.createElement('span'), { id: 'dealNo' })); }
   say.setAttribute('aria-live', 'polite');
+
+  // ---------- Sedma ----------
+  let choosing = false;
+  const seats = SD && range(4).map(() => add('span','tag seat')), status = SD && add('div','holder');
+  const decisions = SD && add('div','decisions'), goOn = SD && document.createElement('button'), stop = SD && document.createElement('button');
+  if (SD) {
+    status.setAttribute('aria-live','polite'); decisions.append(goOn,stop);
+    goOn.onclick = () => {
+      if (S.swap) return sedmaMove('swap');
+      const cards = R.moves(S).filter(Number.isInteger);
+      if (cards.length === 1) return sedmaMove(cards[0]);
+      choosing = true; render(); els[cards[0]].focus();
+    };
+    stop.onclick = () => sedmaMove(S.swap ? 'keep' : 'stop');
+  }
+  const sedmaStart = () => R.start(T.country==='hu' ? Math.floor(Math.random()*rules.players) : 0,ruleSet());
+  const who = p => S.n === 4 ? [T.you,T.left,T.partner,T.right][p] : p ? T.cpu : T.you;
+  const side = p => S.n === 4 ? p ? T.them : T.us : who(p);
+  function sedmaLayout(W,room,g) {
+    const ratio = pack.ratio, cw = Math.floor(Math.min(114,(W-4*g)/4,Math.max(58,(room-145)/3/ratio)));
+    const ch = cw*ratio, yMid = ch+69, yLow = yMid+ch+66;
+    geo = {W,cw,ch,yMid,yLow,g,deck:[5,yMid]};
+    board.style.setProperty('--cw',cw+'px'); board.style.setProperty('--ch',ch+'px'); board.style.height = yLow+ch+6+'px';
+    view.layout(cw,cw<84 || !art || look.cards === 'big');
+    deckSlot.style.transform = 'translate(5px,'+yMid+'px)';
+    left.style.left = 5+cw/2+'px'; left.style.top = yMid+ch-14+'px';
+    status.style.top = yMid-35+'px'; decisions.style.top = yLow-55+'px';
+    for (const e of [...tags,...pileSlot]) e.hidden = true;
+  }
+  function sedmaCards(set) {
+    const {W,cw,ch,yMid,yLow,g} = geo, n = S.trick.length;
+    const fan = (h,x,y,space,own) => {
+      const step = Math.min(cw+g,(space-cw)/Math.max(1,h.length-1));
+      h.forEach((c,i) => { if (!pending.has(c)) set(c,x-cw/2+step*(i-(h.length-1)/2),y,own,300+i); });
+    };
+    fan(S.hand[0],W/2,yLow,W,true);
+    seats.forEach((e,p) => {
+      e.hidden = !p || p>=S.n; if (e.hidden) return;
+      const x = S.n===2 ? W/2 : W*(2*p-1)/6;
+      fan(S.hand[p],x,2,S.n===2 ? W*.84 : W/3-12,false);
+      e.textContent = who(p); e.style.left = x+'px'; e.style.top = ch+15+'px';
+      e.classList.toggle('on',S.turn===p && !S.take);
+    });
+    S.pile.forEach((a,p) => a.forEach((c,i) => set(c,W/2-cw/2,p?0:yLow,false,i,0,true)));
+    // Keep at least the rank exposed. Long tricks wrap in play order.
+    const area = W-cw-28, rows = n>8 && area < cw*10 ? 2 : 1, per = Math.ceil(n/rows);
+    const scale = Math.min(rows===2 ? .66 : 1,area/(cw*(1+.62*Math.max(0,per-1))));
+    const width = cw*scale, step = Math.min(width+g,(area-width)/Math.max(1,per-1));
+    let best = -1;
+    S.trick.forEach(([p,c],i) => {
+      if (p===S.winner && (!kk(c) || kk(c)===kk(S.trick[0][1]))) best = c;
+      const x = cw+20+(area-cw-step*(per-1))/2+i%per*step;
+      set(c,x,yMid+(rows===1?0:(i<per?-1:1)*ch*(1-scale)/2),true,400+i);
+      els[c].style.setProperty('--played',scale);
+    });
+    els.forEach((e,c)=>{ if (!S.trick.some(x=>x[1]===c)) e.style.removeProperty('--played'); e.classList.toggle('holding',c===best); });
+  }
+  function sedmaStats(ready) {
+    const decision = ready && (S.swap || S.trick.length && S.lead===0 && !choosing);
+    decisions.hidden = !ready;
+    goOn.textContent = S.swap ? T.swap : T.more;
+    stop.textContent = S.swap ? T.keepHand : S.winner%2 ? T.stop : T.takeNow;
+    status.textContent = S.trick.length ? T.holds+' · '+who(S.winner) : S.swap && ready ? T.swapTip : ready ? T.turn : who(S.turn);
+    if (!decision) {
+      decisions.textContent = ready ? choosing ? T.pick : T.tap : '';
+    } else if (!goOn.isConnected) { decisions.textContent = ''; decisions.append(goOn,stop); }
+    for (const p of [0,1]) $('p'+p).parentNode.firstChild.textContent = side(p)+' ';
+  }
+  function sedmaMove(c) {
+    if (busy || S.turn || !R.moves(S).includes(c)) return render();
+    busy = true; choosing = false; R.play(S,c); Soli.played(); save(); render(); run(next);
+  }
+  async function sedmaNext() {
+    for (;;) {
+      if (S.over) {
+        const r = R.score(S), gain = [0,0];
+        if (r.win>=0) { gain[r.win]=r.value; match[r.win]+=r.value; }
+        const over = won(); if (over) wins[r.win]++;
+        S.done = true; save(); render();
+        const row = (title,a) => '<tr class="sum"><th>'+esc(title)+'</th><td>'+a.join('</td><td>')+'</td></tr>';
+        const title = over ? r.win ? T.lost : T.won : r.win<0 ? T.noScore : T.handEnd;
+        const html = '<table><thead><tr><th></th><th>'+esc(side(0))+'</th><th>'+esc(side(1))+'</th></tr></thead><tbody>'+
+          (S.burn ? '' : row(T.cards,S.pile.map(R.points)))+
+          (S.o.country==='cs' && !S.burn ? row(T.last,S.winner%2?[0,10]:[10,0]) : '')+
+          (S.o.country==='hu' && r.pts[0]===40 ? row(T.last,S.winner%2?['','✓']:['✓','']) : '')+
+          row(S.burn ? T.burn : T.points,gain)+row(T.game,match)+'</tbody></table>';
+        finish(title,over && !r.win,html,over?T.again:T.next,()=>newGame(over)); return;
+      }
+      if (S.take) {
+        await hold(1150);
+        const drawn = R.collect(S);
+        if (drawn.length) await dealFrom(drawn); else { render(); await hold(300); }
+        continue;
+      }
+      if (!S.turn) { busy=false; save(); render(); return; }
+      await hold(700);
+      R.play(S,R.choose(S,S.turn,level)); render();
+    }
+  }
 
   // ---------- Сантасе and Schnapsen ----------
   const buttons = {};
@@ -1432,19 +1744,22 @@ function deckView(cfg) {
     finish(over ? (w ? T.lost : T.won) : w < 0 ? T.draw : T.handEnd, over && !w, html, over ? T.again : T.next, () => newGame(over));
   }
 
+  const prRows = (width, cw) => Math.max(1, Math.ceil((S?.hand[0].length || 0) / (1 + Math.floor((width - cw) / 36))));
   function layout() {
     const W = board.clientWidth, g = Math.max(6, Math.min(14, W * 0.012)), top = board.getBoundingClientRect().top + scrollY;
-    const room = Math.max(380, Soli.height() - top - 58 - (PY ? 86 : 0)), B = BS || PILE || DK || SH, many = SIX || TS || DK || SH || G === 'xeri'; // ten or six cards in hand (Durak: often more)
+    const promptGap = germanDurak ? 28 : 0; // keep the prompt clear of the second card in each pair
+    const room = Math.max(380, Soli.height() - top - 58 - promptGap - (wide ? 86 : 0)), B = BS || PILE || DK || SH, many = SIX || TS || DK || SH || G === 'xeri'; // ten or six cards in hand (Durak: often more)
+    if (SD) return sedmaLayout(W,room,g);
     const fit = (cw) => { const ch = cw * (pack.ratio || 1.454), gy = SIX ? 58 : Math.max(12, ch * 0.13), mid = SC && Math.floor((W + g) / (cw + g)) < 7 ? 2 : 1; return { ch, gy, mid, h: ch * (2 + mid) + gy * 2 + (mid - 1) * g + (TR ? ch * 0.12 : DK ? ch * 0.22 : 0) }; };
     // Briscola: the pack and its turned-up briscola lie in the middle, left of the trick. Scopa: the pack sits top left and
     // the middle is all table.
     let cw = Math.min(122, (W - 3 * g) / 4.25, B ? (W - 2 * g) / 3.8 : TS ? (W - 2 * g) / 3.3 : (W - 2 * g) / 4.05);
-    while (cw > 58 && fit(cw).h > room) cw -= 2;
-    const { ch, gy, mid } = fit(cw), pileX = W - cw * 1.24, yMid = ch + gy, yLow = (PY ? 86 : 0) + yMid + mid * ch + (mid - 1) * g + gy + (TR ? ch * 0.12 : DK ? ch * 0.22 : 0);
+    while (cw > 58 && fit(cw).h + (PR ? 48 * (prRows(W-g, cw)-1) : 0) > room) cw -= 2;
+    const { ch, gy, mid } = fit(cw), pileX = W - cw * 1.24, yMid = ch + gy, yLow = promptGap + (wide ? 86 : 0) + yMid + mid * ch + (mid - 1) * g + gy + (TR ? ch * 0.12 : DK ? ch * 0.22 : 0);
     const handW = 3 * cw + 2 * g; let myC = many ? (pileX - g) / 2 : W / 2; if (myC + handW / 2 > pileX - g) myC = Math.max(handW / 2, pileX - g - handW / 2);
     const deck = TR || PILE || SH ? [0, yMid] : [0, 0], free = pileX - g - (DK ? cw * 1.76 + g * 2 : cw * 1.1 + g), step = TR || PILE || DK || SH ? cw + g : Math.max(cw * 0.3, Math.min(cw + g, (free - cw) / 2));
     const trick = Math.max(W / 2, cw * (B ? 1.76 : 1.1) + g + cw + g / 2), midH = mid * ch + (mid - 1) * g;
-    const pileC = PY ? W * 0.47 : Math.max(W / 2, cw * 1.76 + g + cw * 0.72); // Pişti, Xeri: the middle pile, clear of the pack and its bottom card
+    const pileC = wide ? W * 0.47 : Math.max(W / 2, cw * 1.76 + g + cw * 0.72); // Pişti, Xeri: the middle pile, clear of the pack and its bottom card
     geo = { W, g, cw, ch, gy, yMid, yLow, pileX, mid, step, oppC: TR || PILE || SH ? myC : DK ? cw * 1.76 + g * 2 + free / 2 : cw * 1.1 + g + free / 2, free, myC, deck, trick, midH, pileC };
     board.style.setProperty('--cw', `${cw}px`); board.style.setProperty('--ch', `${ch}px`); board.style.height = `${yLow + ch + 6}px`;
     view.layout(cw, pack.cols !== 10 && (cw < 84 || !art || look.cards === 'big'));
@@ -1459,9 +1774,10 @@ function deckView(cfg) {
       pin(buttons.close, 48, yLow-30); pin(buttons.swap, 146, yLow-30);
       pin(buttons.draw, 146, yLow-30); pin(buttons.call, W-54, yLow-30); pin(buttons.pass, W-164, yLow-30);
     }
-    if (PY) {
-      const x = Math.min(W - 58, pileC + Math.max(cw * 1.75, 141));
-      geo.myC = W / 2; geo.oppC = (W - 100) / 2; geo.pileX = W; geo.deck = [Math.max(4, pileC - cw * 2.12), yMid];
+    if (wide) {
+      if (PR) geo.handSize = S?.hand[0].length;
+      const x = Math.min(W - 58, pileC + Math.max(cw * (PR ? 2 : 1.75), 141));
+      geo.myC = W / 2; geo.oppC = (W - (PR ? 110 : 100)) / 2; geo.pileX = W; geo.deck = [Math.max(4, pileC - cw * 2.12), yMid];
       at(deckSlot, ...geo.deck); at(pileSlot[0], pileC - cw / 2, yMid);
       pin(left, geo.deck[0] + cw / 2, yMid + ch - 13);
       pin(trumpTag, x, yMid + ch / 2 - 26); pin(act, x, yMid + ch / 2 + 25);
@@ -1474,31 +1790,43 @@ function deckView(cfg) {
 
   /** Where every card lies now, from the game state. Cards still being dealt wait on top of the pack. */
   function render() {
+    if (PR && geo.handSize !== S.hand[0].length) layout();
     const { cw, ch, g, W, yMid, yLow, pileX, mid, step, oppC, myC, deck: [dx, dy], trick } = geo, put = new Map();
-    const set = (c, x, y, up, z, rot = 0, deep = false) => put.set(c, { x, y, up, z, rot, deep }), legal = new Set(SIX ? R.legal(S) : TS ? R.legal(S, 0) : (DK || SH) && S.turn === 0 ? R.moves(S).filter((m) => m.c !== undefined).map((m) => m.c) : []);
+    const set = (c, x, y, up, z, rot = 0, deep = false) => put.set(c, { x, y, up, z, rot, deep }), legal = new Set(SD ? R.moves(S) : SIX ? R.legal(S) : TS ? R.legal(S, 0) : (DK || SH) && S.turn === 0 ? R.moves(S).filter((m) => m.c !== undefined).map((m) => m.c) : []);
     S.deck.forEach((c, i) => { if (((BS || DK) && c === S.trump && (!SIX || S.closed < 0)) || (G === 'pisti' && i === 0)) set(c, dx + cw * 0.527, dy, true, 1, 1); else { const d = Math.min(i, 8) * 0.35; set(c, dx - d, dy - d, !!S.o?.open && i === S.deck.length - 1, 2 + i, 0, S.deck.length - i > 6); } });
     [...pending].forEach((c, i) => set(c, dx - 3.2, dy - 3.2, false, 120 + i));
-    for (const p of [0, 1]) {
+    if (!SD) for (const p of [0, 1]) {
       // your own hand is shown sorted by suit and value
-      const order = (c) => (DK && suit(c) === S.ts ? 4 : suit(c)) * 20 + kk(c), h = p ? S.hand[p] : [...S.hand[0]].sort((a, b) => order(a) - order(b)), room = PY && p ? W - 110 : p && DK ? geo.free : pileX - g, sp = Math.min(p ? step : cw + g, h.length > 1 ? (room - cw) / (h.length - 1) : cw), x0 = Math.max(0, (p ? oppC : myC) - (cw + sp * (h.length - 1)) / 2), y = p ? 0 : yLow;
-      if (PY && !p) {
-        const rows = Math.max(1, Math.ceil(h.length / (1 + Math.floor((room - cw) / 24)))), per = Math.ceil(h.length / rows);
-        const gap = Math.min(cw + g, (room - cw) / Math.max(1, per - 1));
-        board.style.height = (yLow + ch + 6 + 58 * (rows - 1)) + 'px';
-        board.style.setProperty('--corner', Math.min(24, gap * 0.77) + 'px');
-        board.classList.toggle('tight', gap < cw * 0.36 || rows > 1);
+      const order = (c) => (DK && suit(c) === S.ts ? 4 : suit(c)) * 20 + kk(c), h = p ? S.hand[p] : [...S.hand[0]].sort((a, b) => order(a) - order(b)), room = wide && p ? W - 110 : p && DK ? geo.free : pileX - g, sp = Math.min(p ? step : cw + g, h.length > 1 ? (room - cw) / (h.length - 1) : cw), x0 = Math.max(0, (p ? oppC : myC) - (cw + sp * (h.length - 1)) / 2), y = p ? 0 : yLow;
+      if (germanDurak && !p) {
+        board.classList.toggle('overlap', sp < cw && h.length > 1);
+        board.style.setProperty('--corner', Math.max(14, Math.min(26, sp * 0.75)) + 'px');
+      }
+      if (PR && p) countTag.style.left = Math.min(W-52, Math.max(W/2 + cw*2.7, x0 + sp*(h.length-1) + cw + 60)) + 'px';
+      if (!p && (wide || SH && pack.signs)) {
+        // Keep the rank and sign exposed even after several draw penalties.
+        const width = wide ? room : Math.min(room,W-130), corner = PY ? 24 : cw*.37;
+        const rows = PR ? prRows(width, cw) : Math.max(1, Math.ceil(h.length / (1 + Math.floor((width - cw) / corner)))), per = Math.ceil(h.length / rows);
+        const gap = Math.min(cw + g, (width - cw) / Math.max(1, per - 1)), stepY = PR ? 48 : PY ? 58 : cw*.73;
+        board.style.height = (yLow + ch + 6 + stepY * (rows - 1)) + 'px';
+        if (PR) board.classList.toggle('packed', gap < cw*.92 || rows > 1);
+        if (PY) {
+          board.style.setProperty('--corner', Math.min(24, gap * 0.77) + 'px');
+          board.classList.toggle('tight', gap < cw * 0.36 || rows > 1);
+        }
         h.forEach((c, i) => {
           const row = Math.floor(i / per), n = Math.min(per, h.length - row * per);
-          if (!pending.has(c)) set(c, (W - cw - (n - 1) * gap) / 2 + i % per * gap, y + row * 58, true, 300 + i);
+          if (!pending.has(c)) set(c, ((wide ? W : width) - cw - (n - 1) * gap) / 2 + i % per * gap, y + row * stepY, true, 300 + i);
         });
         continue;
       }
-      h.forEach((c, i) => { if (!pending.has(c)) set(c, x0 + i * sp, y - (c === lift ? ch * (ES ? 0.07 : 0.16) : 0), !p || !!S.o?.open || (TS && S.seen[1].includes(c)), 300 + i); });
+      h.forEach((c, i) => { if (!pending.has(c)) set(c, x0 + i * sp, y - (c === lift ? ch * (ES || localizedScopa ? 0.07 : 0.16) : 0), !p || !!S.o?.open || (TS && S.seen[1].includes(c)), 300 + i); });
       const py = p ? 0 : yLow, sw = S.sweeps?.[p] || [];
       sw.forEach((c, j) => set(c, pileX, py + (j - (sw.length - 1) / 2) * 7, true, 5 + j, 1));
       ((!SH && S.pile?.[p]) || []).filter((c) => !sw.includes(c)).forEach((c, i, a) => { const d = Math.min(i, 12) * 0.3; set(c, pileX - d, py - d, false, 20 + i, 0, a.length - i > 4); });
     }
-    if (TR) S.trick.forEach(([p, c], i) => set(c, p ? trick - cw - g / 2 : trick + g / 2, yMid + (p ? 0 : ch * 0.12), true, 400 + i));
+    if (SD) sedmaCards(set);
+    else if (TR) S.trick.forEach(([p, c], i) => set(c, p ? trick - cw - g / 2 : trick + g / 2, yMid + (p ? 0 : ch * 0.12), true, 400 + i));
     else if (DK) { // the bout: each attack card with its beating card on top, a little lower; the beaten cards top right
       const n = S.table.length, x0 = g, room = W - 2 * g, w = cw * 1.25, sp = n > 1 ? Math.min(w + g, (room - w) / (n - 1)) : 0, left = x0 + Math.max(0, (room - w - sp * Math.max(0, n - 1)) / 2);
       S.table.forEach(([a, d], i) => { set(a, left + i * sp, yMid, true, 200 + i * 2); if (d >= 0) set(d, left + i * sp + cw * 0.25, yMid + ch * 0.2, true, 201 + i * 2); });
@@ -1506,10 +1834,11 @@ function deckView(cfg) {
     }
     else if (PILE || SH) { // one pile in the middle: the last cards fan a little so its size shows; Pişti's first three lie face down
       const t = SH ? S.pile : S.table, n = t.length, y = yMid + (mid * ch + (mid - 1) * g - ch) / 2;
+      const stack = wide && S.draw / (PR ? 2 : 3), spread = PR ? Math.min(.61, .96 / Math.max(1, stack-1)) : .27;
       t.forEach((c, i) => {
         if (pending.has(c)) return;
-        const stack = PY && S.draw, f = Math.max(0, i - (n - (stack ? S.draw / 3 : PY ? Math.min(n, 4) : 4)));
-        const offset = stack ? (f - (S.draw / 3 - 1) / 2) * 0.27 : f * (PY ? 0.06 : 0.14) - Math.min(3, n - 1) * (PY ? 0.03 : 0.07);
+        const f = Math.max(0, i - (n - (stack || (wide ? Math.min(n, 4) : 4))));
+        const offset = stack ? (f - (stack - 1) / 2) * spread : f * (wide ? 0.06 : 0.14) - Math.min(3, n - 1) * (wide ? 0.03 : 0.07);
         set(c, geo.pileC - cw / 2 + offset * cw, y + f * 2, i >= (S.down || 0), 200 + i);
       });
     } else {
@@ -1522,14 +1851,21 @@ function deckView(cfg) {
       });
     }
     if (CK && S.open >= 0) set(S.open, S.first ? dx + cw * 0.55 : W / 2 - cw / 2, S.first ? dy + ch * 0.12 : yMid + (geo.midH - ch) / 2, !S.first, 460);
-    if (float) { const at = put.get(float.over); set(float.c, at.x + cw * 0.24, at.y + ch * 0.16, true, 450); }
+    if (float) {
+      const at = put.get(float.over);
+      // A Scopa capture can land in the last column or just above the player's hand.
+      const x = at.x + cw * 0.24, y = at.y + ch * 0.16;
+      if (G === 'scopa') set(float.c, Math.min(x, W - cw), Math.min(y, yLow - ch - 6), true, 450);
+      else set(float.c, x, y, true, 450);
+    }
     for (let c = 0; c < N; c++) {
       const v = put.get(c), e = els[c]; if (!v) continue;
-      e.style.transform = `translate(${v.x}px,${v.y}px)${v.rot ? ' rotate(90deg)' : ''}`; e.style.zIndex = v.z;
+      e.style.transform = `translate(${v.x}px,${v.y}px)${v.rot ? ' rotate(90deg)' : ''}${SD ? ' scale(var(--played,1))' : ''}`; e.style.zIndex = v.z;
       e.classList.toggle('up', v.up); e.classList.toggle('deep', v.deep);
-      if (signed) e.setAttribute('aria-hidden', String(!v.up));
+      if (PR) e.classList.toggle('stacked', S.draw >= 6 && kk(c) === 6 && S.pile.includes(c) && c !== R.top(S));
+      if (signed || germanDurak) e.setAttribute('aria-hidden', String(!v.up));
       const mine = S.hand[0].includes(c) && !pending.has(c) && c !== float?.c; e.classList.toggle('mine', mine);
-      e.classList.toggle('no', mine && (SIX || TS || DK || SH) && !busy && S.turn === 0 && !legal.has(c));
+      e.classList.toggle('no', mine && (SD || SIX || TS || DK || SH) && !busy && S.turn === 0 && !legal.has(c));
       if (SIX) {
         const pair = mine && !busy && !S.turn && R.marriage(S,c);
         if (pair) e.dataset.pair = pair; else delete e.dataset.pair;
@@ -1539,6 +1875,7 @@ function deckView(cfg) {
     }
     if (act && DK) { const m = !busy && S.turn === 0 && S.res === null ? R.moves(S).find((x) => x.c === undefined) : null; act.hidden = !m; if (m) act.textContent = m.take ? T.take : S.phase === 'throw' ? T.pass : T.beaten; }
     if (act && SH) { const m = !busy && S.turn === 0 && S.res < 0 ? R.moves(S).find((x) => x.c === undefined) : null; act.hidden = !m; if (m) act.textContent = m.take ? (T.take.includes('{}') ? T.take.replace('{}', S.draw) : `${T.take} ${S.draw}`) : m.wait ? T.wait : m.done ? T.done : m.pass ? T.pass : T.drawCard; }
+    if (PR && box) box.style.top = (yLow - 48) + 'px';
     last = put; stats();
   }
   function stats() {
@@ -1557,6 +1894,11 @@ function deckView(cfg) {
       countTag.textContent = S.hand[1].length + ' ' + T.cardsLeft;
       $('dealNo').textContent = T.deal + ' ' + S.deal + '/' + S.o.deals;
     }
+    else if (PR) {
+      const s = R.suitNow(S);
+      trumpTag.innerHTML = suitOption(s) + (S.draw && S.phase !== 'return' ? ' +' + S.draw : '');
+      countTag.textContent = T.cpu + ' · ' + S.hand[1].length;
+    }
     else if (trumpTag && SH) { const st = [S.draw ? `+${S.draw}` : '', S.wait && S.waiter >= 0 ? `${T.wait} ${S.wait}` : '', S.demand >= 0 ? `${T.demand}: ${NAME[S.demand]}` : '', S.suit >= 0 ? `${T.suitNow}: ${SUIT[S.suit]}` : ''].filter(Boolean).join(' · '); trumpTag.innerHTML = view.text(st); trumpTag.hidden = !st; }
     else if (trumpTag) {
       const s = suit(S.trump);
@@ -1565,6 +1907,7 @@ function deckView(cfg) {
     if ($('goal')) $('goal').textContent = goal();
     if (!$('p0')) { /* Durak: only wins and losses */ } else if (!MATCH) { $('p0').textContent = R.points(S.pile[0], S.o); $('p1').textContent = R.points(S.pile[1], S.o); }
     else { $('p0').textContent = match[0]; $('p1').textContent = match[1]; }
+    if (SD) sedmaStats(ready);
     if (SIX) sixtyStats(ready);
     $('w0').textContent = wins[0]; $('w1').textContent = wins[1];
   }
@@ -1583,7 +1926,7 @@ function deckView(cfg) {
     if (DK && low) { x = W / 2; y = yLow - 3; max = W * 0.92; } // Durak: just above your hand, growing upwards (class up)
     if (big) { x = W / 2; y = yMid + midH / 2; max = W * 0.92; }
     if (SIX) { x = W/2; y = ch+16; max = W; }
-    if (PY) { x = W / 2; y = yLow - 48; max = W - 8; }
+    if (wide) { x = W / 2; y = yLow - 48; max = W - 8; }
     Object.assign(say.style, { left: `${x}px`, top: `${y}px`, maxWidth: `${max}px` });
     say.dataset.message = text || ''; say.innerHTML = view.text(text); say.classList.toggle('big', big); say.classList.toggle('low', low); say.classList.toggle('up', DK && low && !big);
     if (big) { say.style.animation = 'none'; void say.offsetWidth; say.style.animation = ''; }
@@ -1597,12 +1940,14 @@ function deckView(cfg) {
     await hold(260);
   }
   function startCards() {
+    if (SD) return S.hand.flat();
     if (SIX) {
       const batch = (i,j) => [S.first,1-S.first].flatMap((p) => S.hand[p].slice(i,j));
       return [...batch(0,3),...(AT ? [S.trump] : []),...batch(3),...(AT ? [] : [S.trump])];
     }
+    if (PR) return [...range(R.spec.hand).flatMap(i => [S.first, 1-S.first].map(p => S.hand[p][i]).filter(c => c !== undefined)), ...S.pile];
     const out = []; for (let i = 0; i < S.hand[0].length; i++) for (const p of [S.first, 1 - S.first]) out.push(S.hand[p][i]); return G === 'pisti' ? [...S.table, ...out] : [...out, ...(BS || DK ? [S.trump] : TS ? [] : SH ? S.pile : S.table)]; }
-  function announceEscoba(p, count = 1) {
+  function announceSweep(p, count = 1) {
     tags.forEach((tag, i) => tag.classList.toggle('on', i === p));
     tell((p ? T.cpu : T.you) + ' · ' + (count === 2 ? T.double : T.scopa), true);
   }
@@ -1613,7 +1958,7 @@ function deckView(cfg) {
     await dealFrom(startCards());
     if (count) {
       await hold(800); S.sweeps[d] = S.table.slice(0, count); S.pile[d] = S.table.splice(0); render();
-      announceEscoba(d, count); await hold(1400); tell('');
+      announceSweep(d, count); await hold(1400); tell('');
     }
     await next();
   }
@@ -1621,7 +1966,8 @@ function deckView(cfg) {
     gen++; busy = true; lift = -1; float = null; closePick(); if (ES) els.forEach((e) => e.classList.remove('sel')); $('end').hidden = true; tell('');
     if (MATCH && fresh) match = [0, 0];
     const deal = PY && !fresh ? S.deal + 1 : 1;
-    S = R.start(DK ? (S ? (S.res >= 0 ? 1 - S.res : S.first) : -1) : S ? 1 - S.first : 0, (ES || BR || SIX || PY) && !fresh ? S.o : ruleSet(), SIX && !fresh ? S : undefined); if (PY) S.deal = deal; save(); swapSeen = -1;
+    if (SD) { choosing=false; S=fresh ? sedmaStart() : R.start(S.first,S.o,S); }
+    else S = R.start(DK ? (S ? (S.res >= 0 ? 1 - S.res : S.first) : -1) : S ? 1 - S.first : 0, (ES || BR || SIX || PY || PR) && !fresh ? S.o : ruleSet(), PR ? match : SIX && !fresh ? S : undefined); if (PY) S.deal = deal; save(); swapSeen = -1;
     run(openingDeal);
   }
   async function cpuChange() {
@@ -1630,11 +1976,13 @@ function deckView(cfg) {
   }
   /** Plays on until it is the player's turn or the game ends: tricks are taken, cards drawn, the computer plays. */
   async function next() {
+    if (SD) return sedmaNext();
     if (SIX) return sixtyNext();
     for (;;) {
       if (CK && S.open >= 0) { await opening(); continue; }
       if (SH) {
         if (S.res >= 0) return endShed();
+        if (PR && S.phase === 'return' && R.moves(S).length === 1) { R.play(S,{pass:true}); continue; }
         if (PY && S.phase === 'tek') {
           busy = true;
           const tek = await ask(T.last, [T.tek, T.continue]) === 0;
@@ -1646,6 +1994,7 @@ function deckView(cfg) {
           tell(S.opening ? (R.moves(S)[0].draw ? T.clubs : T.tap) : S.missed ? T.forgot : S.phase === 'drawn' ? T.drawnTip : S.draw ? (R.moves(S).length > 1 ? T.mustAnswer : T.sevens) : S.ace ? T.ace : T.turn);
           return;
         }
+        if (PR) { busy = false; render(); tell(prTip()); return; }
         busy = false; render(); tell(!told ? T.tap : S.phase === 'drawn' ? T.drawnTip : S.draw ? `${T.mustAnswer} +${S.draw}` : S.phase === 'more' ? T.moreTip : ''); return;
       }
       if (DK) {
@@ -1694,7 +2043,8 @@ function deckView(cfg) {
     }
     const sc = R.play(S, p, m); if (!p) Soli.played(); render(); save();
     if (sc) {
-      if (ES) announceEscoba(p); else tell(T.scopa, true);
+      if (ES || localizedScopa) announceSweep(p);
+      else tell(T.scopa, true);
       await hold(1100); tell('');
     } else await hold(300);
   }
@@ -1708,21 +2058,38 @@ function deckView(cfg) {
     tell(S.first === 1 ? (keep ? T.cpuKept : T.cpuTabled) : ''); render();
     await dealFrom(startCards().filter((c) => !before.has(c))); save(); await hold(500); tell('');
   }
-  /** A question over the table with a button for each answer; resolves with the number of the answer chosen. */
+  function prTip() {
+    const can = R.moves(S).length > 1;
+    if (S.phase === 'return') return T.back;
+    if (S.wait) return can ? T.ace : T.stand;
+    if (S.draw) return can ? T.mustAnswer : (S.draw > 4 ? T.many : T.sevens).replace('{}', S.draw);
+    return can ? T.turn : T.noCard;
+  }
+  const suitOption = s => view.text(`${SUIT[s]} ${pack.suitNames?.[s] || pack.suits?.[s] || ''}`.trim());
+  // Numeric choices are suit ids, so an open question can follow a deck change.
   function ask(text, labels, lit) {
     return new Promise((ok) => {
       closePick(true); box = document.createElement('div'); box.className = 'pick'; box.dataset.ask = '1'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', text);
       const p = document.createElement('p'); p.textContent = text; box.append(p);
-      if (PY) { box.style.top = (geo.yLow - 48) + 'px'; box.classList.add(labels.length === 4 ? 'chooseSuit' : 'tek'); }
-      labels.forEach((l, i) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = view.text(l); b.onclick = () => { closePick(); ok(i); }; box.append(b); });
+      if (wide) { box.style.top = (geo.yLow - 48) + 'px'; box.classList.add(labels.length === 4 ? 'chooseSuit' : 'tek'); }
+      labels.forEach((l, i) => {
+        const b = document.createElement('button'); b.type = 'button';
+        if (typeof l === 'number') { b.dataset.suit = l; b.innerHTML = suitOption(l); }
+        else b.innerHTML = view.text(l);
+        b.onclick = () => { closePick(); ok(i); }; box.append(b);
+      });
       if (lit) lit.classList.add('sel');
-      box.style.left = `${geo.W / 2}px`; if (!PY) box.style.top = '0px'; board.append(box); box.querySelector('button').focus();
+      box.style.left = `${geo.W / 2}px`; if (!wide) box.style.top = '0px'; board.append(box); box.querySelector('button').focus();
     });
   }
   /** A shedding game: one move; drawn cards fly from the stock, a call is made at one card left ("Makao!"). */
   async function shStep(m) {
     const p = S.turn, before = S.hand[p].length, got = R.play(S, m); if (!p) Soli.played(); render(); save();
     if (got.length) { await hold(280); await dealFrom(got.map((x) => x[1])); save(); } else await hold(320);
+    if (PR) {
+      if (p && m.wait || m.c !== undefined && got.length && S.res < 0) { tell(m.wait ? T.cpuWait : p ? T.againYou : T.againCpu); await hold(1100); tell(''); }
+      return;
+    }
     if (!PY && m.c !== undefined && S.suit >= 0 && R.spec.wild(m.c) && S.res < 0) { tell(`${T.suitNow}: ${SUIT[S.suit]}`, true); await hold(900); tell(''); }
     if (S.res < 0 && S.hand[p].length === 1 && (before > 1 || PY && (before === 0 && S.phase !== 'drawn' || m.pass)) && T.call && S.phase !== 'tek') { tell(T.call, true); await hold(1000); tell(''); }
     else if (S.res < 0 && S.hand[p].length === 2 && before > 2 && T.call2) { tell(T.call2, true); await hold(1000); tell(''); } // Whot: "semi last card"
@@ -1730,12 +2097,12 @@ function deckView(cfg) {
   /** Your card: a wild card asks for the suit, a Makao jack for the demand. */
   async function shPlay(c) {
     const M = R.moves(S), m = M.find((x) => x.c === c);
-    if (!m) { tell(PY && S.missed ? T.forgot : S.draw ? (PY ? T.mustAnswer : `${T.mustAnswer} +${S.draw}`) : T.cantPlay); return flash(M.filter((x) => x.c !== undefined).map((x) => els[x.c])); }
+    if (!m) { tell(PR && (S.wait || S.draw || S.phase === 'return') ? prTip() : PY && S.missed ? T.forgot : S.draw ? (PY ? T.mustAnswer : `${T.mustAnswer} +${S.draw}`) : T.cantPlay); return flash(M.filter((x) => x.c !== undefined).map((x) => els[x.c])); }
     const mv = { c };
-    if (PY) { busy = true; act.hidden = true; board.dataset.turn = ''; }
-    if (!(PY && S.opening) && R.spec.wild(c) && S.hand[0].length > 1) {
+    if (wide) { busy = true; act.hidden = true; board.dataset.turn = ''; }
+    if (!(PY && S.opening) && R.spec.wild(c) && (S.hand[0].length > 1 || PR && S.o.red)) {
       const allowed = range(R.shapes || 4).filter((s2) => !(R.spec.newSuit && s2 === R.suitNow(S))); // Whot: five shapes
-      mv.suit = allowed[await ask(T.chooseSuit, allowed.map((s2) => `${SUIT[s2]} ${pack.suitNames?.[s2] || pack.suits?.[s2] || ''}`.trim()))];
+      mv.suit = allowed[await ask(T.chooseSuit, allowed, PR ? els[c] : null)];
     } else if (R.spec.wild(c)) mv.suit = suit(c);
     if (R.spec.demand && R.spec.demand(c) && S.hand[0].length > 1) { const ranks = [4, 5, 6, 7, 8, 9]; const i = await ask(T.chooseDemand, [...ranks.map((k) => NAME[k]), T.noDemand]); mv.demand = i < ranks.length ? ranks[i] : -1; }
     busy = true; await run(async () => { await shStep(mv); await next(); });
@@ -1743,6 +2110,14 @@ function deckView(cfg) {
   function drawCard() { if (!SH || busy || S.turn !== 0 || S.res >= 0) return; const m = R.moves(S).find((x) => x.draw || x.take); if (m) { told = true; tell(''); busy = true; run(async () => { await shStep(m); await next(); }); } }
   function endShed() {
     const r = S.res, pts = R.score(S), lowGame = G === 'agonia';
+    if (PR) {
+      if (!S.done) { match[r] += pts[r]; if (match[r] === R.spec.hand) wins[r]++; }
+      const over = match[r] === R.spec.hand;
+      S.done = true; busy = false; save(); render();
+      const row = (title, values) => `<tr><th>${title}</th><td>${values[0]}</td><td>${values[1]}</td></tr>`;
+      const line = `<table><thead><tr><th></th><th>${T.you}</th><th>${T.cpu}</th></tr></thead><tbody>${row(T.total, match)}${over ? '' : row(T.nextHand, match.map(n => R.spec.hand-n))}</tbody></table>`;
+      return finish(over ? (r ? T.lost : T.won) : r ? T.cpuOut : T.youOut, over && !r, line, over ? T.again : T.next, () => newGame(over));
+    }
     if (PY) {
       const over = S.deal >= S.o.deals;
       if (!S.done) match = match.map((x, p) => x + pts[p]);
@@ -1780,6 +2155,7 @@ function deckView(cfg) {
   }
   async function play(c, take) {
     if (busy || S.turn !== 0 || !S.hand[0].includes(c)) return;
+    if (SD) return sedmaMove(c);
     if (SIX) {
       if (!R.legal(S).includes(c)) return flash([...R.legal(S).map((x) => els[x]), ...Object.values(buttons).filter((b) => !b.hidden && b !== buttons.call)]);
       return sixtyMove(c);
@@ -1908,6 +2284,7 @@ function deckView(cfg) {
   // ---------- buttons ----------
   function hint() {
     if (busy || S.turn !== 0 || S.done) return;
+    if (SD) { const m = R.choose(S,0,3); return flash([els[m] || (m === 'swap' ? goOn : choosing ? els[R.moves(S)[0]] : stop)]); }
     if (SIX) { const m = R.choose(S,0,3); if (pack.signs && !buttons[m]) tell(label(m)); return flash([buttons[m] || els[m]]); }
     if (BR && R.offer(S, 0) >= 0) return flash([exchange, els[R.offer(S, 0)]]);
     if (TR) return flash([els[R.choose(S, 0, 3)]]);
@@ -1916,7 +2293,7 @@ function deckView(cfg) {
   }
   let sure = null;
   function askNew() {
-    const started = S && !S.done && (SH ? S.turns > 0 || PY && S.deal > 1 : (S.pile ? S.pile[0].length + S.pile[1].length : 36 - S.deck.length - 12) + (S.trick?.length || 0) + (S.table?.length || 0) > 0 || match[0] + match[1] > 0);
+    const started = S && !S.done && (SH ? S.turns > 0 || PY && S.deal > 1 || PR && match.some(Boolean) : (S.pile ? S.pile[0].length + S.pile[1].length : 36 - S.deck.length - 12) + (S.trick?.length || 0) + (S.table?.length || 0) > 0 || match[0] + match[1] > 0);
     if (!started) return newGame();
     if (!sure) {
       sure = document.createElement('dialog'); sure.className = 'sure';
@@ -1959,8 +2336,12 @@ function deckView(cfg) {
   function changeDeck() {
     pack = view.pack;
     art = false; dress(); layout(); loadArt(); render();
+    if (SH) {
+      for (const b of board.querySelectorAll('.pick [data-suit]')) b.innerHTML = suitOption(b.dataset.suit);
+      if (say.dataset.message) tell(say.dataset.message, say.classList.contains('big'));
+    }
   }
-  if (signed && T.styles) {
+  if (T.styles && (signed || germanDurak || (G === 'scopa' && root.lang === 'de'))) {
     $('style').setAttribute('aria-label',T.style);
     for (const b of sty.querySelectorAll('button')) b.setAttribute('aria-label',T.styles[b.dataset.k] + ' · ' + T.styles[b.dataset.v]);
   }
@@ -1969,14 +2350,14 @@ function deckView(cfg) {
 
   // ---------- start ----------
   let size = [innerWidth, innerHeight];
-  addEventListener('resize', () => { if (innerWidth === size[0] && Math.abs(innerHeight - size[1]) < 140) return; size = [innerWidth, innerHeight]; layout(); render(); tell(say.dataset.message, say.classList.contains('big')); if (box) { box.style.left = `${geo.W / 2}px`; if (PY) box.style.top = (geo.yLow - 48) + 'px'; } });
+  addEventListener('resize', () => { if (innerWidth === size[0] && Math.abs(innerHeight - size[1]) < 140) return; size = [innerWidth, innerHeight]; layout(); render(); tell(say.dataset.message, say.classList.contains('big')); if (box) { box.style.left = `${geo.W / 2}px`; if (wide) box.style.top = (geo.yLow - 48) + 'px'; } });
   const deck = new Image(); deck.onload = () => { art = true; layout(); if (S) render(); };
   const loadArt = () => { deck.src = view.source(geo.cw) || getComputedStyle(root).getPropertyValue('--deck').replace(/^\s*url\(["']?|["']?\)\s*$/g, ''); };
   dress(); layout(); loadArt();
   let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* nothing saved */ }
   if (saved?.S?.g === G && Array.isArray(saved.S.hand)) {
     ({ S, wins = [0, 0], match = [0, 0] } = saved); told = true; swapSeen = S.swapped ?? -1;
-    if (S.done && PY) endShed(); else if (S.done) { render(); newGame(SIX ? S.over : !MATCH || won()); } else { render(); run(next); }
-  } else { S = R.start(DK ? -1 : 0, ruleSet()); if (ES || BR || SIX || PY) save(); pending = new Set(startCards()); render(); pending.clear(); run(openingDeal); }
+    if (S.done && (PY || PR)) endShed(); else if (S.done) { render(); newGame(SIX ? S.over : !MATCH || won()); } else { render(); run(next); }
+  } else { S = SD ? sedmaStart() : R.start(DK ? -1 : 0, ruleSet()); if (SD || ES || BR || SIX || PY || PR) save(); pending = new Set(startCards()); render(); pending.clear(); run(openingDeal); }
   requestAnimationFrame(() => requestAnimationFrame(() => board.classList.add('ready')));
 })();

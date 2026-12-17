@@ -54,7 +54,7 @@
     if (P.stock) P.stock = d.map((c) => -c); if (LADDER) P.waste = [-P.stock.pop()];
     P.turns = []; P.jok = opt === 3 ? [1, 1, 1] : [];
     } while (!(fair = solvable(rnd)) && (regional || (++tries < (sure() ? 2000 : day ? 5 : 16) && (sure() || day || performance.now() - t0 < 450))));
-    banked = false; board.dataset.fair = fair;
+    calendar.show(day, false); banked = false; board.dataset.fair = fair;
     past = []; moves = 0; sec = 0; won = false; busy = false; clearInterval(timer); timer = 0; $('won').hidden = true;
     els.forEach((e) => { e.getAnimations().forEach((a) => a.cancel()); }); faces(); if (regional || extra) layout(); save(); draw(); dealIn();
   }
@@ -526,7 +526,7 @@
   function win() {
     if (day) me.days[dailyKey(day)] = 1; bank(Math.max(0, 600 - sec) * opt); won = true; busy = false; clearInterval(timer); timer = 0; save(); stats();
     $('result').textContent = `${T.time} ${clock()} · ${T.moves} ${moves}`;
-    const show = () => { $('won').hidden = false; $('again').focus(); };
+    const show = () => { calendar.show(day, true); $('won').hidden = false; $('again').focus(); };
     if (quiet) return show();
     if (!art) return show();
     cascade(show);
@@ -574,18 +574,7 @@
   if (regional?.length > 1) sty.insertAdjacentHTML('beforeend', `<select id="pack" aria-label="Mazzo">${regional.map((d) => `<option value="${d.id}">${d.name}</option>`).join('')}</select>`);
   $('style').onclick = () => sty.showModal();
 
-  // ---------- daily challenge ----------
-  const cal = $('cal'), two = (n) => String(n).padStart(2, '0');
-  function calendar(off) {
-    const now = new Date(), m = new Date(now.getFullYear(), now.getMonth() + off, 1), y = m.getFullYear(), lang = document.documentElement.lang, key = (d) => `${y}-${two(m.getMonth() + 1)}-${two(d)}`;
-    const days = Array.from({ length: new Date(y, m.getMonth() + 1, 0).getDate() }, (_, i) => `<button type="button" data-day="${key(i + 1)}"${new Date(y, m.getMonth(), i + 1) > now ? ' disabled' : ''}${me.days[dailyKey(key(i + 1))] ? ' class="won"' : ''}>${i + 1}</button>`).join('');
-    cal.innerHTML = `<h2>${T.daily}</h2>${Soli.week(T.streak)}<p><button type="button" data-m="${off - 1}" aria-label="-">\u2039</button><b>${m.toLocaleDateString(lang, { month: 'long', year: 'numeric' })}</b><button type="button" data-m="${off + 1}" aria-label="+"${off < 0 ? '' : ' disabled'}>\u203A</button></p><div>${Array.from({ length: 7 }, (_, i) => `<i>${new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'narrow' })}</i>`).join('')}${'<i></i>'.repeat((m.getDay() + 6) % 7)}${days}</div>`;
-    if (!cal.open) cal.showModal();
-  }
-  cal.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === cal) cal.close(); } else if (b.dataset.m) calendar(Number(b.dataset.m)); else { cal.close(); deal(b.dataset.day); } };
-  $('day').onclick = () => calendar(0);
-  if (new URLSearchParams(location.search).has('daily')) calendar(0);
-
+  const calendar = Soli.daily(T, me.days, dailyKey, deal);
   // ---------- start ----------
   ALL.forEach((p) => { const e = document.createElement('div'); e.className = `slot slot--${p[0] === 's' ? 'stock' : p[0]}`; e.dataset.p = p; board.append(e); });
   els = Array.from({ length: N }, () => { const e = document.createElement('div'); board.append(e); return e; });
@@ -618,6 +607,7 @@
     };
   } else deck.src = getComputedStyle(document.documentElement).getPropertyValue('--deck').replace(/^\s*url\(["']?|["']?\)\s*$/g, '');
   if (!extra) layout();
-  try { const g = JSON.parse(localStorage.getItem(KEY) || 'null'); if (g?.P && ALL.every((p) => Array.isArray(g.P[p]))) { ({ P, moves, sec, opt, day = '' } = g); if (pick) pick.value = String(opt); if (extra) more = rules(opt); if (regional || extra) layout(); TAB.forEach(finish); faces(); draw(); if (moves && (G !== 'clock' || P.active)) { tick(); if (more) check(); } } else deal(); } catch { deal(); }
+  if (new URLSearchParams(location.search).has('daily')) calendar.today();
+  else try { const g = JSON.parse(localStorage.getItem(KEY) || 'null'); if (g?.P && ALL.every((p) => Array.isArray(g.P[p]))) { ({ P, moves, sec, opt, day = '' } = g); calendar.show(day, false); if (pick) pick.value = String(opt); if (extra) more = rules(opt); if (regional || extra) layout(); TAB.forEach(finish); faces(); draw(); if (moves && (G !== 'clock' || P.active)) { tick(); if (more) check(); } } else deal(); } catch { deal(); }
   requestAnimationFrame(() => requestAnimationFrame(() => board.classList.add('ready')));
 })();

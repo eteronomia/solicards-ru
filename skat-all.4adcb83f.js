@@ -347,10 +347,95 @@ var Skat = (() => {
     legal,beats,play,spitzen,value,settle,ramsch,score,view,sampler,limit,decide,move,random:f => rand=f};
 })();
 if (typeof module!=='undefined') module.exports=Skat;
+// The rules keep their card ids and plain text suit signs, including in saved deals.
+// Choose pictures and translate the signs only when displaying them.
+function deckView(cfg) {
+  const localStorage = Soli.store;
+  const decks = cfg.decks?.length ? cfg.decks : [{cols:13,ratio:1.454}], key = 'solicards-deck-' + document.documentElement.lang;
+  let pack = decks.find(d => d.id === localStorage.getItem(key)) || decks[0];
+  const board = document.getElementById('board'), end = document.getElementById('end');
+  const style = document.getElementById('sty'), root = document.documentElement;
+  const symbols = ['♠︎','♥︎','♣︎','♦︎'];
+  const suit = s => (pack.suitNames || pack.suits || symbols)[s];
+  const escape = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+  function text(s) {
+    const plain = escape(s ?? '');
+    if (!pack.signs) return plain;
+    return plain.replace(/[♠♥♣♦]\uFE0E?/g, sign => {
+      const i = '♠♥♣♦'.indexOf(sign[0]);
+      const name = escape(suit(i));
+      const description = plain.includes(name) ? 'aria-hidden="true"' : `role="img" aria-label="${name}"`;
+      return `<span class="suit-sign" ${description} style="--s:${i}"></span>`;
+    });
+  }
+  function label(r,s) {
+    const rank = pack.ranks[r], name = pack.suits[s];
+    if (pack.order === 'sr') return [name, pack.lower === false ? rank : rank.toLocaleLowerCase(root.lang)].join(pack.join ?? ' ');
+    return [rank, pack.of, name].filter(Boolean).join(' ');
+  }
+  function face(element, rank, sign) {
+    const mark = text(sign);
+    element.querySelector('b').textContent = rank;
+    element.querySelector('u').innerHTML = mark;
+    element.querySelector('em').innerHTML = element.classList.contains('pic') ? escape(rank) : mark;
+  }
+  function choose(d) {
+    pack = d;
+    try { localStorage.setItem(key,d.id); } catch { /* private window */ }
+  }
+  function dress() {
+    root.style.setProperty('--back', `url(${pack.back || '/img/back.svg'})`);
+    for (const e of [board,end,style]) {
+      e.style.setProperty('--ratio',pack.ratio);
+      e.style.setProperty('--cols',pack.cols);
+      if (pack.signs) e.style.setProperty('--signs', `url(/img/${pack.signs}.svg)`);
+      else e.style.removeProperty('--signs');
+    }
+    style.classList.toggle('indexed',!!pack.small);
+    if (pack.small) {
+      style.style.setProperty('--classic', `url(${pack.src})`);
+      style.style.setProperty('--large', `url(${pack.small})`);
+    }
+    for (const b of style.querySelectorAll('[data-deck]')) b.setAttribute('aria-pressed', b.dataset.deck === pack.id);
+    // The German instructions use different nouns and articles for the two packs.
+    for (const e of document.querySelectorAll('[data-deck-copy]')) {
+      e.dataset.original ??= e.textContent;
+      e.textContent = cfg.deckCopy?.[pack.signs]?.[e.dataset.deckCopy] || e.dataset.original;
+    }
+  }
+  function source(cw) {
+    const small = pack.small && (cw < 84 || innerWidth <= 900 || root.dataset.cards === 'big');
+    if (pack.letters && innerWidth <= 900) return pack.src.replace('.webp','-s.webp');
+    return small ? pack.small : pack.src;
+  }
+  function layout(cw, jumbo) {
+    const src = source(cw);
+    for (const e of [board,end]) {
+      if (src && (!pack.letters || pack !== decks[0])) e.style.setProperty('--deck', `url(${src})`);
+      else e.style.removeProperty('--deck');
+    }
+    board.classList.toggle('jumbo', !pack.small && jumbo);
+  }
+  function palette(change) {
+    if (decks.length < 2 || !decks.some(d => d.signs)) return;
+    const row = document.createElement('div');
+    row.className = 'deck-choices';
+    for (const d of decks) {
+      const button = document.createElement('button');
+      button.type = 'button'; button.dataset.deck = d.id;
+      button.setAttribute('aria-pressed',pack === d);
+      button.innerHTML = `<i class="mini" style="--deck:url(${d.src || '/img/cards.webp'});--cols:${d.cols};--ratio:${d.ratio};--r:0;--s:1"></i>${escape(d.name)}`;
+      button.onclick = ev => { ev.stopPropagation(); choose(d); change(d); };
+      row.append(button);
+    }
+    style.prepend(row);
+  }
+  return { get pack() { return pack; }, decks, symbols, suit, text, label, face, choose, dress, source, layout, palette };
+}
 // Three seats, clockwise from the bottom. Save at each decision, including
 // the last trick and the signed entries on the scoresheet.
 (() => {
-  const $=id => document.getElementById(id), cfg=JSON.parse($('cfg').textContent), T=cfg.t, R=Skat, pack=cfg.decks[0];
+  const $=id => document.getElementById(id), cfg=JSON.parse($('cfg').textContent), T=cfg.t, R=Skat, view=deckView(cfg);
   const board=$('board'), KEY='solicards-skat', RKEY=KEY+'-rules', OPTS=cfg.options;
   const read=(k,d) => { try { return JSON.parse(Soli.store.getItem(k))??d; } catch { return d; } };
   const write=(k,v) => { try { Soli.store.setItem(k,JSON.stringify(v)); } catch { /* private window */ } };
@@ -364,17 +449,29 @@ if (typeof module!=='undefined') module.exports=Skat;
   const add=(tag,cls) => { const e=document.createElement(tag); e.className=cls; board.append(e); return e; };
   const tags=R.seats.map(() => add('span','tag')), box=add('div','pick'), call=add('div','sk-call');
   call.setAttribute('role','status'); box.setAttribute('aria-live','polite');
-  const su=c => [2,0,1,3][R.suit(c)], rk=c => [0,12,11,10,9,8,7,6][R.rank(c)];
-  const label=c => pack.suits[su(c)]+'-'+pack.ranks[rk(c)];
-  const short=c => ['A','K','D','B','10','9','8','7'][R.rank(c)], sign=c => ['♠︎','♥︎','♣︎','♦︎'][su(c)];
+  const rows=[2,0,1,3], su=c => rows[R.suit(c)], rk=c => [0,12,11,10,9,8,7,6][R.rank(c)];
+  const label=c => view.label(rk(c),su(c));
+  const gameName=t => t<4 ? view.suit(rows[t]) : T.games[t];
+  // Keep the original contract titles on disk so older lists switch decks too.
+  function displayTitle(title) {
+    const [first,...rest]=title.split(' '), t=T.games.indexOf(first);
+    return t<0 ? title : [gameName(t),...rest].join(' ');
+  }
   const cards=R.deck.map(c => {
     const e=add('div','card'+(su(c)%2 ? ' red' : '')+(rk(c)>9 ? ' pic' : ''));
     e.dataset.c=c;
-    e.innerHTML='<i class="face" style="--s:'+su(c)+';--r:'+rk(c)+'"><b>'+short(c)+'</b><u>'+sign(c)+'</u><em>'+sign(c)+'</em></i><i class="back"></i>';
+    e.innerHTML='<i class="face" style="--s:'+su(c)+';--r:'+rk(c)+'"><b></b><u></u><em></em></i><i class="back"></i>';
     e.onclick=() => tap(c);
     e.onkeydown=ev => { if (ev.key==='Enter'||ev.key===' ') { ev.preventDefault(); tap(c); } };
     return e;
   });
+  function dress() {
+    view.dress();
+    cards.forEach((e,c) => {
+      const col=rk(c), rank=view.pack.indices?.[col] ?? (col>=10 ? view.pack.letters[col-10] : col ? col+1 : 'A');
+      view.face(e,rank,view.symbols[su(c)]);
+    });
+  }
   const position=p => T.positions[(p+3-S.fore)%3];
   function contract(t=S.t,a=S.ann) {
     if (t===5) return 'Null'+(a ? ' Ouvert' : '')+(S.blind ? ' Hand' : '');
@@ -404,18 +501,18 @@ if (typeof module!=='undefined') module.exports=Skat;
     if (S.phase!=='declare') return '';
     const n=(t,a) => '<i>'+(S.blind && t!==5 ? '≈' : '')+estimate(t,a)+'</i>', btn=(t,a,text) => action('ann'+a,text+' '+n(t,a),!R.allowed(S,t,a));
     if (game<0) return title('Was spielst du bei '+S.bid+'?')+R.games.map(t =>
-      action('game'+t,T.games[t]+' '+n(t,0),!R.allowed(S,t,0))).join('')+btn(5,3,'Null Ouvert');
-    return title(T.games[game]+' Hand bei '+S.bid)+T.ann.map((x,a) => btn(game,a,x)).join('')+action('back','Zurück');
+      action('game'+t,gameName(t)+' '+n(t,0),!R.allowed(S,t,0))).join('')+btn(5,3,'Null Ouvert');
+    return title(gameName(game)+' Hand bei '+S.bid)+T.ann.map((x,a) => btn(game,a,x)).join('')+action('back','Zurück');
   }
   function render() {
     const W=board.clientWidth, cx=W/2, room=Soli.height()-board.getBoundingClientRect().top-scrollY-72;
     const H=Math.max(516,Math.min(room,696)), narrow=W<650, split=narrow && S.hand[0].length>6;
     const cols=narrow ? 6 : S.phase==='press' ? 12 : 10;
-    const cw=Math.min(104,(W-10)/cols-4,(H-178)/(narrow ? 5.7 : S.ann===3 ? 5.6 : 4.65)), ch=cw*1.454;
+    const cw=Math.min(104,(W-10)/cols-4,(H-178)/(narrow ? 5.7 : S.ann===3 ? 5.6 : 4.65)), ch=cw*view.pack.ratio;
     const open=S.ann===3 && S.solo>0, top=open ? ch+8 : ch*.52, low=H-ch-5-(split ? ch+5 : 0);
     const cy=(top+low)/2-12, play=S.phase==='play'||collect, me=!collect && !S.turn && S.phase!=='done';
     board.style.height=H+'px'; board.style.setProperty('--cw',cw+'px'); board.style.setProperty('--ch',ch+'px');
-    board.classList.toggle('jumbo',cw<84 || look.cards==='big');
+    view.layout(cw,cw<84 || look.cards==='big');
     board.dataset.turn=me ? 'me' : ''; board.dataset.phase=S.phase;
     const legal=me && play ? R.legal(S) : [], put=new Map();
     function row(h,x,y,width,up,z,scale=1) {
@@ -460,7 +557,7 @@ if (typeof module!=='undefined') module.exports=Skat;
     call.style.bottom=(H-low+42)+'px';
     if (play) {
       const n=S.t===5 ? '' : S.solo ? 'ab ' : S.blind ? 'ca. ' : '';
-      call.textContent=S.solo<0 ? 'Ramsch' : name(S.solo)+' · '+contract()+' · '+n+estimate(S.t,S.ann)+' · gereizt '+S.bid;
+      call.textContent=S.solo<0 ? 'Ramsch' : name(S.solo)+' · '+displayTitle(contract())+' · '+n+estimate(S.t,S.ann)+' · gereizt '+S.bid;
       if (message) tags[0].textContent=message;
     } else call.textContent=text ? '' : name(S.turn)+(S.phase==='bid' ? ' reizt' : S.phase==='done' ? '' : ' · Reizwert '+S.bid);
     $('scoreline').innerHTML='<span>Spiel '+(sheet.length+1)+' / '+S.o.deals+'</span>'+totals().map((n,p) => '<span>'+name(p)+' <b>'+n+'</b></span>').join('');
@@ -468,7 +565,7 @@ if (typeof module!=='undefined') module.exports=Skat;
   function finish() {
     const r=R.score(S), p=S.solo, nullGame=S.t===5;
     const title=p<0 ? S.o.ramsch ? 'Ramsch' : 'Eingepasst' : contract();
-    const line=p<0 ? '' : name(p)+' · '+title+' · '+signed(r.raw);
+    const line=p<0 ? '' : name(p)+' · '+displayTitle(title)+' · '+signed(r.raw);
     if (!S.listed) {
       sheet.push({title,delta:r.delta}); S.listed=true; save();
     }
@@ -484,7 +581,7 @@ if (typeof module!=='undefined') module.exports=Skat;
     } else if (r.points) html='<p>'+r.points.map((x,i) => name(i)+' '+x).join(' · ')+' Augen</p>';
     if (S.history.length) html+='<div>Im Skat · '+S.skat.map(label).join(', ')+'</div>';
     const row=(x,a,cls='') => '<tr class="'+cls+'"><th>'+esc(x)+'</th>'+a.map(n => '<td>'+signed(n)+'</td>').join('')+'</tr>';
-    const list=sheet.map((x,i) => row((i+1)+'. '+x.title,x.delta)).join('');
+    const list=sheet.map((x,i) => row((i+1)+'. '+displayTitle(x.title),x.delta)).join('');
     $('endh').textContent=over ? heading : p<0 ? title : (p===0)===r.win ? 'Gewonnen' : 'Verloren';
     $('endb').innerHTML=html+'<div class="sk-list"><table><thead><tr><th>Liste</th>'+T.names.map(n => '<th>'+n+'</th>').join('')+
       '</tr></thead><tbody>'+list+'</tbody><tfoot>'+row('Gesamt',total,'sum')+'</tfoot></table></div>';
@@ -566,8 +663,11 @@ if (typeof module!=='undefined') module.exports=Skat;
   const root = document.documentElement, look = { table: 'green', back: 'red', cards: 'classic' }; try { Object.assign(look, JSON.parse(Soli.store.getItem('solicards-look') || '{}')); } catch { /* private window */ }
   const paint = () => { for (const k in look) root.dataset[k] = look[k]; }; paint();
   const sty = $('sty');
-  sty.innerHTML = Object.entries({ table: ['green', 'blue', 'wine', 'night'], back: ['red', 'blue', 'green', 'black'], cards: ['classic', 'big'] }).map(([k, v]) => `<div data-row="${k}">${v.map((x) => `<button type="button" class="sw sw-${k}" data-k="${k}" data-v="${x}" aria-label="${k}: ${x}"></button>`).join('')}</div>`).join('');
+  sty.innerHTML = Object.entries({ table: ['green', 'blue', 'wine', 'night'], back: ['red', 'blue', 'green', 'black'], cards: ['classic', 'big'] }).map(([k, v]) => `<div data-row="${k}">${v.map((x) => `<button type="button" class="sw sw-${k}" data-k="${k}" data-v="${x}" aria-label="${T.styles[k]} · ${T.styles[x]}"></button>`).join('')}</div>`).join('');
   sty.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === sty) sty.close(); return; } look[b.dataset.k] = b.dataset.v; try { Soli.store.setItem('solicards-look', JSON.stringify(look)); } catch { /* private window */ } paint(); render(); };
+  dress();
+  view.palette(() => { dress(); render(); });
+  $('style').setAttribute('aria-label',T.style);
   $('style').onclick = () => sty.showModal();
 
   $('end').classList.add('skat-end'); $('end').querySelector('.fan').hidden=true;

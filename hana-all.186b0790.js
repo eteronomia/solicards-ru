@@ -184,10 +184,17 @@ if (typeof module !== 'undefined') module.exports = Hana;
   const read = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
   const rules = { ...Object.fromEntries(cfg.options.map((o) => [o.id,o.def])), ...read(key + '-rules',{}) };
-  const player = [T.you,'相手'];
+  const player = [T.you,T.rival], names = T.names || H.names;
+  const round = (n) => T.round.replace('{}',n);
+  const points = (n) => n + (n === 1 ? T.point : T.pointsUnit);
+  // near() returns Japanese progress messages. Keep the saved game and rules language independent.
+  const progress = new Map();
+  if (T.near) H.names.forEach((name,i) => {
+    for (const n of [1,2]) progress.set(name + ' あと' + n + '枚', names[i] + T.near.replace('{}',n));
+  });
   let S = read(key)?.S || H.start(rules), level = read(key + '-opt',2), timer, waiting;
   board.innerHTML = '<div class="top"><b id="rival"></b><div id="backs"></div><button id="guide">' + T.list + '</button></div><div id="theirs"></div><div id="field"></div><div id="mine"></div><div id="message" aria-live="polite"></div><div id="hand"></div>';
-  board.insertAdjacentHTML('afterend','<dialog id="book" class="rules"><header><h2>' + T.heading + '</h2><button>' + T.done + '</button></header></dialog><dialog id="callBox" class="rules" aria-label="出来役"></dialog>');
+  board.insertAdjacentHTML('afterend','<dialog id="book" class="rules"><header><h2>' + T.heading + '</h2><button>' + T.done + '</button></header></dialog><dialog id="callBox" class="rules" aria-label="' + T.callLabel + '"></dialog>');
   const book = $('book'), box = $('callBox');
   book.append(document.querySelector('.yaku').cloneNode(true));
   function guide() {
@@ -196,14 +203,14 @@ if (typeof module !== 'undefined') module.exports = Hana;
   }
   $('guide').onclick = guide;
   book.onclick = (e) => { if (e.target === book || e.target.closest('button')) book.close(); };
-  const flower = (c) => H.month(c) + '月 ' + pack.ranks[c >> 2];
-  const label = (c) => flower(c) + ' ' + pack.suits[H.kind[c]];
+  const flower = (c) => pack.flowers[c >> 2];
+  const label = (c) => pack.labels[c];
   const card = (c) => `<i role="img" aria-label="${label(c)}" class="hf" style="--r:${c >> 2};--s:${c % 4}">${H.month(c)}</i>`;
   const button = (c, cls, enabled) => `<button data-id="${c}" aria-label="${label(c)}" class="${cls}"${enabled ? '' : ' disabled'}>${card(c)}</button>`;
   function captures(p) {
     const h = S.won[p], groups = H.groups(h), near = H.near(h,S.won[1-p],S.o);
     const row = groups.map((a,i) => `<div><span>${pack.suits[i]} <b>${a.length}</b></span><div style="--n:${Math.max(1,a.length-1)}">${a.map(card).join('')}</div></div>`);
-    return `<div class="takes">${row.join('')}</div><small>${S.called[p] ? '<b>こいこい中</b>　' : ''}${near.join('　')}</small>`;
+    return `<div class="takes">${row.join('')}</div><small>${S.called[p] ? '<b>' + T.active + '</b>' + T.gap : ''}${near.map((msg) => progress.get(msg) || msg).join(T.gap)}</small>`;
   }
   function layout() {
     const top = board.getBoundingClientRect().top + scrollY, w = board.clientWidth;
@@ -225,16 +232,16 @@ if (typeof module !== 'undefined') module.exports = Hana;
     board.dataset.turn = waiting ? 'me' : 'wait';
     board.dataset.phase = phase;
     root.classList.toggle('noMonths',!o.months);
-    $('rival').textContent = player[1] + (dealer ? '（親）' : '');
+    $('rival').textContent = player[1] + (dealer ? T.dealer : '');
     $('backs').innerHTML = '<i></i>'.repeat(hand[1].length);
     $('theirs').innerHTML = captures(1); $('mine').innerHTML = captures(0);
-    $('field').innerHTML = `<div class="stock">${face == null ? '<i></i>' : card(face)}<span>${phase === 'played' ? '手札' : '山札 ' + S.deck.length}</span></div><div class="spread">` +
+    $('field').innerHTML = `<div class="stock">${face == null ? '<i></i>' : card(face)}<span>${phase === 'played' ? T.hand : T.stock + S.deck.length}</span></div><div class="spread">` +
       table.map((c) => button(c,targets.includes(c) ? 'lit' : '',pick && targets.includes(c))).join('') + '</div>';
-    $('message').textContent = pick ? '取る札を選んでください' : lead ? (p ? '相手の番です' : T.turn) :
-      phase === 'call' ? p ? '相手に役ができました' : '役ができました' : face == null ? '' :
-      player[p] + (targets.length ? (targets.length === 3 ? 'が4枚獲得' : 'が2枚獲得') : 'が場に出す') + '　' + flower(face);
+    $('message').textContent = pick ? T.pick : lead ? (p ? T.theirTurn : T.turn) :
+      phase === 'call' ? T.made[p] : face == null ? '' :
+      (targets.length ? (targets.length === 3 ? T.takeFour : T.takeTwo) : T.play)[p] + T.gap + flower(face);
     $('hand').innerHTML = hand[0].map((c) => button(c,lead && !p && H.matches(table,c).length ? 'ready' : '',lead && !p)).join('');
-    $('scoreline').innerHTML = `<span>第${history.length + +!S.result}回戦 ／ ${o.rounds}回</span><span>${T.you}${dealer ? '' : '（親）'} <b>${totals[0]}</b></span><span>相手 <b>${totals[1]}</b></span>`;
+    $('scoreline').innerHTML = `<span>${round(history.length + +!S.result)}${T.of.replace('{}',o.rounds)}</span><span>${T.you}${dealer ? '' : T.dealer} <b>${totals[0]}</b></span><span>${T.rival} <b>${totals[1]}</b></span>`;
     $('hint').disabled = !waiting;
     layout();
   }
@@ -243,7 +250,7 @@ if (typeof module !== 'undefined') module.exports = Hana;
     const a = H.choose(H.view(S),3);
     const b = S.phase === 'call' ? $(a) : board.querySelector('button:enabled[data-id="' + a + '"]');
     if (b) {
-      (S.phase === 'call' ? $('advice') : $('message')).textContent = 'おすすめ　' + (S.phase === 'call' ? b.textContent : label(a));
+      (S.phase === 'call' ? $('advice') : $('message')).textContent = T.suggest + (S.phase === 'call' ? b.textContent : label(a));
       b.classList.add('best');
     }
   }
@@ -260,11 +267,11 @@ if (typeof module !== 'undefined') module.exports = Hana;
     const b = e.target.closest('button[data-id]:enabled');
     if (waiting && b) move(+b.dataset.id);
   });
-  const roles = (list) => list.map((y) => `<div class="made"><strong>${y.name}　${y.pts}点</strong><div style="--n:${Math.max(1,y.cards.length-1)}">${y.cards.map(card).join('')}</div></div>`).join('');
+  const roles = (list) => list.map((y) => `<div class="made"><strong>${names[y.id]}${T.gap}${points(y.pts)}</strong><div style="--n:${Math.max(1,y.cards.length-1)}">${y.cards.map(card).join('')}</div></div>`).join('');
   function decision() {
     const { pts } = H.score(S.list,S.o,!!S.called[1-S.turn]);
-    box.innerHTML = `<div>${roles(S.list)}</div>` + (S.turn ? '<p>相手が考えています</p>' :
-      `<p>続けると、相手の得点は2倍です。</p><div class="buttons"><button id="koi">こいこい</button><button id="stop">勝負　${pts}点</button></div><div class="tools"><button id="look">${T.list}</button><button id="advice">ヒント</button></div>`);
+    box.innerHTML = `<div>${roles(S.list)}</div>` + (S.turn ? '<p>' + T.thinking + '</p>' :
+      `<p>${T.risk}</p><div class="buttons"><button id="koi">${T.koi}</button><button id="stop">${T.stop}${points(pts)}</button></div><div class="tools"><button id="look">${T.list}</button><button id="advice">${T.hint}</button></div>`);
     if (!S.turn) {
       $('look').onclick = guide; $('advice').onclick = hint;
       for (const a of ['koi','stop']) $(a).onclick = () => move(a);
@@ -274,12 +281,12 @@ if (typeof module !== 'undefined') module.exports = Hana;
   box.oncancel = (e) => e.preventDefault();
   function finish() {
     const { win, list, over, base, double, counter, pts } = S.result, [a,b] = S.totals;
-    const victory = (p) => p < 0 ? '引き分け' : player[p] + 'の勝ち';
-    $('endh').textContent = over ? victory(a === b ? -1 : +(a < b)) : '第' + S.history.length + '回戦　' + victory(win);
-    const calc = win < 0 ? (list.length ? 'ふたりとも手役ができました' : 'どちらも0点です') :
-      (over ? player[win] + '　' : '') + (double || counter ? base + '点' + (double ? ' × 2（7点以上）' : '') + (counter ? ' × 2（倍返し）' : '') + ' ＝ ' : '合計 ') + pts + '点';
-    $('endb').innerHTML = roles(list) + '<p>' + calc + '</p><table><thead><tr><th>累計</th><th>あなた</th><th>相手</th></tr></thead><tbody>' +
-      S.history.map(([x,y],i) => `<tr><th>第${i+1}回戦</th><td>${x}</td><td>${y}</td></tr>`).join('') + '</tbody></table>';
+    const victory = (p) => p < 0 ? T.draw : T.victory[p];
+    $('endh').textContent = over ? victory(a === b ? -1 : +(a < b)) : round(S.history.length) + T.gap + victory(win);
+    const calc = win < 0 ? (list.length ? T.both : T.neither) :
+      (over ? player[win] + T.gap : '') + (double || counter ? points(base) + (double ? T.seven : '') + (counter ? T.counter : '') + T.equals : T.sum) + points(pts);
+    $('endb').innerHTML = roles(list) + `<p>${calc}</p><table><thead><tr><th>${T.totals}</th><th>${T.you}</th><th>${T.rival}</th></tr></thead><tbody>` +
+      S.history.map(([x,y],i) => `<tr><th>${round(i+1)}</th><td>${x}</td><td>${y}</td></tr>`).join('') + '</tbody></table>';
     $('endgo').textContent = over ? T.again : T.next;
     $('endgo').onclick = () => { end.hidden = true; board.closest('.desk').inert = false; deal(over); };
     end.hidden = false; board.closest('.desk').inert = true; $('endgo').focus();
@@ -293,7 +300,7 @@ if (typeof module !== 'undefined') module.exports = Hana;
   function run(called = false) {
     write(key,{ S }); render();
     if (S.result) return finish();
-    if (called) $('message').textContent = S.turn ? 'あなたがこいこい。相手の番' : '相手がこいこい。あなたの番';
+    if (called) $('message').textContent = T.called[1-S.turn];
     if (S.phase === 'call') decision();
     if (waiting) return;
     const ms = S.phase === 'call' ? 1550 : called ? 1150 : S.phase === 'hand' ? 520 : 900;
