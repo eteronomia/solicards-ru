@@ -143,6 +143,186 @@ var Duel = (() => {
     return { points, cards, total: [+(d > 0), +(d < 0)] };
   }
 
+  // ---------- Tute for two (es.wikipedia.org/wiki/Tute, Pagat's Tute corriente) ----------
+  function tute() {
+    const points = c => PTS[kk(c)], worth = (s,t) => s===t ? 40 : 20;
+    function start(first,o={}) {
+      const d=shuffle(range(40)), S={g:'tute',o:{size:o.size??8,target:o.target??1,double:o.double??121},
+        first,lead:first,turn:first,hand:[[],[]],pile:[[],[]],known:[[],[]],songs:[[],[]],trick:[],can:false,tute:0};
+      for (let i=0;i<S.o.size;i++) for (const p of [first,1-first]) S.hand[p].push(d.pop());
+      // Tirar las cartas: the same dealer deals again on ten card points or fewer.
+      if (S.hand.some(h=>sum(h,points)<=10)) return start(first,o);
+      S.trump=d.pop(); S.deck=[S.trump,...d]; exchange(S);
+      return S;
+    }
+    // Automatic at the deal and on drawing. If the two was already played, the four can replace it.
+    const changeCard = S => {
+      const base=suit(S.trump)*10;
+      return base+(points(S.trump)?6:S.pile.some(h=>h.includes(base+1))?3:1);
+    };
+    function exchange(S) {
+      while (S.deck.length && STR[kk(S.trump)]>1) {
+        const c=changeCard(S);
+        const p=S.hand.findIndex(h=>h.includes(c)); if (p<0) break;
+        S.hand[p][S.hand[p].indexOf(c)]=S.trump;
+        S.known[p]=S.known[p].filter(x=>x!==c).concat(S.trump);
+        S.deck[0]=S.trump=c;
+      }
+    }
+    function follow(h,a,t,open) {
+      if (a===undefined || open && suit(a)!==t) return h;
+      const same=h.filter(c=>suit(c)===suit(a));
+      if (open) return same.length?same:h;
+      const win=(same.length?same:h).filter(c=>bBeats(a,c,t));
+      return win.length?win:same.length?same:h;
+    }
+    const legal = S => follow(S.hand[S.turn],S.trick[0]?.[1],suit(S.trump),S.deck.length);
+    // One declaration between taking the trick and drawing, with tute ahead of las cuarenta.
+    function offer(h,songs,t) {
+      for (const k of [9,8]) if (h.includes(k) && h.includes(k+10) && h.includes(k+20) && h.includes(k+30)) return k;
+      let s=-1;
+      for (const c of h) if (kk(c)===9 && h.includes(c-1) && !songs.includes(suit(c))) {
+        s=suit(c); if (s===t) break;
+      }
+      return s;
+    }
+    const cante = S => S.can ? offer(S.hand[S.turn],S.songs[S.turn],suit(S.trump)) : -1;
+    function sing(S) {
+      const s=cante(S), p=S.turn; if (s<0) return false;
+      S.can=false;
+      if (s>=8) S.tute=s;
+      else {
+        S.songs[p].push(s);
+        for (const c of [s*10+8,s*10+9]) if (!S.known[p].includes(c)) S.known[p].push(c);
+      }
+      return true;
+    }
+    function collect(S) { const w=bCollect(S); S.can=!!S.deck.length; return w; }
+    function draw(S) {
+      S.can=false;
+      const out=[];
+      if (S.deck.length && !S.tute) for (const p of [S.lead,1-S.lead]) {
+        const c=S.deck.pop(); S.hand[p].push(c); exchange(S);
+        out.push([p,S.hand[p].at(-1)]);
+      }
+      return out;
+    }
+    function score(S) {
+      const cards=S.pile.map(h=>sum(h,points)), songs=S.songs.map(h=>sum(h,s=>worth(s,suit(S.trump))));
+      const last=[0,0], total=[0,0]; if (!S.tute) last[S.lead]=10;
+      const pts=cards.map((v,p)=>v+songs[p]+last[p]), w=S.tute || pts[0]===pts[1]?S.lead:+(pts[1]>pts[0]);
+      const forty=S.songs[w].includes(suit(S.trump));
+      total[w]=S.tute || pts[w]>=S.o.double || forty && last[w] && pts[1-w]<70 ? 2 : 1;
+      return {cards,songs,last,pts,total};
+    }
+
+    // Once the stock is gone, all remaining cards can be deduced. Cache each pair of hand masks at trick boundaries.
+    function exact(S,p,list,other) {
+      const h=[S.hand[p],other], t=suit(S.trump), memo=new Int16Array(2<<(h[0].length+h[1].length));
+      const mask=h.map(a=>(1<<a.length)-1);
+      const replies=h.map((a,i)=>h[1-i].map(c=>{
+        let same=0,win=0,trump=0;
+        a.forEach((b,j)=>{ if (suit(b)===suit(c)) { same|=1<<j; if (bBeats(c,b,t)) win|=1<<j; }
+          if (suit(b)===t) trump|=1<<j; });
+        return [win,same,trump];
+      }));
+      function search(i) {
+        const key=((mask[0]<<h[1].length)+mask[1])*2+i;
+        if (memo[key]) return memo[key]-300;
+        let best=-300;
+        for (let j=0;j<h[i].length;j++) if (mask[i]>>j&1) best=Math.max(best,lead(i,j,best));
+        memo[key]=best+300; return best;
+      }
+      // Twice the points plus one for the last trick as a tie-break.
+      function value(i,a,b) {
+        const w=bBeats(a,b,t)?1-i:i;
+        return (w? -1:1)*(2*(points(a)+points(b))+(mask[0]?search(w):21));
+      }
+      function lead(i,j,bound=-300) {
+        const q=1-i, [win,same,trump]=replies[q][j], m=mask[q], moves=m&win || m&same || m&trump || m;
+        mask[i]^=1<<j; let worst=300;
+        for (let k=0;k<h[q].length;k++) if (moves>>k&1) {
+          mask[q]^=1<<k; worst=Math.min(worst,(i?-1:1)*value(i,h[i][j],h[q][k])); mask[q]=m;
+          if (worst<=bound) break;
+        }
+        mask[i]^=1<<j; return worst;
+      }
+      const scores=list.map(c=>{
+        const j=h[0].indexOf(c);
+        if (!S.trick.length) return lead(0,j);
+        mask[0]^=1<<j; const v=value(1,S.trick[0][1],c); mask[0]^=1<<j; return v;
+      });
+      return list[scores.indexOf(Math.max(...scores))];
+    }
+    function quick(h,a,t,open,songs,keep) {
+      let best=-Infinity, pick;
+      for (const c of follow(h,a,t,open)) {
+        const k=kk(c), tr=suit(c)===t;
+        let v=-STR[k]-(tr?8:0);
+        if (a!==undefined && bBeats(a,c,t)) v+=tr && suit(a)!==t && !points(a)?0:24;
+        if (open && keep && k>=8 && !songs.includes(suit(c))) v-=h.includes(c^1)?30:5;
+        if (v>best) { best=v; pick=c; }
+      }
+      return pick;
+    }
+    // Play the same sampled deal out for each candidate. Only public cards and our own hand enter the sample.
+    function roll(S,p,c,other,d,t) {
+      const h=[S.hand[p].slice(),other.slice()], songs=[S.songs[p].slice(),S.songs[1-p].slice()];
+      let a=S.trick[0]?.[1], i=0, n=d.length, net=0, up=S.trump;
+      let twoGone=S.pile.some(x=>x.includes(t*10+1));
+      function take(j) {
+        const x=--n?d[n]:up;
+        if (n && points(up) && x===t*10+6) {
+          h[j].push(up); up=x;
+          const low=t*10+(twoGone?3:1);
+          for (const hand of h) if (hand.includes(low)) { hand[hand.indexOf(low)]=up; up=low; }
+        } else if (n && !points(up) && STR[kk(up)]>1 && x===t*10+(twoGone?3:1)) {
+          h[j].push(up); up=x;
+        } else h[j].push(x);
+      }
+      for (;;) {
+        h[i].splice(h[i].indexOf(c),1);
+        if (a===undefined) { a=c; i=1-i; }
+        else {
+          if (!bBeats(a,c,t)) i=1-i;
+          const sign=i?-1:1;
+          if (a===t*10+1 || c===t*10+1) twoGone=true;
+          net+=sign*(points(a)+points(c)); a=undefined;
+          if (!h[i].length) return net+10*sign;
+          if (n) {
+            const s=offer(h[i],songs[i],t);
+            if (s>=8) return sign*200;
+            if (s>=0) { songs[i].push(s); net+=sign*worth(s,t); }
+            take(i); take(1-i);
+          }
+        }
+        c=quick(h[i],a,t,n,songs[i],!i);
+      }
+    }
+    function choose(S,p,level) {
+      const list=legal(S), t=suit(S.trump);
+      if (list.length===1) return list[0];
+      if (level===1) return list[Math.floor(rand()*list.length)];
+      if (level===2) return quick(S.hand[p],S.trick[0]?.[1],t,S.deck.length,S.songs[p],false);
+      const known=S.known[1-p], seen=new Set([...S.hand[p],...S.pile.flat(),...known,...S.trick.map(x=>x[1])]);
+      if (S.deck.length) seen.add(S.trump);
+      const unseen=range(40).filter(c=>!seen.has(c));
+      if (!S.deck.length) return exact(S,p,list,known.concat(unseen));
+      // The card that would have changed the pinte cannot be in either hand.
+      const change=changeCard(S);
+      const scores=list.map(()=>0), n=S.deck.length-1;
+      for (let k=0;k<28;k++) {
+        shuffle(unseen);
+        const j=STR[kk(S.trump)]>1 ? unseen.indexOf(change) : -1;
+        if (j>=n) { const i=Math.floor(rand()*n); [unseen[i],unseen[j]]=[unseen[j],unseen[i]]; }
+        const d=[S.trump,...unseen.slice(0,n)], other=known.concat(unseen.slice(n));
+        list.forEach((c,j)=>scores[j]+=roll(S,p,c,other,d,t));
+      }
+      return list[scores.indexOf(Math.max(...scores))];
+    }
+    return {start,legal,play:brPlay,beats:bBeats,collect,draw,exchange,cante,sing,over:S=>!!S.tute || bOver(S),score,choose};
+  }
+
   // ---------- Scopa ----------
   // Capture values: ace 1, 2 to 7 their number, jack 8, queen 9, king 10. Primiera values: 7 21, 6 18, ace 16, 5 15, 4 14,
   // 3 13, 2 12, picture cards 10. The settebello is the 7 of denari (diamonds), card 36.
@@ -1405,6 +1585,7 @@ var Duel = (() => {
     // Durak: 36 cards on the French picture (column 0 the ace, 5 the six); play(S, m), the player to act is S.turn
     durak: { size: 36, suit: dsu, rank: dk, col: (c) => (dk(c) === 8 ? 0 : dk(c) + 5), pic: (c) => dk(c) >= 5 && dk(c) <= 7, names: ['6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'], start: dStart, moves: dMoves, play: dPlay, beats: dBeats, choose: dChoose },
     tressette: { start: tStart, legal: tLegal, play: tPlay, winner: tWinner, collect: tCollect, draw: tDraw, over: tOver, thirds: tThirds, score: tScore, accusi: tAccusi, choose: tChoose },
+    tute: tute(),
     brisca: { start: brStart, offer: brOffer, change: brChange, play: brPlay, beats: bBeats, winner: bWinner, collect: bCollect, draw: bDraw, over: bOver, points: bPts, score: brScore, choose: bChoose },
     escoba: { start: esStart, takes: (c, t) => sTakes(c, t, { fifteen: true }), moves: sMoves, play: sPlay, deal: sDeal, empty: sEmpty, sweepUp: sSweepUp, score: esScore, choose: sChoose },
     briscola: { start: bStart, play: bPlay, beats: bBeats, winner: bWinner, collect: bCollect, draw: bDraw, over: bOver, points: bPts, table: bTab, choose: bChoose },
@@ -1503,7 +1684,7 @@ function deckView(cfg) {
 (() => {
   const localStorage = Soli.store;
   const cfg = JSON.parse(document.getElementById('cfg').textContent), G = cfg.game, T = cfg.t, $ = (id) => document.getElementById(id);
-  const R = Duel[G], SD = G === 'sedma', PY = G === 'pisyedili', PR = G === 'prsi', wide = PY || PR, AT = G === 'schnapsen', SIX = AT || G === 'santase', PILE = G === 'pisti' || G === 'xeri', DK = G === 'durak', CK = G === 'chkobba', ES = G === 'escoba', BR = G === 'brisca', BS = SIX || BR || G === 'briscola', SC = G === 'scopa' || CK || ES, SH = !!R.spec, TR = !PILE && !DK && !SC && !SH, TS = G === 'tressette', MATCH = G !== 'briscola', N = R.size || 40;
+  const R = Duel[G], SD = G === 'sedma', PY = G === 'pisyedili', PR = G === 'prsi', wide = PY || PR, AT = G === 'schnapsen', SIX = AT || G === 'santase', PILE = G === 'pisti' || G === 'xeri', DK = G === 'durak', CK = G === 'chkobba', ES = G === 'escoba', BR = G === 'brisca', TU = G === 'tute', BS = TU || SIX || BR || G === 'briscola', SC = G === 'scopa' || CK || ES, SH = !!R.spec, TR = !PILE && !DK && !SC && !SH, TS = G === 'tressette', MATCH = G !== 'briscola', N = R.size || 40;
   const suit = R.suit || Duel.suit, kk = R.rank || Duel.kk, BIG = N >= 52, board = $('board'), quiet = matchMedia('(prefers-reduced-motion: reduce)').matches, KEY = `solicards-${G}` + (SD ? `-${T.country}` : '');
   const JOK = SH && N === 54 && !R.symbols, ROW = (c) => (R.row ? R.row(c) : suit(c)); // jokers (Pesten, Macao); a card's row in its picture
   const localizedScopa = G === 'scopa' && ['de', 'en'].includes(document.documentElement.lang);
@@ -1565,7 +1746,7 @@ function deckView(cfg) {
       if (SH && signed) e.hidden = PR ? kk(c) > 0 && kk(c) < 6 : !!pack.indices && !pack.indices[col(c)];
       e.firstChild.style.setProperty('--r', col(c));
       e.setAttribute('aria-label', label(c));
-      const rank = it ? kk(c) + ((ES || BR) && kk(c) >= 7 ? 3 : 1) : pack.indices?.[col(c)] ?? ranks[kk(c)];
+      const rank = it ? kk(c) + ((ES || BR || TU) && kk(c) >= 7 ? 3 : 1) : pack.indices?.[col(c)] ?? ranks[kk(c)];
       view.face(e, rank, SUIT[suit(c)]);
     });
     $('end').querySelectorAll('.fan i').forEach((e) => { const [k, s2] = e.dataset.c.split(','); e.style.setProperty('--r', pack.cols === 10 && k > 9 ? k - 3 : k); e.style.setProperty('--s', s2); });
@@ -1587,6 +1768,42 @@ function deckView(cfg) {
   const countTag = wide ? add('span', 'tag') : null;
   if (PY) { pileSlot[0].style.display = ''; $('p1').parentNode.after(Object.assign(document.createElement('span'), { id: 'dealNo' })); }
   say.setAttribute('aria-live', 'polite');
+
+  // ---------- Tute ----------
+  const sung = TU && add('span','sung');
+  if (TU) sung.setAttribute('aria-live','polite');
+  const song = s => s===9 ? T.kings : s===8 ? T.horses : s===suit(S.trump) ? T.forty : T.twenty+view.suit(s);
+  function tuteTip() {
+    const a=S.trick[0]?.[1], t=suit(S.trump);
+    if (a===undefined) return told ? T.leadTip : T.tap;
+    if (S.deck.length && suit(a)!==t) return T.turn;
+    const c=R.legal(S)[0];
+    if (suit(c)!==suit(a)) return suit(c)===t ? T.cut : T.turn;
+    if (!S.deck.length && R.beats(a,c,t)) return T.mount;
+    return suit(a)===t ? T.drag : T.follow;
+  }
+  async function tuteCante() {
+    const s=R.cante(S), p=S.turn;
+    if (s<0) return;
+    if (!p && await ask(T.songs,[T.sing+song(s),T.skip])) return;
+    R.sing(S); S.message=who(p)+' · '+song(s);
+    render(); await hold(1350);
+  }
+  function endTute() {
+    const r=R.score(S);
+    if (!S.done) {
+      match=match.map((v,p)=>v+r.total[p]); S.done=true;
+      if (won()) wins[r.total[0]?0:1]++;
+      busy=false; save(); render();
+    }
+    for (const card of $('end').querySelectorAll('.fan i')) card.style.setProperty('--r',S.tute || 9);
+    const over=won(), rows=S.tute ? [] : [[T.cards,r.cards],[T.songs,r.songs],[T.last,r.last],[T.points,r.pts]];
+    rows.push([T.games,r.total]); if (goal()>1) rows.push([T.game,match]);
+    const html=(S.tute ? '<p>'+esc(S.message)+'</p>' : '')+
+      '<table><thead><tr><th></th><th>'+esc(T.you)+'</th><th>'+esc(T.cpu)+'</th></tr></thead><tbody>'+
+      rows.map(([name,v])=>'<tr'+(name===T.points || name===T.games?' class="sum"':'')+'><th>'+esc(name)+'</th><td>'+v[0]+'</td><td>'+v[1]+'</td></tr>').join('')+'</tbody></table>';
+    finish(over ? r.total[0] ? T.won : T.lost : T.handEnd,over && !!r.total[0],html,over ? T.again : T.next,()=>newGame(over));
+  }
 
   // ---------- Sedma ----------
   let choosing = false;
@@ -1748,26 +1965,34 @@ function deckView(cfg) {
   function layout() {
     const W = board.clientWidth, g = Math.max(6, Math.min(14, W * 0.012)), top = board.getBoundingClientRect().top + scrollY;
     const promptGap = germanDurak ? 28 : 0; // keep the prompt clear of the second card in each pair
-    const room = Math.max(380, Soli.height() - top - 58 - promptGap - (wide ? 86 : 0)), B = BS || PILE || DK || SH, many = SIX || TS || DK || SH || G === 'xeri'; // ten or six cards in hand (Durak: often more)
+    const room = Math.max(380, Soli.height() - top - 58 - promptGap - (wide ? 86 : 0)), B = BS || PILE || DK || SH, many = TU || SIX || TS || DK || SH || G === 'xeri'; // ten or six cards in hand (Durak: often more)
     if (SD) return sedmaLayout(W,room,g);
-    const fit = (cw) => { const ch = cw * (pack.ratio || 1.454), gy = SIX ? 58 : Math.max(12, ch * 0.13), mid = SC && Math.floor((W + g) / (cw + g)) < 7 ? 2 : 1; return { ch, gy, mid, h: ch * (2 + mid) + gy * 2 + (mid - 1) * g + (TR ? ch * 0.12 : DK ? ch * 0.22 : 0) }; };
+    const split = TU && W<600;
+    const fit = (cw) => { const ch = cw * (pack.ratio || 1.454), gy = TU ? 64 : SIX ? 58 : Math.max(12, ch * 0.13), mid = SC && Math.floor((W + g) / (cw + g)) < 7 ? 2 : 1; return { ch, gy, mid, h: (split ? ch+g : 0) + ch * (2 + mid) + gy * 2 + (mid - 1) * g + (TR ? ch * 0.12 : DK ? ch * 0.22 : 0) }; };
     // Briscola: the pack and its turned-up briscola lie in the middle, left of the trick. Scopa: the pack sits top left and
     // the middle is all table.
     let cw = Math.min(122, (W - 3 * g) / 4.25, B ? (W - 2 * g) / 3.8 : TS ? (W - 2 * g) / 3.3 : (W - 2 * g) / 4.05);
+    if (split) cw=Math.min(cw,(W-4*g)/5.24);
     while (cw > 58 && fit(cw).h + (PR ? 48 * (prRows(W-g, cw)-1) : 0) > room) cw -= 2;
     const { ch, gy, mid } = fit(cw), pileX = W - cw * 1.24, yMid = ch + gy, yLow = promptGap + (wide ? 86 : 0) + yMid + mid * ch + (mid - 1) * g + gy + (TR ? ch * 0.12 : DK ? ch * 0.22 : 0);
     const handW = 3 * cw + 2 * g; let myC = many ? (pileX - g) / 2 : W / 2; if (myC + handW / 2 > pileX - g) myC = Math.max(handW / 2, pileX - g - handW / 2);
     const deck = TR || PILE || SH ? [0, yMid] : [0, 0], free = pileX - g - (DK ? cw * 1.76 + g * 2 : cw * 1.1 + g), step = TR || PILE || DK || SH ? cw + g : Math.max(cw * 0.3, Math.min(cw + g, (free - cw) / 2));
     const trick = Math.max(W / 2, cw * (B ? 1.76 : 1.1) + g + cw + g / 2), midH = mid * ch + (mid - 1) * g;
     const pileC = wide ? W * 0.47 : Math.max(W / 2, cw * 1.76 + g + cw * 0.72); // Pişti, Xeri: the middle pile, clear of the pack and its bottom card
-    geo = { W, g, cw, ch, gy, yMid, yLow, pileX, mid, step, oppC: TR || PILE || SH ? myC : DK ? cw * 1.76 + g * 2 + free / 2 : cw * 1.1 + g + free / 2, free, myC, deck, trick, midH, pileC };
-    board.style.setProperty('--cw', `${cw}px`); board.style.setProperty('--ch', `${ch}px`); board.style.height = `${yLow + ch + 6}px`;
+    geo = { W, g, cw, ch, gy, yMid, yLow, pileX, mid, step, split, oppC: TR || PILE || SH ? myC : DK ? cw * 1.76 + g * 2 + free / 2 : cw * 1.1 + g + free / 2, free, myC, deck, trick, midH, pileC };
+    board.style.setProperty('--cw', `${cw}px`); board.style.setProperty('--ch', `${ch}px`); board.style.height = `${yLow + ch + 6 + (split ? ch+g : 0)}px`;
     view.layout(cw, pack.cols !== 10 && (cw < 84 || !art || look.cards === 'big'));
     const at = (e, x, y) => { e.style.transform = `translate(${x}px,${y}px)`; }, pin = (e, x, y) => { e.style.left = `${x}px`; e.style.top = `${y}px`; };
     at(deckSlot, ...deck); at(pileSlot[1], pileX, 0); at(pileSlot[0], pileX, yLow);
     pin(tags[1], pileX + cw / 2, ch - 13); pin(tags[0], pileX + cw / 2, yLow + ch - 13); pin(left, deck[0] + cw / 2, deck[1] + ch - 13);
     geo.trumpX = SH ? pileC : deck[0] + cw * (DK ? 0.5 : 0.88);
     if (trumpTag) pin(trumpTag, SH ? pileC : geo.trumpX, SH ? yMid - 4 : deck[1] + (DK ? 16 : -2)); // above the pack (Durak: on it), clear of the trick
+    if (TU) {
+      pin(trumpTag,cw*.88,yMid-22);
+      pin(tags[1],Math.min(W-45,pileX+cw/2),ch-13);
+      sung.style.top=(yMid-22)+'px';
+      board.style.setProperty('--cante',(yLow-32)+'px');
+    }
     if (SIX) {
       pin(trumpTag, cw * .86, yMid - 18);
       pin(tags[1], Math.min(W-tags[1].offsetWidth/2-2,pileX+cw/2), ch-14);
@@ -1792,7 +2017,7 @@ function deckView(cfg) {
   function render() {
     if (PR && geo.handSize !== S.hand[0].length) layout();
     const { cw, ch, g, W, yMid, yLow, pileX, mid, step, oppC, myC, deck: [dx, dy], trick } = geo, put = new Map();
-    const set = (c, x, y, up, z, rot = 0, deep = false) => put.set(c, { x, y, up, z, rot, deep }), legal = new Set(SD ? R.moves(S) : SIX ? R.legal(S) : TS ? R.legal(S, 0) : (DK || SH) && S.turn === 0 ? R.moves(S).filter((m) => m.c !== undefined).map((m) => m.c) : []);
+    const set = (c, x, y, up, z, rot = 0, deep = false) => put.set(c, { x, y, up, z, rot, deep }), legal = new Set(SD ? R.moves(S) : SIX || TU ? R.legal(S) : TS ? R.legal(S, 0) : (DK || SH) && S.turn === 0 ? R.moves(S).filter((m) => m.c !== undefined).map((m) => m.c) : []);
     S.deck.forEach((c, i) => { if (((BS || DK) && c === S.trump && (!SIX || S.closed < 0)) || (G === 'pisti' && i === 0)) set(c, dx + cw * 0.527, dy, true, 1, 1); else { const d = Math.min(i, 8) * 0.35; set(c, dx - d, dy - d, !!S.o?.open && i === S.deck.length - 1, 2 + i, 0, S.deck.length - i > 6); } });
     [...pending].forEach((c, i) => set(c, dx - 3.2, dy - 3.2, false, 120 + i));
     if (!SD) for (const p of [0, 1]) {
@@ -1820,7 +2045,13 @@ function deckView(cfg) {
         });
         continue;
       }
-      h.forEach((c, i) => { if (!pending.has(c)) set(c, x0 + i * sp, y - (c === lift ? ch * (ES || localizedScopa ? 0.07 : 0.16) : 0), !p || !!S.o?.open || (TS && S.seen[1].includes(c)), 300 + i); });
+      if (geo.split && !p) {
+        const per=h.length>4?Math.ceil(h.length/2):h.length;
+        h.forEach((c,i)=>{
+          const row=Math.floor(i/per), n=Math.min(per,h.length-row*per);
+          if (!pending.has(c)) set(c,myC-(n*(cw+g)-g)/2+i%per*(cw+g),y+row*(ch+g),true,300+i);
+        });
+      } else h.forEach((c, i) => { if (!pending.has(c)) set(c, x0 + i * sp, y - (c === lift ? ch * (ES || localizedScopa ? 0.07 : 0.16) : 0), !p || !!S.o?.open || (TS && S.seen[1].includes(c)) || (TU && S.known[1].includes(c)), 300 + i); });
       const py = p ? 0 : yLow, sw = S.sweeps?.[p] || [];
       sw.forEach((c, j) => set(c, pileX, py + (j - (sw.length - 1) / 2) * 7, true, 5 + j, 1));
       ((!SH && S.pile?.[p]) || []).filter((c) => !sw.includes(c)).forEach((c, i, a) => { const d = Math.min(i, 12) * 0.3; set(c, pileX - d, py - d, false, 20 + i, 0, a.length - i > 4); });
@@ -1863,9 +2094,9 @@ function deckView(cfg) {
       e.style.transform = `translate(${v.x}px,${v.y}px)${v.rot ? ' rotate(90deg)' : ''}${SD ? ' scale(var(--played,1))' : ''}`; e.style.zIndex = v.z;
       e.classList.toggle('up', v.up); e.classList.toggle('deep', v.deep);
       if (PR) e.classList.toggle('stacked', S.draw >= 6 && kk(c) === 6 && S.pile.includes(c) && c !== R.top(S));
-      if (signed || germanDurak) e.setAttribute('aria-hidden', String(!v.up));
+      if (TU || signed || germanDurak) e.setAttribute('aria-hidden', String(!v.up));
       const mine = S.hand[0].includes(c) && !pending.has(c) && c !== float?.c; e.classList.toggle('mine', mine);
-      e.classList.toggle('no', mine && (SD || SIX || TS || DK || SH) && !busy && S.turn === 0 && !legal.has(c));
+      e.classList.toggle('no', mine && (TU || SD || SIX || TS || DK || SH) && !busy && S.turn === 0 && !legal.has(c));
       if (SIX) {
         const pair = mine && !busy && !S.turn && R.marriage(S,c);
         if (pair) e.dataset.pair = pair; else delete e.dataset.pair;
@@ -1907,6 +2138,7 @@ function deckView(cfg) {
     if ($('goal')) $('goal').textContent = goal();
     if (!$('p0')) { /* Durak: only wins and losses */ } else if (!MATCH) { $('p0').textContent = R.points(S.pile[0], S.o); $('p1').textContent = R.points(S.pile[1], S.o); }
     else { $('p0').textContent = match[0]; $('p1').textContent = match[1]; }
+    if (TU) sung.textContent=S.message || '';
     if (SD) sedmaStats(ready);
     if (SIX) sixtyStats(ready);
     $('w0').textContent = wins[0]; $('w1').textContent = wins[1];
@@ -1925,6 +2157,7 @@ function deckView(cfg) {
     }
     if (DK && low) { x = W / 2; y = yLow - 3; max = W * 0.92; } // Durak: just above your hand, growing upwards (class up)
     if (big) { x = W / 2; y = yMid + midH / 2; max = W * 0.92; }
+    if (TU) { x=W/2; y=yLow-32; max=W; }
     if (SIX) { x = W/2; y = ch+16; max = W; }
     if (wide) { x = W / 2; y = yLow - 48; max = W - 8; }
     Object.assign(say.style, { left: `${x}px`, top: `${y}px`, maxWidth: `${max}px` });
@@ -1967,7 +2200,7 @@ function deckView(cfg) {
     if (MATCH && fresh) match = [0, 0];
     const deal = PY && !fresh ? S.deal + 1 : 1;
     if (SD) { choosing=false; S=fresh ? sedmaStart() : R.start(S.first,S.o,S); }
-    else S = R.start(DK ? (S ? (S.res >= 0 ? 1 - S.res : S.first) : -1) : S ? 1 - S.first : 0, (ES || BR || SIX || PY || PR) && !fresh ? S.o : ruleSet(), PR ? match : SIX && !fresh ? S : undefined); if (PY) S.deal = deal; save(); swapSeen = -1;
+    else S = R.start(DK ? (S ? (S.res >= 0 ? 1 - S.res : S.first) : -1) : S ? 1 - S.first : 0, (TU || ES || BR || SIX || PY || PR) && !fresh ? S.o : ruleSet(), PR ? match : SIX && !fresh ? S : undefined); if (PY) S.deal = deal; save(); swapSeen = -1;
     run(openingDeal);
   }
   async function cpuChange() {
@@ -2008,7 +2241,8 @@ function deckView(cfg) {
       }
       if (TR) {
         if (S.trick.length === 2) {
-          busy = true; render(); await hold(850); R.collect(S); render(); if (!BR || !S.deck.length) save(); await hold(400);
+          busy = true; render(); await hold(850); R.collect(S); render(); if (!(BR || TU) || !S.deck.length) save(); await hold(400);
+          if (TU && S.deck.length) { await tuteCante(); if (S.tute) return endTute(); }
           if (BR && S.deck.length === 2) {
             // Last chance after winning the first trick, even if the player already played a card.
             await cpuChange();
@@ -2019,7 +2253,7 @@ function deckView(cfg) {
           const drawn = R.draw(S); if (drawn.length) { await dealFrom(drawn.map((x) => x[1])); save(); }
           continue;
         }
-        if (R.over(S)) return TS ? endHand() : endGame();
+        if (R.over(S)) return TU ? endTute() : TS ? endHand() : endGame();
         if (S.turn === 1) { busy = true; tell(''); render(); await hold(S.trick.length ? 620 : 760); if (BR) { await cpuChange(); save(); } R.play(S, 1, R.choose(S, 1, level)); render(); save(); await hold(360); continue; }
       } else {
         if (R.empty(S)) {
@@ -2031,7 +2265,7 @@ function deckView(cfg) {
       }
       busy = false; render();
       const empty = TR ? !S.trick.length : !S.table.length;
-      tell(!told ? T.tap : empty ? T.turn : ''); return;
+      tell(TU ? tuteTip() : !told ? T.tap : empty ? T.turn : ''); return;
     }
   }
   /** Scopa: the card lands on what it takes, those cards light up, then all go to the player's pile. */
@@ -2079,7 +2313,7 @@ function deckView(cfg) {
         b.onclick = () => { closePick(); ok(i); }; box.append(b);
       });
       if (lit) lit.classList.add('sel');
-      box.style.left = `${geo.W / 2}px`; if (!wide) box.style.top = '0px'; board.append(box); box.querySelector('button').focus();
+      box.style.left = `${geo.W / 2}px`; if (!wide) box.style.top = TU ? 'var(--cante)' : '0px'; board.append(box); box.querySelector('button').focus();
     });
   }
   /** A shedding game: one move; drawn cards fly from the stock, a call is made at one card left ("Makao!"). */
@@ -2155,6 +2389,7 @@ function deckView(cfg) {
   }
   async function play(c, take) {
     if (busy || S.turn !== 0 || !S.hand[0].includes(c)) return;
+    if (TU && (S.done || !R.legal(S).includes(c))) return flash(R.legal(S).map(x=>els[x]));
     if (SD) return sedmaMove(c);
     if (SIX) {
       if (!R.legal(S).includes(c)) return flash([...R.legal(S).map((x) => els[x]), ...Object.values(buttons).filter((b) => !b.hidden && b !== buttons.call)]);
@@ -2311,7 +2546,7 @@ function deckView(cfg) {
     const deckRow = DECKS.length > 1 && !signed ? `<h2>${esc(T.decks)}</h2><div class="decks">${DECKS.map((d) => `<button type="button" data-deck="${d.id}"${d === pack ? ' aria-pressed="true"' : ''}><i class="mini" style="--ratio:${d.ratio};--deck:url(${d.small || d.src || '/img/cards.webp'});--cols:${d.cols};--r:0;--s:3"></i><span>${esc(d.name)}</span></button>`).join('')}</div>${pack.credit ? `<p class="credit">${esc(pack.credit)}</p>` : ''}` : '';
     const shown = OPTS.filter((o) => !o.french || pack.cols === 13);
     const ruleRows = shown.length ? `<h2>${esc(T.rules)}</h2>${shown.map((o) => (o.values ? `<label class="opt"><span>${esc(o.label)}${o.note ? `<small>${esc(o.note)}</small>` : ''}</span><select data-o="${o.id}">${o.values.map((v, i) => `<option value="${v}"${String(rules[o.id]) === String(v) ? ' selected' : ''}>${esc(o.names?.[i] ?? v)}</option>`).join('')}</select></label>` : `<label class="opt"><input type="checkbox" data-o="${o.id}"${(PY && o.id === 'auto' ? ruleSet().auto : rules[o.id] ?? (SIX && o.id === 'show' && level < 3)) ? ' checked' : ''}> <span>${esc(o.label)}${o.note ? `<small>${esc(o.note)}</small>` : ''}</span></label>`)).join('')}<p class="note">${esc(T.rulesNote)}</p>` : '';
-    panel.innerHTML = `${deckRow}${ruleRows}${(BR || ES || signed) && pack.credit ? `<p class="credit">${esc(pack.credit)}</p>` : ''}<button type="button" class="done">${esc(T.done)}</button>`;
+    panel.innerHTML = `${deckRow}${ruleRows}${(TU || BR || ES || signed) && pack.credit ? `<p class="credit">${esc(pack.credit)}</p>` : ''}<button type="button" class="done">${esc(T.done)}</button>`;
   }
   if (panel) {
     $('rules').onclick = () => { fillPanel(); panel.showModal(); };
@@ -2357,7 +2592,7 @@ function deckView(cfg) {
   let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* nothing saved */ }
   if (saved?.S?.g === G && Array.isArray(saved.S.hand)) {
     ({ S, wins = [0, 0], match = [0, 0] } = saved); told = true; swapSeen = S.swapped ?? -1;
-    if (S.done && (PY || PR)) endShed(); else if (S.done) { render(); newGame(SIX ? S.over : !MATCH || won()); } else { render(); run(next); }
-  } else { S = SD ? sedmaStart() : R.start(DK ? -1 : 0, ruleSet()); if (SD || ES || BR || SIX || PY || PR) save(); pending = new Set(startCards()); render(); pending.clear(); run(openingDeal); }
+    if (S.done && TU) { render(); endTute(); } else if (S.done && (PY || PR)) endShed(); else if (S.done) { render(); newGame(SIX ? S.over : !MATCH || won()); } else { render(); run(next); }
+  } else { S = SD ? sedmaStart() : R.start(DK ? -1 : 0, ruleSet()); if (TU || SD || ES || BR || SIX || PY || PR) save(); pending = new Set(startCards()); render(); pending.clear(); run(openingDeal); }
   requestAnimationFrame(() => requestAnimationFrame(() => board.classList.add('ready')));
 })();
