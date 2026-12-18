@@ -36,7 +36,7 @@
       clearTimeout(b.timer); b.timer = setTimeout(() => b.textContent = b.dataset.original, 2000);
     } catch { window.prompt(b.textContent,url); }
   });
-  country.onchange = () => { if (country.value) visit('#'+country.value); };
+  country.onchange = () => { visit(country.value ? '#'+country.value : location.pathname+location.search); };
   region.onchange = () => {
     for (const a of tiles) a.hidden = region.value !== '0' && !a.dataset.regions.split(' ').includes(region.value);
   };

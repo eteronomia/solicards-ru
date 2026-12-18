@@ -297,7 +297,8 @@ if(typeof module!=='undefined') module.exports=Backgammon;
       const color=pinned && !k ? 1-p : p;
       men+='<i class="man c'+color+'">'+(n>5 && k===4 ? n-Number(pinned) : '')+'</i>';
     }
-    const label=(i===25 ? T.bar : i)+(n ? ', '+(p?T.cpu:T.you)+' '+n : '');
+    const label=(i===25 ? T.bar : i)+(n ? ', '+(p?T.cpu:T.you)+' '+(n-Number(pinned)) : '')+
+      (pinned ? ', '+(p?T.you:T.cpu)+' 1' : '');
     return '<button aria-label="'+label+'" class="point '+(i===25?'rail ':i%2?'light ':'dark ')+((i===25?!p:i<=12)?'near ':'')+(pick===i?'picked ':'')+(lit?'dest ':'')+(can?'play':'')+
       '" style="--pos:'+pos+'" data-i="'+(i===25 && p ? 26 : i)+'" '+(can||lit?'':'disabled')+'>'+men+'</button>';
   }

@@ -2907,7 +2907,7 @@ if (typeof module === 'object') module.exports = Rummy;
     if (!drag.moved && Math.hypot(dx, dy) < 7) return;
     drag.moved = true; drag.b.style.zIndex = 800; drag.b.style.translate = dx + 'px ' + dy + 'px';
   };
-  row.onpointercancel = () => { drag = null; render(); };
+  row.onpointercancel = (ev) => { if (drag?.id === ev.pointerId) { drag = null; render(); } };
   row.onpointerup = (ev) => {
     if (!drag || drag.id !== ev.pointerId) return;
     const { b, moved } = drag; drag = null;
@@ -2991,7 +2991,7 @@ if (typeof module === 'object') module.exports = Rummy;
       const line = T.names[p] + ' ' + T[key].replace('{}', what);
       const event = got ? T.names[p] + ' ' + T.took : line;
       save(); render(canasta && mine() ? undefined : refill ? T.refill : revealed || (!p && got) ? T.got : p ? event : undefined);
-      if (used.length) target(canasta ? S.table.findIndex((m) => m.cards.includes(used[0])) : action.i ?? S.table.length - 1).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (used.length && board.getBoundingClientRect().bottom > 0) target(canasta ? S.table.findIndex((m) => m.cards.includes(used[0])) : action.i ?? S.table.length - 1).scrollIntoView({ block: 'nearest', inline: 'nearest' });
       if ((revealed || (!p && got)) && !quiet) row.animate([{ translate: '0 -45px', opacity: .25 }, {}], { duration: 450 });
       return next(got || revealed ? 1350 : 930);
     }

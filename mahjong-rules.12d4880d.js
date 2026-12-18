@@ -56,7 +56,7 @@ const Mahjong = (() => {
     for (const i of open(g, a)) { const k = kind(a[i]); if (seen[k] != null) return [seen[k], i]; seen[k] = i; }
   }
   // With a proposed solution replay it strictly. Otherwise search with full knowledge of hidden tiles.
-  function solve(g, tiles, proof, limit = 5000) {
+  function solve(g, tiles, proof, limit = 5000, end = Infinity) {
     const a = tiles.slice(), path = [];
     if (proof) {
       for (const [i,j] of proof) {
@@ -103,7 +103,7 @@ const Mahjong = (() => {
       return count;
     }
     function search() {
-      if (--limit < 0) return null;
+      if (--limit < 0 || (end !== Infinity && performance.now() >= end)) return null;
       if (run(true) !== n) return false;
       if (run(false) === n) return true;
       // Fail first. Test all partitions against the bound and branch on the

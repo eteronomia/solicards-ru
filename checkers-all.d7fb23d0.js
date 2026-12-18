@@ -272,6 +272,7 @@ if (typeof module !== 'undefined') module.exports = Checkers;
     hint=m.path[path.length]; render();
   };
   function fresh() {
+    $('end').hidden=true; board.closest('.desk').inert=false;
     S=Checkers.start(rules.big?'nl':lang); me=rules.first?-S.turn:S.turn;
     mark=rules.mark; path=[]; hint=null; update();
   }
@@ -284,7 +285,7 @@ if (typeof module !== 'undefined') module.exports = Checkers;
     if (e.target.closest('.go')) fresh();
   };
   $('new').onclick = () => S.last && winner==null ? sure.showModal() : fresh();
-  $('endgo').onclick = () => { $('end').hidden=true; board.closest('.desk').inert=false; fresh(); };
+  $('endgo').onclick = fresh;
   $('opt').value=level;
   $('opt').onchange = e => { level=+e.target.value; write('-opt',level); };
   const panel=$('rulesBox');
@@ -302,7 +303,7 @@ if (typeof module !== 'undefined') module.exports = Checkers;
   try { Object.assign(look,JSON.parse(Soli.store.getItem('solicards-look'))); } catch {}
   const paint = () => { for (const k in look) root.dataset[k]=look[k]; };
   paint();
-  sty.innerHTML=Object.entries({table:['green','blue','wine','night'],back:['red','blue','green','black'],cards:['classic','big']}).map(([k,vs]) =>
+  sty.innerHTML=Object.entries({table:['green','blue','wine','night']}).map(([k,vs]) =>
     '<div data-row="'+k+'">'+vs.map(v=>'<button class="sw sw-'+k+'" data-k="'+k+'" data-v="'+v+'" aria-label="'+(T.styles?.[k]||k)+' '+(T.styles?.[v]||v)+'"></button>').join('')+'</div>').join('');
   sty.onclick = e => {
     if (e.target===sty) return sty.close();

@@ -65,7 +65,9 @@ var Table = (() => {
     for (let p = 0; p < 4; p++) S.hand[(p + S.passDir) % 4].push(...picks[p]);
     S.received = picks[(4 - S.passDir) % 4].slice(); startPlay(S);
   }
+  const minBid = S => S.g === 'spades' && !S.o.nil ? 1 : GAMES[S.g].minBid;
   function bid(S, p, n) {
+    if (n < minBid(S) || n > 13) return false;
     if (S.g === 'ohhell' && !bids(S,p).includes(n)) return false;
     const G = GAMES[S.g]; S.bids[p] = n; S.turn = nextOf(G, p);
     if (S.bids.every((b) => b >= 0)) startPlay(S);
@@ -470,10 +472,10 @@ var Table = (() => {
     return t;
   }
   function chooseBid(S, p, level) {
-    const G = GAMES[S.g], e = estimate(S, S.hand[p]);
-    if (level === 1) return Math.max(G.minBid, Math.round(e + (rand() - 0.5) * 2));
+    const lo = minBid(S), e = estimate(S, S.hand[p]);
+    if (level === 1) return Math.max(lo, Math.min(13, Math.round(e + (rand() - 0.5) * 2)));
     if (S.g === 'spades' && S.o.nil && e < 0.9 && !S.hand[p].some((c) => su(c) === 0 && pw(c) >= 12) && S.bids[(p + 2) % 4] !== 0) return 0;
-    return Math.max(G.minBid, Math.min(13, Math.round(e - (S.g === 'callbreak' ? 0.15 : 0.05))));
+    return Math.max(lo, Math.min(13, Math.round(e - (S.g === 'callbreak' ? 0.15 : 0.05))));
   }
   function choosePass(S, p) {
     const h = S.hand[p], danger = (c) => (c === QS ? 100 : su(c) === 0 && pw(c) >= 12 && !h.includes(QS) ? 60 : su(c) === 1 ? 20 + pw(c) * 3 : pw(c) * 2 + (h.filter((x) => su(x) === su(c)).length <= 2 ? 15 : 0));
@@ -511,7 +513,7 @@ var Table = (() => {
     if (GAMES[S.g].jass) return level === 2 ? jQuick(S, p, L) : search(S, p, L);
     if (level === 2) return quick(S, p);
     // Mask opponents before copying the position for simulated deals.
-    if (S.g === 'hearts') S = { ...S, hand: S.hand.map((h, q) => q === p ? h : Array(h.length)), received: undefined };
+    S = { ...S, hand: S.hand.map((h, q) => q === p ? h : Array(h.length)), received: undefined };
     const seen = new Set([...S.hand[p], ...S.won.flat(), ...S.trick.map(([, c]) => c)]);
     const unseen = range(52).filter((c) => !seen.has(c)), others = [0, 1, 2, 3].filter((q) => q !== p), t = L.map(() => 0), K = 40;
     for (let k = 0; k < K; k++) {
@@ -531,7 +533,7 @@ var Table = (() => {
     }
     return L[t.indexOf(Math.max(...t))];
   }
-  const game = (g) => ({ game: g, spec: GAMES[g], start: (...args) => start(g, ...args), pass, bid, legal, play, winner, score, choose, chooseBid, choosePass, estimate, next: (p) => nextOf(GAMES[g], p) });
+  const game = (g) => ({ game: g, spec: GAMES[g], start: (...args) => start(g, ...args), pass, bid, minBid, legal, play, winner, score, choose, chooseBid, choosePass, estimate, next: (p) => nextOf(GAMES[g], p) });
   const jGame = (g) => ({ ...game(g), options, take, chooseTrump, score: jScore, roem, declarations });
   const belot = { ...game('belot'), contracts, options: bgOptions, take: bgTake, chooseTrump: bgBid, declarations: bgMelds, score: bgScore, over: bgOver };
   // Coinche (fr.wikipedia, Pagat). The units digit gives the strain, 250 is capot.
@@ -3133,6 +3135,7 @@ function deckView(cfg) {
     for (let c = 0; c < els.length; c++) {
       const v = put.get(c), e = els[c]; if (!v) { e.style.visibility = 'hidden'; continue; } e.style.visibility = '';
       e.style.transform = `translate(${v.x}px,${v.y}px)${v.rot ? ' rotate(90deg)' : ''}`; e.style.zIndex = v.z; e.classList.toggle('up', v.up);
+      e.setAttribute('aria-hidden',String(!v.up));
       if (PT) e.classList.toggle('turned',c === S.up && S.hand[S.dealer].includes(c));
       if (TR && v.z >= 400) e.classList.remove('overlap');
       if (CC || SA || HR || PT || TR || pack.signs) e.setAttribute('aria-label', v.up ? label(c) : '');
@@ -3159,7 +3162,7 @@ function deckView(cfg) {
       if (DK || PIN) e.setAttribute('aria-label',v.up ? label(c) : '');
       if (mine) { e.tabIndex = 0; e.setAttribute('role', 'button'); } else { e.removeAttribute('tabindex'); e.removeAttribute('role'); }
     }
-    tags.forEach((t, p) => { t.textContent = S && S.bids[p] >= 0 ? `${SEAT[p]} · ${S.taken[p]}/${S.bids[p] === 0 && G === 'spades' ? T.nil : S.bids[p]}` : S && FAMILY && S.pts ? SEAT[p] + ' · ' + (S.low ? S.hand[p].length : S.pts[p]) : S?.g === 'hearts' ? `${SEAT[p]} · ${S.won[p].filter((c) => su(c) === 1).length + (S.won[p].includes(11) ? 13 : 0)}` : SEAT[p]; t.classList.toggle('on', !!S && S.turn === p && S.phase !== 'done'); });
+    tags.forEach((t, p) => { t.textContent = S && S.bids[p] >= 0 ? `${SEAT[p]} · ${S.taken[p]}/${S.bids[p] === 0 && G === 'spades' ? T.nil : S.bids[p]}` : S && FAMILY && S.pts ? SEAT[p] + ' · ' + (S.low ? S.hand[p].length : S.pts[p]) : S?.g === 'hearts' ? `${SEAT[p]} · ${S.won[p].filter((c) => su(c) === 1).length + (S.won[p].includes(11) ? 13 : 0) - (S.o.omnibus && S.won[p].includes(49) ? 10 : 0)}` : SEAT[p]; t.classList.toggle('on', !!S && S.turn === p && S.phase !== 'done'); });
     act.hidden = !(S && S.phase === 'pass' && !busy); if (!act.hidden) { act.textContent = T.passBtn.replace('{}', T[['', 'toLeft', 'across', 'toRight'][S.passDir]]); act.disabled = picks.length !== 3; }
     board.dataset.turn = S && !busy && (((S.phase === 'play' || S.phase === 'discard') && myTurn()) || S.phase === 'pass' || (S.phase === 'bid' && S.turn === 0)) ? 'me' : '';
     if (JASS) {
@@ -3284,7 +3287,9 @@ function deckView(cfg) {
       if (CH || CR) box.className = 'pick auction';
       if (HR) box.className = choices ? 'pick auction' : 'pick meld';
       if (SA || BG) box.className = allowed ? 'pick auction' : 'pick meld';
-      placeBox(); board.append(box); row.querySelector('button:enabled').focus(DK || CH || SA || HR || CR ? {preventScroll:true} : undefined);
+      placeBox(); board.append(box);
+      // The player may have opened the instructions while waiting for a bid.
+      if (board.getBoundingClientRect().bottom > 0) row.querySelector('button:enabled').focus(DK || CH || SA || HR || CR ? {preventScroll:true} : undefined);
     });
   }
 
@@ -3998,7 +4003,7 @@ function deckView(cfg) {
       if (S.phase === 'pass') { busy = false; render(); tell(T.passTip); return; }
       if (S.phase === 'bid') {
         if (S.turn === 0) {
-          busy = false; render(); const lo = R.spec.minBid, n = OH ? S.size+1 : 14 - lo;
+          busy = false; render(); const lo = R.minBid(S), n = OH ? S.size+1 : 14 - lo;
           const i = await ask(OH && R.bids(S,0).length < n ? T.hook : T.bidAsk, Array.from({ length: n }, (_, k) => (k + lo === 0 && !OH ? T.nil : String(k + lo))));
           busy = true; R.bid(S, 0, i + lo); save(); render(); continue;
         }
@@ -4145,8 +4150,14 @@ function deckView(cfg) {
     if (CR) return crEnd();
     if (FAMILY) return familyEnd();
     if (JASS || EU || PIN || PT) return jEnd();
-    const r = R.score(S, bags); lastHand = r; busy = false;
+    if (restore && !S.result && G === 'spades') {
+      // Old saves only have the final bag counts. Undo this hand's bags modulo ten.
+      const added = R.score(S).bags;
+      S.result = R.score(S, bags.map((n, i) => (n + 10 - added[i]) % 10));
+    }
+    const r = S.result || R.score(S, bags); lastHand = r; busy = false;
     if (!restore) {
+      S.result = r;
       if (TEAMS) { totals[0] += r.pts[0]; totals[1] += r.pts[1]; bags = r.bags; } else totals = totals.map((x, p) => Math.round((x + r.pts[p]) * 10) / 10);
       handNo++; dealer = R.next(dealer);
     }
@@ -4224,6 +4235,6 @@ function deckView(cfg) {
   addEventListener('resize', () => { if (innerWidth === size[0] && Math.abs(innerHeight - size[1]) < 140) return; size = [innerWidth, innerHeight]; layout(); render(); });
   layout();
   let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* nothing saved */ }
-  if (saved?.S?.g === G || (FAMILY && saved?.S?.g === 'hearts')) { ({ S, totals, bags, handNo, dealer, wins, carry = 0, sheet = [] } = saved); matchRules = S.o; if (TR || CR) layout(); if (BY && S.phase==='done') byEnd(!!S.result); else if (CH && S.phase === 'done') chEnd(!!S.result); else if (CR && S.phase === 'done') crEnd(); else if (TR && S.phase === 'done') trEnd(sheet.length > S.handNo); else if (FAMILY && S.phase === 'done') familyEnd(sheet.length > S.handNo); else if ((JASS || EU || PIN || PT) && S.phase === 'done') jEnd(!!S.result); else if ((DK || HOME) && S.phase === 'done') endHand(handNo>S.handNo); else if (S.phase === 'done') { render(); newHand(); } else { render(); busy = true; run(next); } } else newMatch();
+  if (saved?.S?.g === G || (FAMILY && saved?.S?.g === 'hearts')) { ({ S, totals, bags, handNo, dealer, wins, carry = 0, sheet = [] } = saved); matchRules = S.o; if (TR || CR) layout(); if (BY && S.phase==='done') byEnd(!!S.result); else if (CH && S.phase === 'done') chEnd(!!S.result); else if (CR && S.phase === 'done') crEnd(); else if (TR && S.phase === 'done') trEnd(sheet.length > S.handNo); else if (FAMILY && S.phase === 'done') familyEnd(sheet.length > S.handNo); else if ((JASS || EU || PIN || PT) && S.phase === 'done') jEnd(!!S.result); else if (S.phase === 'done') endHand(handNo > S.handNo); else { render(); busy = true; run(next); } } else newMatch();
   requestAnimationFrame(() => requestAnimationFrame(() => board.classList.add('ready')));
 })();

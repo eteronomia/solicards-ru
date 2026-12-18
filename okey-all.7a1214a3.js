@@ -169,7 +169,7 @@ var Okey = (() => {
       if (w && !a.wait || !rest.length) finish(S,p,c,w);
       else {
         S.turn=next(p); S.phase='draw'; S.openedNow=false;
-        if (!S.stock.length && (S.o.mode || !winningDiscard(S,[...S.hand[S.turn],c]))) finish(S);
+        if (!S.stock.length && (S.o.mode || winningDiscard(S,[...S.hand[S.turn],c])==null)) finish(S);
       }
       return true;
     }
@@ -283,6 +283,7 @@ var Okey = (() => {
         if (i>=0) return draw ? {type:'take'} : {type:'add',c,i};
       }
       if (draw) return {type:'draw'};
+      if (S.must>=0) return {type:'return'};
       groups=best(S,h,false,-1,true); twins=best(S,h,true,-1,true);
     }
     const {discard,made,pairs}=keep(S,h,level,defense,groups,twins);
@@ -333,6 +334,7 @@ if (typeof module!=='undefined') module.exports=Okey;
   $('end').classList.add('okeyEnd'); $('end').querySelector('.fan').remove();
   const slot=(id,title,content,enabled=false)=>`<button id="${id}" ${enabled?'':'disabled'}>${content}<span>${title}</span></button>`;
   function render(note) {
+    $('hint').disabled=!mine();
     const mode=S.o.mode, draw=mine()&&!playing(), hand=S.hand[0], c=picked[0], one=picked.length===1;
     const show=R.canShow(S,0), open=S.open[0], can=playing() && S.must<0;
     board.classList.toggle('long',!!mode); board.style.setProperty('--cols',cols());

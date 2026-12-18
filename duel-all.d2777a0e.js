@@ -7,6 +7,8 @@ var Duel = (() => {
   let rand = Math.random;
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const copy = (S) => JSON.parse(JSON.stringify(S));
+  // Replace the unseen cards before copying a position for a simulation.
+  const masked = (S, opponent, deck = []) => ({ ...S, deck, hand: S.hand.map((h,p) => p === opponent ? [] : h) });
   const sum = (a, f) => a.reduce((n, x) => n + f(x), 0);
 
   // ---------- Briscola ----------
@@ -74,7 +76,7 @@ var Duel = (() => {
       hand[o] = known.concat(u.splice(0, S.hand[o].length - known.length));
       return { ...S, hand, deck: S.deck.length ? [S.trump, ...u] : [] };
     }
-    const u = shuffle(range(40).filter((c) => !seen.has(c))), T = copy(S);
+    const u = shuffle(range(40).filter((c) => !seen.has(c))), T = copy(masked(S, open ? -1 : o));
     if (!open) T.hand[o] = u.splice(0, S.hand[o].length);
     T.deck = S.deck.length ? [S.trump, ...u, ...top] : [];
     return T;
@@ -490,7 +492,7 @@ var Duel = (() => {
     M.forEach((m, i) => {
       let v = 0;
       for (const hand of guesses) {
-        const T = opt.fifteen ? { ...S, hand: S.hand.slice(), deck: [], table: S.table.slice(), pile: S.pile.map((x) => x.slice()), scope: S.scope.slice(), sweeps: [[], []] } : copy(S);
+        const T = opt.fifteen ? { ...S, hand: S.hand.slice(), deck: [], table: S.table.slice(), pile: S.pile.map((x) => x.slice()), scope: S.scope.slice(), sweeps: [[], []] } : copy(masked(S, o, Array(S.deck.length)));
         if (opt.fifteen) { T.hand[p] = S.hand[p].slice(); T.deck.length = S.deck.length; }
         T.hand[o] = hand.slice(); const mine = gain(T, m); sPlay(T, p, m);
         if (!T.hand[o].length) { v += mine; continue; }
@@ -564,7 +566,7 @@ var Duel = (() => {
     const o = 1 - p, known = new Set([...S.hand[p], ...S.pile[0], ...S.pile[1], ...S.trick.map((x) => x[1]), ...S.seen[o]]);
     const u = shuffle(range(40).filter((c) => !known.has(c))), need = S.hand[o].length - S.seen[o].length;
     let pick = u.filter((c) => !S.gone[o][suit(c)]).slice(0, need); if (pick.length < need) pick = pick.concat(u.filter((c) => !pick.includes(c)).slice(0, need - pick.length));
-    const T = copy(S); T.hand[o] = [...S.seen[o], ...pick]; T.deck = u.filter((c) => !pick.includes(c));
+    const T = copy(masked(S, o)); T.hand[o] = [...S.seen[o], ...pick]; T.deck = u.filter((c) => !pick.includes(c));
     return T;
   }
   function tRoll(T, p) {
@@ -661,7 +663,7 @@ var Duel = (() => {
     for (const c of S.hand[p]) seen[c] = true;
     for (const x of S.pile) for (const c of x) seen[c] = true;
     for (let i = S.down; i < S.table.length; i++) seen[S.table[i]] = true;
-    if (S.bottom >= 0 && (S.deck.includes(S.bottom) || S.hand[1 - p].includes(S.bottom))) seen[S.bottom] = true;
+    if (S.bottom >= 0) seen[S.bottom] = true;
     for (const c of S.hid) seen[c] = false;
     for (let c = 0; c < 52; c++) if (!seen[c]) out.push(c);
     return out;
@@ -670,7 +672,7 @@ var Duel = (() => {
   /** What a move is worth to p now: what it takes, or, for a card dropped on the pile, the risk that the other player takes
    * the pile with a card of that rank or a jack. un[r] is how many cards of rank r p has not seen, u how many in all. */
   function fQuick(S, p, m, un, u) {
-    const W = FW[S.g], h = S.hand[1 - p].length, t = S.table, pts = sum(t, (c) => W[c]) + W[m.c];
+    const W = FW[S.g], h = S.hand[1 - p].length, t = S.table, pts = sum(t.slice(S.down), (c) => W[c]) + W[m.c];
     if (m.take.length) { const b = fBonus(S, m.c); return pts + (t.length + 1) * 0.12 + b - (rk(m.c) === J && t.length < 3 && !b ? 1.2 : 0); }
     const risk = (k) => (h && u ? 1 - Math.pow(1 - Math.min(1, k / u), h) : 0), jack = rk(m.c) === J, same = un[rk(m.c)];
     const lone = t.length ? 0 : risk(same) * (jack ? (S.g === 'pisti' ? S.o.jackPisti : S.o.jackXeri) || 20 : 10);
@@ -685,10 +687,20 @@ var Duel = (() => {
   }
   /** One guess at what p cannot see: the cards face down (in the middle or already in a pile), the other hand, the pack. */
   function fSample(S, p, unseen) {
-    const T = fCopy(S), pool = shuffle(unseen.slice()); let k = 0;
-    T.hid = T.hid.map((c) => { const n = pool[k++]; for (const x of [T.table, T.pile[0], T.pile[1]]) { const i = x.indexOf(c); if (i >= 0) x[i] = n; } return n; });
-    T.hand[1 - p] = T.hand[1 - p].map((c) => (c === T.bottom ? c : pool[k++]));
-    for (let i = 0; i < T.deck.length; i++) if (T.deck[i] !== T.bottom) T.deck[i] = pool[k++];
+    const o = 1-p, T = fCopy(masked(S,o)), pool = shuffle(unseen.slice());
+    const bottom = S.bottom >= 0 && !S.deck.length && o !== S.first &&
+      !S.table.includes(S.bottom) && !S.pile.some(pile => pile.includes(S.bottom));
+    // Replace simultaneously: a guess may itself be one of the original hidden cards.
+    T.hid = pool.slice(0,S.hid.length); let k = T.hid.length;
+    for (const x of [T.table, ...T.pile]) for (let i=0; i<x.length; i++) {
+      const j = S.hid.indexOf(x[i]);
+      if (j >= 0) x[i] = T.hid[j];
+    }
+    T.hand[o] = pool.slice(k, k + S.hand[o].length - Number(bottom));
+    k += T.hand[o].length;
+    if (bottom) T.hand[o].push(S.bottom);
+    T.deck = pool.slice(k);
+    if (S.deck.length && S.bottom >= 0) T.deck.unshift(S.bottom);
     return T;
   }
   const fLead = (T, p) => { fSweepUp(T); const t = fScore(T).total; return t[p] - t[1 - p]; };
@@ -715,7 +727,7 @@ var Duel = (() => {
     const M = fMoves(S, p); if (M.length === 1) return M[0];
     if (level === 1 && rand() < 0.45) return M[Math.floor(rand() * M.length)];
     if (level < 3) { // Easy and Medium keep no count: they see their own hand and the open cards only
-      const seen = new Set([...S.hand[p], ...S.table.slice(S.down), ...(S.deck.includes(S.bottom) ? [S.bottom] : [])]), unseen = range(52).filter((c) => !seen.has(c));
+      const seen = new Set([...S.hand[p], ...S.table.slice(S.down), ...(S.bottom >= 0 && S.deck.length ? [S.bottom] : [])]), unseen = range(52).filter((c) => !seen.has(c));
       const un = rankCount(unseen), v = M.map((m) => fQuick(S, p, m, un, unseen.length) + (level === 1 ? rand() * 2 : 0)); return M[v.indexOf(Math.max(...v))];
     }
     // Hard counts every card played. With the pack used up it plays the rest exactly (for Pişti, over guesses at the three
@@ -881,9 +893,9 @@ var Duel = (() => {
   function eFits(S, c) {
     const G = EG[S.g], t = top(S);
     if (S.opening) return es(c) === 2;
+    if (S.phase === 'more') return er(c) === S.more;
     if (S.draw > 0) return !!G.counter && S.o.stack !== false && G.counter(S, c);
     if (S.wait > 0 && S.turn === S.waiter) return !!G.wait && G.wait(c);
-    if (S.phase === 'more') return er(c) === S.more;
     if (S.demand >= 0) return er(c) === S.demand || er(c) === RJ;
     if (JOKER(c)) return !!G.jokerAny;
     if (JOKER(t)) return true;
@@ -974,8 +986,8 @@ var Duel = (() => {
       return v + rand() * 0.01;
     };
     let best = cards[0], bv = -Infinity; for (const m of cards) { const v = score(m); if (v > bv) { bv = v; best = m; } }
-    // Makao and Macao: keep playing equal cards while it helps; done otherwise
-    if (S.phase === 'more' && bv < 0) return M.find((m) => m.done);
+    // Keep a wild card for later only if the group cannot finish the hand.
+    if (S.phase === 'more' && bv < 0 && cards.length < S.hand[p].length) return M.find((m) => m.done);
     return dress({ ...best });
   }
   /** Hard: every candidate move (each suit for a wild card) played out to the end of the hand many times, the other
@@ -993,7 +1005,7 @@ var Duel = (() => {
     // a few turns ahead: how many more cards the other holds than this player, and going out decides it outright
     const value = (T) => (T.res === p ? 30 : T.res === o ? -30 : T.hand[o].length - T.hand[p].length);
     for (let k = 0; k < ECFG.K; k++) {
-      const pool = shuffle(unseen.slice()), D = copy(S); D.hand[o] = pool.slice(0, S.hand[o].length); D.deck = pool.slice(S.hand[o].length);
+      const pool = shuffle(unseen.slice()), D = copy(masked(S, o)); D.hand[o] = pool.slice(0, S.hand[o].length); D.deck = pool.slice(S.hand[o].length);
       cand.forEach((m, i) => { const T = copy(D); ePlay(T, m); let n = 0; while (T.res < 0 && n++ < ECFG.H) ePlay(T, eChoose(T, T.turn, 2)); t[i] += value(T); });
     }
     return cand[t.indexOf(Math.max(...t))];
@@ -1241,7 +1253,7 @@ var Duel = (() => {
     const o = 1 - p, seen = new Set([...S.hand[p], ...S.pile]), unseen = range(54).filter((c) => !seen.has(c)), t = cand.map(() => 0);
     const value = (T) => (T.res === p ? 30 : T.res === o ? -30 : T.hand[o].length - T.hand[p].length);
     for (let k = 0; k < WCFG.K; k++) {
-      const pool = shuffle(unseen.slice()), D = copy(S); D.hand[o] = pool.slice(0, S.hand[o].length); D.deck = pool.slice(S.hand[o].length);
+      const pool = shuffle(unseen.slice()), D = copy(masked(S, o)); D.hand[o] = pool.slice(0, S.hand[o].length); D.deck = pool.slice(S.hand[o].length);
       cand.forEach((m, i) => { const T = copy(D); wPlay(T, m); let n = 0; while (T.res < 0 && n++ < WCFG.H) wPlay(T, wMedium(T, T.turn, wMoves(T))); t[i] += value(T); });
     }
     return cand[t.indexOf(Math.max(...t))];
@@ -1753,6 +1765,8 @@ function deckView(cfg) {
   }
   const add = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; board.append(e); return e; };
   const deckSlot = add('div', 'slot'), pileSlot = [add('div', 'slot'), add('div', 'slot')];
+  // The first layout reads the board width before it sizes the cards.
+  if (pack.src && !pack.letters && !pack.small) board.style.setProperty('--deck', `url(${pack.src})`);
   els.forEach((e) => board.append(e));
   const tags = [add('span', 'tag', T.you), add('span', 'tag', T.cpu)], left = add('span', 'tag count'), say = add('p', 'say');
   const trumpTag = BS || DK || SH ? add('span', 'tag trump') : null; // trumps all game long; shedding games: the suit, penalty or demand in force
@@ -1880,8 +1894,8 @@ function deckView(cfg) {
     for (;;) {
       if (S.over) {
         const r = R.score(S), gain = [0,0];
-        if (r.win>=0) { gain[r.win]=r.value; match[r.win]+=r.value; }
-        const over = won(); if (over) wins[r.win]++;
+        if (r.win>=0) { gain[r.win]=r.value; if (!S.done) match[r.win]+=r.value; }
+        const over = won(); if (!S.done && over) wins[r.win]++;
         S.done = true; save(); render();
         const row = (title,a) => '<tr class="sum"><th>'+esc(title)+'</th><td>'+a.join('</td><td>')+'</td></tr>';
         const title = over ? r.win ? T.lost : T.won : r.win<0 ? T.noScore : T.handEnd;
@@ -1950,8 +1964,12 @@ function deckView(cfg) {
         busy = true; render(); await hold(600); await sixtyStep(R.choose(S,1,level));
       } else { busy = false; save(); render(); return; }
     }
-    const {w,v,why} = S.result, {total,over} = R.tally(S,match);
-    match = total; S.over = over; S.done = true; if (over) wins[w]++;
+    const {w,v,why} = S.result;
+    if (!S.done) {
+      const result = R.tally(S,match);
+      match = result.total; S.over = result.over; S.done = true; if (S.over) wins[w]++;
+    }
+    const over = S.over;
     busy = false; save(); render();
     const rows = [[T.eyes,S.pts],[T.gamePoints,[w === 0 ? v : 0,w === 1 ? v : 0]],[T.game,S.round]];
     if (AT && S.o.target > 1) rows.push([T.bummerl,S.bum]);
@@ -2094,7 +2112,7 @@ function deckView(cfg) {
       e.style.transform = `translate(${v.x}px,${v.y}px)${v.rot ? ' rotate(90deg)' : ''}${SD ? ' scale(var(--played,1))' : ''}`; e.style.zIndex = v.z;
       e.classList.toggle('up', v.up); e.classList.toggle('deep', v.deep);
       if (PR) e.classList.toggle('stacked', S.draw >= 6 && kk(c) === 6 && S.pile.includes(c) && c !== R.top(S));
-      if (TU || signed || germanDurak) e.setAttribute('aria-hidden', String(!v.up));
+      e.setAttribute('aria-hidden', String(!v.up));
       const mine = S.hand[0].includes(c) && !pending.has(c) && c !== float?.c; e.classList.toggle('mine', mine);
       e.classList.toggle('no', mine && (TU || SD || SIX || TS || DK || SH) && !busy && S.turn === 0 && !legal.has(c));
       if (SIX) {
@@ -2228,7 +2246,7 @@ function deckView(cfg) {
           return;
         }
         if (PR) { busy = false; render(); tell(prTip()); return; }
-        busy = false; render(); tell(!told ? T.tap : S.phase === 'drawn' ? T.drawnTip : S.draw ? `${T.mustAnswer} +${S.draw}` : S.phase === 'more' ? T.moreTip : ''); return;
+        busy = false; render(); tell(!told ? T.tap : S.phase === 'drawn' ? T.drawnTip : S.phase === 'more' ? T.moreTip : S.draw ? `${T.mustAnswer} +${S.draw}` : ''); return;
       }
       if (DK) {
         if (S.swapped >= 0 && S.swapped !== swapSeen) { swapSeen = S.swapped; render(); tell(S.swapped ? T.swapCpu : T.swapMe); await hold(1500); }
@@ -2241,7 +2259,7 @@ function deckView(cfg) {
       }
       if (TR) {
         if (S.trick.length === 2) {
-          busy = true; render(); await hold(850); R.collect(S); render(); if (!(BR || TU) || !S.deck.length) save(); await hold(400);
+          busy = true; render(); await hold(850); R.collect(S); render(); if (!S.deck.length) save(); await hold(400);
           if (TU && S.deck.length) { await tuteCante(); if (S.tute) return endTute(); }
           if (BR && S.deck.length === 2) {
             // Last chance after winning the first trick, even if the player already played a card.
@@ -2250,7 +2268,7 @@ function deckView(cfg) {
               R.change(S, 0); render(); await hold(450); await cpuChange();
             }
           }
-          const drawn = R.draw(S); if (drawn.length) { await dealFrom(drawn.map((x) => x[1])); save(); }
+          const drawn = R.draw(S); if (drawn.length) { save(); await dealFrom(drawn.map((x) => x[1])); }
           continue;
         }
         if (R.over(S)) return TU ? endTute() : TS ? endHand() : endGame();
@@ -2313,7 +2331,9 @@ function deckView(cfg) {
         b.onclick = () => { closePick(); ok(i); }; box.append(b);
       });
       if (lit) lit.classList.add('sel');
-      box.style.left = `${geo.W / 2}px`; if (!wide) box.style.top = TU ? 'var(--cante)' : '0px'; board.append(box); box.querySelector('button').focus();
+      box.style.left = `${geo.W / 2}px`; if (!wide) box.style.top = TU ? 'var(--cante)' : '0px'; board.append(box);
+      // A delayed question must not pull the reader back from the instructions.
+      if (board.getBoundingClientRect().bottom > 0) box.querySelector('button').focus();
     });
   }
   /** A shedding game: one move; drawn cards fly from the stock, a call is made at one card left ("Makao!"). */
@@ -2331,15 +2351,15 @@ function deckView(cfg) {
   /** Your card: a wild card asks for the suit, a Makao jack for the demand. */
   async function shPlay(c) {
     const M = R.moves(S), m = M.find((x) => x.c === c);
-    if (!m) { tell(PR && (S.wait || S.draw || S.phase === 'return') ? prTip() : PY && S.missed ? T.forgot : S.draw ? (PY ? T.mustAnswer : `${T.mustAnswer} +${S.draw}`) : T.cantPlay); return flash(M.filter((x) => x.c !== undefined).map((x) => els[x.c])); }
+    if (!m) { tell(S.phase === 'more' ? T.moreTip : PR && (S.wait || S.draw || S.phase === 'return') ? prTip() : PY && S.missed ? T.forgot : S.draw ? (PY ? T.mustAnswer : `${T.mustAnswer} +${S.draw}`) : T.cantPlay); return flash(M.filter((x) => x.c !== undefined).map((x) => els[x.c])); }
     const mv = { c };
-    if (wide) { busy = true; act.hidden = true; board.dataset.turn = ''; }
+    busy = true; act.hidden = true; board.dataset.turn = '';
     if (!(PY && S.opening) && R.spec.wild(c) && (S.hand[0].length > 1 || PR && S.o.red)) {
       const allowed = range(R.shapes || 4).filter((s2) => !(R.spec.newSuit && s2 === R.suitNow(S))); // Whot: five shapes
       mv.suit = allowed[await ask(T.chooseSuit, allowed, PR ? els[c] : null)];
     } else if (R.spec.wild(c)) mv.suit = suit(c);
     if (R.spec.demand && R.spec.demand(c) && S.hand[0].length > 1) { const ranks = [4, 5, 6, 7, 8, 9]; const i = await ask(T.chooseDemand, [...ranks.map((k) => NAME[k]), T.noDemand]); mv.demand = i < ranks.length ? ranks[i] : -1; }
-    busy = true; await run(async () => { await shStep(mv); await next(); });
+    await run(async () => { await shStep(mv); await next(); });
   }
   function drawCard() { if (!SH || busy || S.turn !== 0 || S.res >= 0) return; const m = R.moves(S).find((x) => x.draw || x.take); if (m) { told = true; tell(''); busy = true; run(async () => { await shStep(m); await next(); }); } }
   function endShed() {
@@ -2364,10 +2384,9 @@ function deckView(cfg) {
         row(T.penalty, ...pts.map((v) => v && S.factor > 1 ? (v / S.factor) + ' × ' + S.factor + ' = ' + v : v)) + row(T.game, ...match, 'sum') + '</tbody></table>';
       return finish(!over ? T.handEnd : winner < 0 ? T.draw : winner === 0 ? T.won : T.lost, over && winner === 0, line, over ? T.again : T.next, () => newGame(over));
     }
-    S.done = true;
-    if (lowGame) { match = match.map((x, p) => x + pts[p]); } // Agonia: the cards left count against their holder
+    if (!S.done && lowGame) { match = match.map((x, p) => x + pts[p]); } // Agonia: the cards left count against their holder
     const over = !lowGame || (Math.max(...match) >= goal() && match[0] !== match[1]), winner = lowGame ? (match[0] < match[1] ? 0 : 1) : r;
-    if (over) wins[winner]++; busy = false; save(); render();
+    if (!S.done && over) wins[winner]++; S.done = true; busy = false; save(); render();
     const line = lowGame ? `<table><thead><tr><th></th><th>${esc(T.you)}</th><th>${esc(T.cpu)}</th></tr></thead><tbody><tr><th>${esc(T.penalty)}</th><td>${pts[0]}</td><td>${pts[1]}</td></tr><tr class="sum"><th>${esc(T.game)}</th><td>${match[0]}</td><td>${match[1]}</td></tr></tbody></table>` : `<p>${esc(r === 0 ? T.youOut : T.cpuOut)}</p>`;
     finish(over ? (winner === 0 ? T.won : T.lost) : T.handEnd, over && winner === 0, line, over ? T.again : T.next, () => newGame(over));
   }
@@ -2384,12 +2403,12 @@ function deckView(cfg) {
     told = true; tell(''); busy = true; run(async () => { await step(m); await next(); });
   }
   function endDurak() {
-    const r = S.res; S.done = true; if (r >= 0) wins[r === 1 ? 0 : 1]++; busy = false; save(); render();
+    const r = S.res; if (!S.done && r >= 0) wins[r === 1 ? 0 : 1]++; S.done = true; busy = false; save(); render();
     finish(r === 1 ? T.won : r === 0 ? T.lost : T.draw, r === 1, `<p>${esc(r === 1 ? T.durakCpu : r === 0 ? T.durakYou : T.drawLong)}</p>`, T.again, () => newGame());
   }
   async function play(c, take) {
-    if (busy || S.turn !== 0 || !S.hand[0].includes(c)) return;
-    if (TU && (S.done || !R.legal(S).includes(c))) return flash(R.legal(S).map(x=>els[x]));
+    if (busy || S.done || S.turn !== 0 || !S.hand[0].includes(c)) return;
+    if (TU && !R.legal(S).includes(c)) return flash(R.legal(S).map(x=>els[x]));
     if (SD) return sedmaMove(c);
     if (SIX) {
       if (!R.legal(S).includes(c)) return flash([...R.legal(S).map((x) => els[x]), ...Object.values(buttons).filter((b) => !b.hidden && b !== buttons.call)]);
@@ -2408,10 +2427,17 @@ function deckView(cfg) {
     if (opts.length > 1) return pick(c, opts);
     busy = true; await run(async () => { await show(0, { c, take: opts[0] || [] }); await next(); });
   }
+  function addScore(points) {
+    if (!S.done) {
+      match = match.map((v,p) => v + points[p]);
+      if (won()) wins[match[0] > match[1] ? 0 : 1]++;
+      S.done = true;
+    }
+    return won();
+  }
   function endGame() {
     if (BR) {
-      const r = R.score(S); match = match.map((n, p) => n + r.total[p]); S.done = true;
-      const over = won(); if (over) wins[match[0] > match[1] ? 0 : 1]++;
+      const r = R.score(S); const over = addScore(r.total);
       busy = false; save(); render();
       const rows = [[T.points, r.points], [T.cards, r.cards], [T.hands, match]];
       const html = `<table><thead><tr><th></th><th>${esc(T.you)}</th><th>${esc(T.cpu)}</th></tr></thead><tbody>${rows.map(([name, v], i) => `<tr${i === 2 ? ' class="sum"' : ''}><th>${esc(name)}</th><td>${v[0]}</td><td>${v[1]}</td></tr>`).join('')}</tbody></table>`;
@@ -2419,14 +2445,13 @@ function deckView(cfg) {
       return;
     }
     const a = R.points(S.pile[0], S.o), b = R.points(S.pile[1], S.o), res = a > b ? 0 : b > a ? 1 : -1;
-    if (res >= 0) wins[res]++; S.done = true; busy = false; save(); render();
+    if (!S.done && res >= 0) wins[res]++; S.done = true; busy = false; save(); render();
     finish(res === 0 ? T.won : res === 1 ? T.lost : T.draw, res === 0, `<p>${esc(T.you)} ${a} · ${esc(T.cpu)} ${b}</p>`, T.again, () => newGame());
   }
   function endHand() {
     if (TS) return endTressette();
     if (PILE) return endPile();
-    const r = R.score(S); match = match.map((x, p) => x + r.total[p]); S.done = true;
-    const over = won(); if (over) wins[match[0] > match[1] ? 0 : 1]++;
+    const r = R.score(S); const over = addScore(r.total);
     busy = false; save(); render();
     const mark = (row, p) => (r.row[row][p] ? ' class="got"' : ''), cell = (row, p, v) => `<td${mark(row, p)}>${v}</td>`;
     const rows = CK ? [['cards', T.cards, r.r.cards], ['coins', T.coins, r.r.coins], ['sette', T.sette, r.row.sette.map((x) => (x ? mini(36) : '-'))], ['barmila', T.barmila, r.r.sevens.map((n, p) => (r.r.sevens[0] === r.r.sevens[1] ? `${n} · ${r.r.sixes[p]}` : n))], ['scope', T.scope, r.row.scope]]
@@ -2439,8 +2464,7 @@ function deckView(cfg) {
   }
   /** Pişti and Xeri: most cards (3 points), the points of the cards taken, the pişti (xeri), and the match. */
   function endPile() {
-    const r = R.score(S); match = match.map((x, p) => x + r.total[p]); S.done = true;
-    const over = won(); if (over) wins[match[0] > match[1] ? 0 : 1]++;
+    const r = R.score(S); const over = addScore(r.total);
     busy = false; save(); render();
     const rows = [[T.cards, r.r.cards, r.row.cards], [T.cardPoints, r.row.points, r.row.points], [T.scope, S.scope.map((x, p) => (x ? r.row.scope[p] : '-')), r.row.scope]];
     const html = `<table><thead><tr><th></th><th>${esc(T.you)}</th><th>${esc(T.cpu)}</th></tr></thead><tbody>${rows.map(([n, v, got]) => `<tr><th>${esc(n)}</th>${[0, 1].map((p) => `<td${got[p] && got[p] >= got[1 - p] ? ' class="got"' : ''}>${v[p]}</td>`).join('')}</tr>`).join('')}<tr class="sum"><th>${esc(T.total)}</th><td>${r.total[0]}</td><td>${r.total[1]}</td></tr><tr class="sum"><th>${esc(T.game)}</th><td>${match[0]}</td><td>${match[1]}</td></tr></tbody></table>`;
@@ -2449,8 +2473,7 @@ function deckView(cfg) {
   /** Tressette: the points of the cards (in thirds), the last trick, the declarations, and the match. */
   function endTressette() {
     const third = (t) => `${Math.floor(t / 3) || (t % 3 ? '' : 0)}${['', '⅓', '⅔'][t % 3]}`, card = [0, 1].map((p) => R.thirds(S, p) - (S.last === p ? 3 : 0)), tot = R.score(S);
-    match = match.map((x, p) => x + tot[p]); S.done = true;
-    const over = won(); if (over) wins[match[0] > match[1] ? 0 : 1]++;
+    const over = addScore(tot);
     busy = false; save(); render();
     const rows = [[T.cardPoints, card.map(third)], [T.lastTrick, [0, 1].map((p) => (S.last === p ? 1 : '-'))], ...(S.o?.accusi ? [[T.accusi, S.acc.map((x) => x || '-')]] : [])];
     const html = `<table><thead><tr><th></th><th>${esc(T.you)}</th><th>${esc(T.cpu)}</th></tr></thead><tbody>${rows.map(([n, v]) => `<tr><th>${esc(n)}</th><td>${v[0]}</td><td>${v[1]}</td></tr>`).join('')}<tr class="sum"><th>${esc(T.total)}</th><td>${tot[0]}</td><td>${tot[1]}</td></tr><tr class="sum"><th>${esc(T.game)}</th><td>${match[0]}</td><td>${match[1]}</td></tr></tbody></table>`;
@@ -2489,16 +2512,16 @@ function deckView(cfg) {
   // ---------- hands: tap or drag a card from the hand ----------
   let grab = null;
   board.addEventListener('pointerdown', (ev) => {
-    const e = ev.target.closest('.card'); if (!e || ev.button || !e.classList.contains('mine') || busy) return;
-    ev.preventDefault(); const v = last.get(Number(e.dataset.c)); grab = { c: Number(e.dataset.c), e, x: ev.clientX, y: ev.clientY, on: false, v };
+    const e = ev.target.closest('.card'); if (grab || !e || ev.button || !e.classList.contains('mine') || busy) return;
+    ev.preventDefault(); const v = last.get(Number(e.dataset.c)); grab = { id: ev.pointerId, c: Number(e.dataset.c), e, x: ev.clientX, y: ev.clientY, on: false, v };
   });
   addEventListener('pointermove', (ev) => {
-    if (!grab) return; const dx = ev.clientX - grab.x, dy = ev.clientY - grab.y;
+    if (grab?.id !== ev.pointerId) return; const dx = ev.clientX - grab.x, dy = ev.clientY - grab.y;
     if (!grab.on && Math.hypot(dx, dy) < 8) return;
     grab.on = true; grab.e.classList.add('drag'); grab.e.style.zIndex = 900; grab.e.style.transform = `translate(${grab.v.x + dx}px,${grab.v.y + dy}px)`;
   });
   addEventListener('pointerup', (ev) => {
-    if (!grab) return; const g = grab; grab = null; g.e.classList.remove('drag');
+    if (grab?.id !== ev.pointerId) return; const g = grab; grab = null; g.e.classList.remove('drag');
     if (!g.on) return play(g.c);
     const y = g.v.y + ev.clientY - g.y; if (y > geo.yLow - geo.ch * 0.35) return render(); // let go in the hand: nothing happens
     if (SC) { // dropped on a table card: take the capture that includes it, if there is just one
@@ -2507,7 +2530,7 @@ function deckView(cfg) {
     }
     play(g.c);
   });
-  addEventListener('pointercancel', () => { if (grab) { grab.e.classList.remove('drag'); grab = null; render(); } });
+  addEventListener('pointercancel', (ev) => { if (grab?.id === ev.pointerId) { grab.e.classList.remove('drag'); grab = null; render(); } });
   board.addEventListener('click', (ev) => { const e = SH && ev.target.closest('.card'); if (e && S.deck.includes(Number(e.dataset.c))) drawCard(); }); // shedding games: tap the stock to draw
   board.addEventListener('keydown', (ev) => { const e = ev.target.closest('.card.mine'); if (e && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); play(Number(e.dataset.c)); } });
   addEventListener('keydown', (ev) => {
@@ -2592,7 +2615,12 @@ function deckView(cfg) {
   let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* nothing saved */ }
   if (saved?.S?.g === G && Array.isArray(saved.S.hand)) {
     ({ S, wins = [0, 0], match = [0, 0] } = saved); told = true; swapSeen = S.swapped ?? -1;
-    if (S.done && TU) { render(); endTute(); } else if (S.done && (PY || PR)) endShed(); else if (S.done) { render(); newGame(SIX ? S.over : !MATCH || won()); } else { render(); run(next); }
-  } else { S = SD ? sedmaStart() : R.start(DK ? -1 : 0, ruleSet()); if (TU || SD || ES || BR || SIX || PY || PR) save(); pending = new Set(startCards()); render(); pending.clear(); run(openingDeal); }
+    // Older versions could save a collected trick just before both players drew.
+    if ((G === 'briscola' || TS) && S.deck.length && !S.trick.length && S.hand.every(h => h.length === (TS ? 9 : 2))) {
+      R.draw(S); save();
+    }
+    render();
+    if (S.done && TU) endTute(); else run(next);
+  } else { S = SD ? sedmaStart() : R.start(DK ? -1 : 0, ruleSet()); save(); pending = new Set(startCards()); render(); pending.clear(); run(openingDeal); }
   requestAnimationFrame(() => requestAnimationFrame(() => board.classList.add('ready')));
 })();

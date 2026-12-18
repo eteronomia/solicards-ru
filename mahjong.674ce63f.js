@@ -1,3 +1,53 @@
+// One outstanding request per table. A move interrupts a search, and only the
+// exact move shown consumes a step of the saved line.
+function hintButtonFor(cfg, request, show, clear, spend) {
+  const hint = document.getElementById('hint'), joker = document.getElementById('use-joker');
+  const message = document.getElementById('hint-message');
+  let worker, line = [];
+  function cancel() {
+    worker?.terminate();
+    worker = null;
+    hint.removeAttribute('aria-busy');
+  }
+  addEventListener('pagehide', cancel);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cancel(); });
+  function display() {
+    if (line.length) return show(line[0]);
+    message.textContent = cfg.noWay + (document.getElementById('undo').disabled ? '' : cfg.retry);
+  }
+  hint.onclick = () => {
+    if (worker || document.hidden) return;
+    const state = request();
+    if (!state) return;
+    message.textContent = '';
+    if (line.length) return display();
+    const ms = matchMedia('(pointer:coarse), (max-width:760px)').matches ? 1400 : 460;
+    hint.setAttribute('aria-busy','true');
+    try {
+      const current = worker = new Worker(cfg.hints);
+      current.onmessage = ({ data }) => {
+        if (worker !== current) return;
+        cancel(); line = data; display();
+      };
+      current.onerror = () => { if (worker === current) { cancel(); display(); } };
+      current.postMessage({ ...state, ms, scripts:cfg.rules, cfg:{ game:cfg.game, seeds:!!cfg.seeds, decks:!!cfg.decks } });
+    } catch { cancel(); display(); }
+  };
+  joker.onclick = spend;
+  return {
+    count(n) {
+      if (joker.dataset.n === String(n || '')) return;
+      joker.hidden = !n;
+      joker.dataset.n = n || '';
+      joker.setAttribute('aria-label',joker.title+' '+n);
+    },
+    changed(move) {
+      cancel(); clear(); message.textContent = '';
+      if (move && line.length && line[0].every((v,i)=>move[i] === v)) line.shift();
+      else line = [];
+    }
+  };
+}
 (() => {
   const M = Mahjong, $ = (id) => document.getElementById(id), cfg = JSON.parse($('cfg').textContent), T = cfg.t, L = cfg.labels;
   const board = $('board'), pick = $('opt'), shape = $('shape'), sty = $('sty'), KEY = 'solicards3-mahjong';
@@ -9,13 +59,20 @@
   const prefs = read(KEY + '-options'), dailyKey = (date) => 'mahjong' + date;
   let opt = prefs.opt || 2, layout = prefs.layout || 0, day = '', moves = 0, sec = 0, timer, won = false, banked = false;
   let g, P, past = [], selected = -1, els = [], width, height, hintTimer;
-  const hintButton = $('hint'), hintLabel = hintButton.textContent;
+  const hints = hintButtonFor(cfg, () => !won && { P, grid:g }, showPair, clearHint,
+    () => { if (!won && P.jok.length) shuffle(); });
   const score = () => P.tiles.filter((t) => !t).length * 10 * opt;
   const save = () => write(KEY, won ? null : { P, past, day, moves, sec, opt, layout });
   const count = () => P.tiles.filter(Boolean).length;
   const daily = (date) => M.seed(date + 'mahjong');
   const deck = new Image(); deck.src = '/img/mahjong.webp';
-  function bank(extra = 0) { if (banked || !moves) return; me.pts += score() + extra; banked = true; try { Soli.store.setItem('solicards-me', JSON.stringify(me)); } catch { /* private window */ } }
+  function bank(extra = 0) {
+    if (banked || !moves) return;
+    const latest = read('solicards-me');
+    Object.assign(me.days, latest.days);
+    me.pts = (latest.pts ?? me.pts) + score() + extra;
+    banked = true; write('solicards-me', { ...latest, pts: me.pts, days: me.days });
+  }
   function tick() { if (!timer) timer = setInterval(() => { if (!document.hidden && !won) { sec++; stats(); if (sec % 5 === 0) save(); } }, 1000); }
   const clock = () => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   function stats() { const all = me.pts + (banked ? 0 : score()); $('pts').textContent = all.toLocaleString(document.documentElement.lang); $('lvl').textContent = 1 + Math.floor(all / 1000); $('moves').textContent = moves; $('time').textContent = clock(); $('undo').disabled = !past.length || won; }
@@ -35,6 +92,7 @@
     });
   }
   function mount() {
+    hints.changed();
     selected = -1; pick.value = opt; shape.value = layout;
     g = M.layout(M.layouts[layout], narrow());
     if (P.tall !== narrow()) {
@@ -69,8 +127,7 @@
   }
   function draw() {
     const lit = look['free'+opt] ?? (opt === 1);
-    hintButton.dataset.n = P.jok.length || '';
-    hintButton.textContent = P.jok.length ? L.shuffle : hintLabel;
+    hints.count(P.jok.length);
     board.classList.toggle('light', lit); board.classList.toggle('indices', !!look.indices); stats();
     els.forEach((e,i) => {
       const t = P.tiles[i]; e.hidden = !t; if (!t) return;
@@ -102,6 +159,7 @@
     if (i === j || j < 0 || M.kind(P.tiles[i]) !== M.kind(P.tiles[j])) {
       selected = i === j ? -1 : i; draw(); return;
     }
+    hints.changed([Math.min(i,j), Math.max(i,j)]);
     past.push(P);
     const tiles = P.tiles.slice(); tiles[i] = tiles[j] = 0;
     const proof = P.proof.filter((p) => !p.includes(i) && !p.includes(j));
@@ -117,21 +175,22 @@
     stuck.close(); P = past.pop(); moves++; mount(); save(); check();
   }
   function shuffle() {
-    stuck.close(); past.push(P);
+    hints.changed(); stuck.close(); past.push(P);
     P = { ...P, alt: null, ...M.deal(g, Math.random, P.tiles), jok: P.jok.slice(1) };
     const j = $('joker'); j.hidden = false; j.animate([{ opacity: 0, transform: 'translate(-50%,-30%) rotate(-14deg) scale(.7)' }, { opacity: 1, transform: 'translate(-50%,-50%) rotate(0deg)', offset: 0.2 }, { opacity: 1, transform: 'translate(-50%,-50%) rotate(2deg)', offset: 0.75 }, { opacity: 0, transform: 'translate(-50%,-80%) rotate(9deg) scale(.9)' }], { duration: quiet ? 700 : 1500, easing: 'ease-out' }).onfinish = () => { j.hidden = true; };
     after();
   }
-  function hint() {
-    if (won) return;
-    if (P.jok.length) return shuffle();
-    const pair = P.proof[0] || M.solve(g,P.tiles,null,12)?.[0] || M.pair(g,P.tiles);
-    if (!pair) return check();
+  function clearHint() {
+    clearTimeout(hintTimer);
+    els.forEach(e => e.classList.remove('lit'));
+  }
+  function showPair(pair) {
     selected = -1; draw(); clearTimeout(hintTimer);
     els.forEach((e,i) => e.classList.toggle('lit', pair.includes(i)));
     hintTimer = setTimeout(() => els.forEach((e) => e.classList.remove('lit')), 1800);
   }
   function win() {
+    hints.changed();
     if (day) me.days[dailyKey(day)] = 1; bank(Math.max(0,600-sec)*opt); won = true; clearInterval(timer); save(); stats();
     $('result').textContent = T.time+' '+clock()+' · '+T.moves+' '+moves;
     calendar.show(day, sec, moves);
@@ -140,18 +199,22 @@
     scrollTo({top:0,behavior:'instant'});
     const cv = document.createElement('canvas'), x = cv.getContext('2d'), w = Math.max(58,width), h = w*4/3;
     cv.id = 'trail'; cv.width = innerWidth; cv.height = innerHeight; document.body.append(cv);
-    const end = () => { if (cv.isConnected) { cv.remove(); show(); } };
-    cv.onclick = end; setTimeout(end, 5000);
-    let fly = [], n = 0;
+    let fly = [], n = 0, nextFrame;
+    function end() {
+      clearTimeout(timeout); cancelAnimationFrame(nextFrame);
+      if (cv.isConnected) { cv.remove(); show(); }
+    }
+    const timeout = setTimeout(end, 5000);
+    cv.onclick = end;
     (function frame() {
-      if (!cv.isConnected) return;
+      if (!cv.isConnected) return end();
       if (n++ % 6 === 0) fly.push({ t: Math.floor(Math.random()*42), x: innerWidth/2, y: innerHeight*.25, vx: (Math.random()-.5)*16, vy: -Math.random()*6 });
       for (const c of fly) {
         c.x += c.vx; c.y += c.vy += .6;
         if (c.y+h > cv.height) { c.y = cv.height-h; c.vy *= -.86; }
         x.drawImage(deck,c.t%9*216,Math.floor(c.t/9)*288,216,288,c.x,c.y,w,h);
       }
-      fly = fly.filter((c) => c.x > -w && c.x < cv.width); requestAnimationFrame(frame);
+      fly = fly.filter((c) => c.x > -w && c.x < cv.width); nextFrame = requestAnimationFrame(frame);
     })();
   }
   const paint = () => {
@@ -171,28 +234,28 @@
     write('solicards-look',look); paint(); draw();
   };
   paint();
-  const calendar = Soli.daily(T, me.days, dailyKey, date => deal(date, 2, 0), 'mahjong');
-  let sureBox = null;
-  let start; function askNew(next) {
-    start = next; if (!moves || won) return start();
-    if (!sureBox) {
-      sureBox = document.createElement('dialog'); sureBox.className = 'sure';
-      const p = document.createElement('p'); p.textContent = T.sure;
-      const row = document.createElement('div');
-      const keep = document.createElement('button'); keep.type = 'button'; keep.textContent = T.keep; keep.onclick = () => sureBox.close();
-      const go = document.createElement('button'); go.type = 'button'; go.className = 'go'; go.textContent = T.neu; go.onclick = () => { sureBox.close(); start(); };
-      row.append(keep, go); sureBox.append(p, row); document.body.append(sureBox);
-      sureBox.addEventListener('click', (ev) => { if (ev.target === sureBox) sureBox.close(); }); // a tap outside keeps playing
-    }
-    sureBox.showModal(); sureBox.querySelector('button').focus();
-  }
-  $('new').onclick = () => askNew(() => deal()); $('again').onclick = () => deal(); $('undo').onclick = undo; $('hint').onclick = hint;
-  pick.onchange = () => { const level = +pick.value; pick.value = opt; askNew(() => deal('',level,[0,1,0,2][level])); };
-  shape.onchange = () => { const index = +shape.value; shape.value = layout; askNew(() => deal('',[2,1,3,2,2,2][index],index)); };
+  const calendar = Soli.daily(T, me.days, dailyKey, date => deal(date, 2, 0), 'mahjong', () => moves && !won);
+  $('new').onclick = () => calendar.askNew(() => deal()); $('again').onclick = () => deal(); $('undo').onclick = undo;
+  pick.onchange = () => {
+    const level = +pick.value, label = pick.selectedOptions[0].textContent;
+    pick.value = opt;
+    calendar.askNew(() => deal('',level,[0,1,0,2][level]), label);
+  };
+  shape.onchange = () => {
+    const index = +shape.value, label = shape.selectedOptions[0].textContent;
+    shape.value = layout;
+    calendar.askNew(() => deal('',[2,1,3,2,2,2][index],index), label);
+  };
   addEventListener('keydown', (ev) => { if ((ev.ctrlKey || ev.metaKey) && ev.key === 'z') { ev.preventDefault(); undo(); } });
   addEventListener('resize', () => { if (narrow() !== P.tall && !won) { stuck.close(); mount(); check(); } else size(); });
   const s = read(KEY);
-  if (new URLSearchParams(location.search).has('daily')) calendar.today();
+  const url = new URL(location.href);
+  const shared = url.searchParams.has('daily');
+  if (shared) {
+    url.searchParams.delete('daily');
+    history.replaceState(history.state, '', url);
+  }
+  if (shared && (!s.P || s.day !== Soli.dealDate())) calendar.today();
   else if (s.P) { ({ P, past, day, moves, sec, opt, layout } = s); calendar.show(day); mount(); if (moves) tick(); check(); } else deal();
   document.fonts.ready.then(size);
 })();

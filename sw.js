@@ -17,7 +17,7 @@ self.addEventListener('message',(e) => {
   e.waitUntil(Promise.allSettled([...new Set([page,...assets])].map(async (item) => {
     const url = new URL(item,location.origin);
     if (url.origin !== location.origin || (item !== page && !asset(url.pathname))) return;
-    const r = await fetch(url,{ cache: 'no-cache' });
+    const r = await fetch(url);
     if (r.ok && !r.redirected) await save(item === page ? pages : files,url,r);
   })));
 });
@@ -30,7 +30,7 @@ self.addEventListener('fetch',(e) => {
   const answer = (async () => {
     if (hashed.test(pathname)) { const hit = await cached().catch(() => null); if (hit) return hit; }
     let r;
-    try { r = await fetch(req,{ cache: 'no-cache' }); }
+    try { r = page ? await fetch(req,{ cache: 'no-cache' }) : await fetch(req); }
     catch {
       const hit = await cached();
       if (hit) return hit;

@@ -1,19 +1,68 @@
+// One outstanding request per table. A move interrupts a search, and only the
+// exact move shown consumes a step of the saved line.
+function hintButtonFor(cfg, request, show, clear, spend) {
+  const hint = document.getElementById('hint'), joker = document.getElementById('use-joker');
+  const message = document.getElementById('hint-message');
+  let worker, line = [];
+  function cancel() {
+    worker?.terminate();
+    worker = null;
+    hint.removeAttribute('aria-busy');
+  }
+  addEventListener('pagehide', cancel);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cancel(); });
+  function display() {
+    if (line.length) return show(line[0]);
+    message.textContent = cfg.noWay + (document.getElementById('undo').disabled ? '' : cfg.retry);
+  }
+  hint.onclick = () => {
+    if (worker || document.hidden) return;
+    const state = request();
+    if (!state) return;
+    message.textContent = '';
+    if (line.length) return display();
+    const ms = matchMedia('(pointer:coarse), (max-width:760px)').matches ? 1400 : 460;
+    hint.setAttribute('aria-busy','true');
+    try {
+      const current = worker = new Worker(cfg.hints);
+      current.onmessage = ({ data }) => {
+        if (worker !== current) return;
+        cancel(); line = data; display();
+      };
+      current.onerror = () => { if (worker === current) { cancel(); display(); } };
+      current.postMessage({ ...state, ms, scripts:cfg.rules, cfg:{ game:cfg.game, seeds:!!cfg.seeds, decks:!!cfg.decks } });
+    } catch { cancel(); display(); }
+  };
+  joker.onclick = spend;
+  return {
+    count(n) {
+      if (joker.dataset.n === String(n || '')) return;
+      joker.hidden = !n;
+      joker.dataset.n = n || '';
+      joker.setAttribute('aria-label',joker.title+' '+n);
+    },
+    changed(move) {
+      cancel(); clear(); message.textContent = '';
+      if (move && line.length && line[0].every((v,i)=>move[i] === v)) line.shift();
+      else line = [];
+    }
+  };
+}
 // SoliCards: Klondike, Spider and FreeCell in one small script. No libraries, no server. A card is a number: id + 1, negative
 // when it lies face down. Every pile is a list of cards, so a saved game or an undo step is just the piles as text.
-(() => {
-  const localStorage = Soli.store;
-  const cfg = JSON.parse(document.getElementById('cfg').textContent);
+function solitaire(cfg, level) {
+  const localStorage = level ? null : Soli.store;
   const G = cfg.game, T = cfg.t, $ = (id) => document.getElementById(id);
-  const board = $('board'), SUIT = ['♠\uFE0E', '♥\uFE0E', '♣\uFE0E', '♦\uFE0E'], RANK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  const board = !level && $('board'), SUIT = ['♠\uFE0E', '♥\uFE0E', '♣\uFE0E', '♦\uFE0E'], RANK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
   if (cfg.letters) { RANK.splice(11, 3, ...cfg.letters.slice(0, 3)); RANK[1] = cfg.letters[3] || 'A'; } // the country's own corner letters
   const regional = cfg.decks, KING = regional ? 10 : 13, drawSize = () => G === 'pyramid' || opt === 1 || (regional && opt === 2) ? 1 : 3;
   const extra = cfg.seeds, rules = (level) => extra && solipack(G, level, suited);
-  let more = rules(1);
+  let more = rules(level || 1);
   const COLS = more?.cols || { klondike: 7, spider: 10, freecell: 8, yukon: 7, golf: 7, scorpion: 7, tripeaks: 10, pyramid: 7 }[G], FOUND = { spider: 8, golf: 0, tripeaks: 0, pyramid: 0 }[G] ?? 4, RUNS = G === 'spider' || G === 'scorpion', GRID = G === 'tripeaks' || G === 'pyramid', LADDER = G === 'golf' || G === 'tripeaks', N = more?.n || (G === 'spider' ? 104 : 4 * KING);
-  const KEY = `solicards3-${cfg.key || G}`, quiet = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let preferred = cfg.opt || Number(localStorage.getItem(`${KEY}-opt`)) || 1;
-  let opt = preferred, P = {}, past = [], moves = 0, sec = 0, won = false, busy = false, geo = {}, els = [], timer = 0, art = false, day = '', banked = false;
-  const look = { table: 'green', back: 'red', cards: 'classic' }; try { Object.assign(look, JSON.parse(localStorage.getItem('solicards-look') || '{}')); } catch { /* private window */ }
+  const KEY = `solicards3-${cfg.key || G}`, quiet = !level && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let preferred = level || cfg.opt || Number(localStorage.getItem(`${KEY}-opt`)) || 1;
+  let opt = preferred, P = {}, past = [], moves = 0, sec = 0, won = false, busy = 0, geo = {}, els = [], timer = 0, art = false, day = '', banked = false;
+  const look = { table: 'green', back: 'red', cards: 'classic' }; if (!level) try { Object.assign(look, JSON.parse(localStorage.getItem('solicards-look') || '{}')); } catch { /* private window */ }
   const id = (c) => Math.abs(c) - 1, up = (c) => c > 0, r = (c) => (id(c) % KING) + 1;
   const s = (c) => { const d = Math.floor(id(c) / KING); return G === 'spider' ? (opt === 1 ? 0 : opt === 2 ? d % 2 : d % 4) : d % 4; };
   const top = (p) => P[p][P[p].length - 1], names = (k, n) => Array.from({ length: n }, (_, i) => k + i);
@@ -26,12 +75,27 @@
   const gone = () => more ? more.won(P) : (GRID ? Q.every((q) => !P[q].length) : G === 'golf' ? TAB.every((t) => !P[t].length) : FND.reduce((n, f) => n + P[f].length, 0) === N);
   const strict = (a) => a.every((c, k) => up(c) && (!k || (r(c) === r(a[k - 1]) - 1 && s(c) === s(a[k - 1]))));
   // Points, level and the days won live in this browser, no account needed.
-  const me = (() => { try { return JSON.parse(localStorage.getItem('solicards-me')) || {}; } catch { return {}; } })(); me.pts ||= 0; me.days ||= {};
+  const me = (() => { if (level) return {}; try { return JSON.parse(localStorage.getItem('solicards-me')) || {}; } catch { return {}; } })(); me.pts ||= 0; me.days ||= {};
   const score = () => more ? opt * more.score(P) : opt * (10 * (GRID ? 28 - Q.reduce((n, q) => n + P[q].length, 0) : G === 'golf' ? 35 - TAB.reduce((n, t) => n + P[t].length, 0) : FND.reduce((n, x) => n + P[x].length, 0)) + 5 * (({ klondike: 21, spider: 44, scorpion: 12, yukon: opt === 1 ? 0 : 21 }[G] || 0) - TAB.reduce((n, t) => n + P[t].filter((c) => c < 0).length, 0)));
-  function bank(extra = 0) { if (banked || !moves) return; me.pts += score() + extra; banked = true; try { localStorage.setItem('solicards-me', JSON.stringify(me)); } catch { /* private window */ } }
+  function bank(extra = 0) {
+    if (banked || !moves) return;
+    // Another game may have finished in a different tab since this deal began.
+    try {
+      const latest = JSON.parse(localStorage.getItem('solicards-me'));
+      if (latest) {
+        me.pts = Math.max(me.pts, latest.pts || 0);
+        Object.assign(me.days, latest.days);
+      }
+    } catch {}
+    me.pts += score() + extra; banked = true;
+    try { localStorage.setItem('solicards-me', JSON.stringify(me)); } catch {}
+  }
   const seeded = (t) => { let h = 1779033703; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 3432918353) >>> 0; return () => { h = (h + 0x6D2B79F5) >>> 0; let x = Math.imul(h ^ (h >>> 15), 1 | h); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return (x ^ (x >>> 14)) >>> 0; }; };
   function deal(on) { // with a date: the same game for everyone that day
+    clearTimeout(busy);
+    hints.changed();
     document.getElementById('trail')?.remove(); els.forEach((e) => { e.style.visibility = ''; });
+    grab = null; clearTimeout(autoTimer);
     bank();
     const previous = day;
     day = typeof on === 'string' ? on : '';
@@ -63,7 +127,7 @@
     P.turns = []; P.jok = opt === 3 ? [1, 1, 1] : [];
     } while (!(fair = solvable(rnd)) && (regional || (++tries < (sure() ? 2000 : day ? 5 : 16) && (sure() || day || performance.now() - t0 < 450))));
     calendar.show(day); banked = false; board.dataset.fair = fair;
-    past = []; moves = 0; sec = 0; won = false; busy = false; clearInterval(timer); timer = 0; $('won').hidden = true;
+    past = []; moves = 0; sec = 0; won = false; busy = 0; clearInterval(timer); timer = 0; $('won').hidden = true;
     els.forEach((e) => { e.getAnimations().forEach((a) => a.cancel()); }); faces(); layout(); save(); draw(); dealIn();
   }
   // Games where every deal can be won: a full search looks for a way to win, and only a deal that has one is kept (15 Dec 2026).
@@ -250,13 +314,13 @@
   const save = () => { try { localStorage.setItem(KEY, won ? '' : JSON.stringify({ P, moves, sec, opt, day })); } catch { /* private window */ } };
   function tick() { if (!timer) timer = setInterval(() => { if (!document.hidden && !won) { sec++; stats(); if (sec % 5 === 0) save(); } }, 1000); }
   const clock = () => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-  function stats() { const all = me.pts + (banked ? 0 : score()); $('pts').textContent = all.toLocaleString(document.documentElement.lang); $('lvl').textContent = 1 + Math.floor(all / 1000); $('hint').dataset.n = P.jok?.length || ''; $('moves').textContent = moves; $('time').textContent = clock(); $('undo').disabled = !past.length || won; }
+  function stats() { const all = me.pts + (banked ? 0 : score()); $('pts').textContent = all.toLocaleString(document.documentElement.lang); $('lvl').textContent = 1 + Math.floor(all / 1000); hints.count(P.jok?.length); $('moves').textContent = moves; $('time').textContent = clock(); $('undo').disabled = !past.length || won; }
 
   // ---------- rules ----------
   const run = (p, i) => {
     if (more) return more.run(P, p, i);
     const a = P[p].slice(i);
-    if (!a.length || !up(a[0])) return null;
+    if (!a.length || !up(a[0]) || (RUNS && p[0] === 'f')) return null;
     if (GRID) return a.length === 1 && (p[0] === 'q' ? bare(p) : p === 'waste' && G === 'pyramid') ? a : null;
     if (G === 'golf') return p[0] === 't' && a.length === 1 ? a : null;
     if ((G === 'yukon' || G === 'scorpion') && p[0] === 't') return a;
@@ -290,49 +354,54 @@
     P[to].push(...P[from].splice(i)); flip(from); finish(from); finish(to); // in Scorpion a full run can come free under a pile that moves away
   }
   function move(from, i, to) {
-    snap(); put(from, i, to); after();
+    snap(); put(from, i, to); after([from,i,to]);
   }
-  function after() { Soli.played(); moves++; tick(); save(); draw(); check(); }
+  function after(move) { hints.changed(move); Soli.played(); moves++; tick(); save(); draw(); check(); }
+  let autoTimer;
   function check() {
     if (gone()) return win();
     if (more) {
-      if (more.finish(P)) { busy = true; setTimeout(auto, 260); }
+      if (more.finish(P)) { busy = true; autoTimer = setTimeout(auto, 260); }
       if (G === 'clock' && !P.active) { clearInterval(timer); timer = 0; }
       return;
     }
     const open = G === 'klondike' ? !P.stock.length && !P.waste.length && TAB.every((t) => P[t].every(up))
       : (G === 'freecell' || G === 'yukon') && TAB.every((t) => P[t].every((c, k, a) => up(c) && (!k || r(a[k - 1]) >= r(c))));
-    if (open && !busy) { busy = true; setTimeout(auto, 260); }
+    if (open && !busy) { busy = true; autoTimer = setTimeout(auto, 260); }
   }
   function auto() {
     if (more) {
       if (!busy) return;
       const m = more.finish(P);
-      if (m) { more.put(P, m); moves++; draw(); save(); if (gone()) return win(); return void setTimeout(auto, quiet ? 0 : 70); }
+      if (m) { more.put(P, m); moves++; draw(); save(); if (gone()) return win(); autoTimer = setTimeout(auto, quiet ? 0 : 70); return; }
       busy = false; return;
     }
     for (const p of [...TAB, ...CELL]) {
       const t = top(p); if (t === undefined) continue;
       const f = FND.find((x) => can([t], x, p));
-      if (f) { P[f].push(P[p].pop()); moves++; draw(); if (FND.reduce((n, x) => n + P[x].length, 0) === N) return win(); return void setTimeout(auto, quiet ? 0 : 70); }
+      if (f) { P[f].push(P[p].pop()); moves++; draw(); if (FND.reduce((n, x) => n + P[x].length, 0) === N) return win(); autoTimer = setTimeout(auto, quiet ? 0 : 70); return; }
     }
-    busy = false; save();
+    busy = 0; save();
   }
-  function stock() {
-    if (more) { if (!won && !busy && more.available(P)) move('stock'); return; }
+  function available() {
+    if (more) return more.available(P);
+    if (!P.stock) return false;
+    if (P.stock.length) return G !== 'spider' || TAB.every((t) => P[t].length);
+    return (G === 'klondike' || G === 'pyramid') && P.waste.length && (opt !== 3 || P.turns.length < 2);
+  }
+  function turnStock() {
+    if (more) return more.put(P, ['stock']);
     if (G === 'klondike' || G === 'pyramid') {
-      if (!P.stock.length && !P.waste.length) return;
-      if (!P.stock.length && opt === 3 && P.turns.length > 1) return flash([document.querySelector('[data-p="stock"]')]); // hard: three times through the pack
-      snap();
       if (P.stock.length) for (let k = 0; k < drawSize() && P.stock.length; k++) P.waste.push(-P.stock.pop());
       else { P.turns.push(1); P.stock = P.waste.splice(0).reverse().map((c) => -c); }
-      return after();
-    }
-    if (!P.stock.length) return;
-    if (LADDER) { snap(); P.waste.push(-P.stock.pop()); return after(); }
-    const gaps = TAB.filter((t) => !P[t].length);
-    if (gaps.length && G === 'spider') return flash(gaps.map((g) => document.querySelector(`[data-p="${g}"]`)));
-    snap(); TAB.forEach((t) => { if (P.stock.length) P[t].push(-P.stock.pop()); }); TAB.forEach(finish); after();
+    } else if (LADDER) P.waste.push(-P.stock.pop());
+    else { TAB.forEach((t) => { if (P.stock.length) P[t].push(-P.stock.pop()); }); TAB.forEach(finish); }
+  }
+  function stock() {
+    if (won || busy || grab) return;
+    if (available()) { snap(); turnStock(); after(['stock']); }
+    else if (G === 'spider' && P.stock.length) flash(TAB.filter((t) => !P[t].length).map((g) => board.querySelector('[data-p="' + g + '"]')));
+    else if (P.waste?.length && opt === 3 && !P.stock.length) flash([board.querySelector('[data-p="stock"]')]);
   }
   /** Where a tapped card would like to go: up to its suit first, then the best column, then a free cell. */
   function best(a, from, i) {
@@ -349,6 +418,7 @@
   }
   /** Hard games: a joker brings out the card you need most, from wherever it hides. */
   function joker() {
+    if (won || busy || grab || !P.jok?.length) return;
     if (more) {
       snap(); if (!packJoker(G, more, P)) { past.pop(); return; }
       P.jok.pop();
@@ -388,35 +458,32 @@
     }
     return list.filter((x) => x.v);
   }
-  /** Is there a card in the pack that could still be played? */
-  function packHelps() {
-    if (!P.stock) return false;
-    if (G !== 'klondike' && G !== 'pyramid') return P.stock.length > 0;
-    const D = drawSize(), all = [...P.waste, ...P.stock.map(Math.abs).reverse()], see = new Set();
-    for (let i = P.waste.length + D - 1; i < all.length; i += D) see.add(all[i]);
-    if (P.stock.length) see.add(all[all.length - 1]);
-    if (!(opt === 3 && P.turns.length > 1) && all.length) { for (let i = D - 1; i < all.length; i += D) see.add(all[i]); see.add(all[all.length - 1]); }
-    return [...see].some((c) => (G === 'pyramid' && r(c) === KING) || [...FND, ...TAB, ...Q].some((to) => can([c], to, 'waste')));
+  // The worker plays on private piles using the same rules as a drag on the table.
+  if (level) return {
+    TAB, CELL, FND, Q, KING, SPOT, more, run, can, gone, r, s, available,
+    use(position) { P = position; },
+    play([p, i, to]) { if (p === 'stock') turnStock(); else put(p, i, to); }
+  };
+  let shown, flashTimer, lit = [];
+  function clearHint() {
+    clearTimeout(flashTimer);
+    lit.forEach(e => e.classList.remove('hint'));
+    lit = []; shown = null;
   }
-  function hint() {
-    if (won || busy) return;
-    if (P.jok?.length) return joker();
-    if (more) {
-      const m = more.choices(P).sort((a, b) => b[3] - a[3])[0];
-      const target = (p) => P[p].length ? els[id(top(p))] : document.querySelector('.slot[data-p="' + p + '"]');
-      if (m) return flash([els[id(P[m[0]][m[1]])], target(m[2])]);
-      if (more.available(P)) return flash([P.stock ? target('stock') : $('turn')]);
-      if (G !== 'clock') joker();
-      return;
-    }
-    const m = options().sort((x, y) => y.v - x.v)[0];
-    if (m && m.v) return flash([...m.a.map((c) => els[id(c)]), top(m.to) !== undefined ? els[id(top(m.to))] : document.querySelector(`[data-p="${m.to}"]`)]);
-    if (packHelps()) return flash([P.stock.length ? els[id(top('stock'))] : document.querySelector('.slot[data-p="stock"]')]);
-    const free = CELL.filter((c, k) => k < 5 - opt && !P[c].length); if (free.length) return flash(free.map((c) => document.querySelector(`.slot[data-p="${c}"]`)));
-    joker(); // nothing left to do: a joker always gets the game going again
+  function flash(list) {
+    clearHint();
+    lit = list.filter(Boolean);
+    lit.forEach(e => { void e.offsetWidth; e.classList.add('hint'); });
+    flashTimer = setTimeout(clearHint,1300);
   }
-  function flash(list) { list.filter(Boolean).forEach((e) => { e.classList.remove('hint'); void e.offsetWidth; e.classList.add('hint'); setTimeout(() => e.classList.remove('hint'), 1300); }); }
-  function undo() { if (!past.length || won || busy) return; P = JSON.parse(past.pop()); if (more) tick(); moves++; save(); draw(); }
+  function showMove([p,i,to]) {
+    const target = t => P[t].length ? els[id(top(t))] : board.querySelector('.slot[data-p="' + t + '"]');
+    if (p === 'stock') return flash([P.stock ? target(p) : $('turn')]);
+    flash([...P[p].slice(i).map(c => els[id(c)]), to === 'out' ? null : target(to)]);
+    shown = [p,i,to];
+  }
+  const hints = hintButtonFor(cfg, () => !won && !busy && !grab && { P, past, level:opt }, showMove, clearHint, joker);
+  function undo() { if (!past.length || won || busy || grab) return; hints.changed(); P = JSON.parse(past.pop()); if (more) tick(); moves++; save(); draw(); }
 
   // ---------- drawing ----------
   // Distinct silhouettes even in a narrow strip: upright sword, footed cup, knotted club and coin.
@@ -483,7 +550,7 @@
         const e = els[id(c)], dx = fan >= 0 && i > fan ? (i - fan) * cw * (regional ? .43 : G === 'canfield' ? .5 : G === 'doubleklondike' ? 0 : .24) : p === 'stock' && G === 'spider' ? -Math.floor(i / 10) * cw * 0.12 : 0;
         const offset = fan >= 0 ? Math.max(0, i - fan) * (regional ? lip : G === 'doubleklondike' ? Math.max(18, cw * .46) : 0) : 0;
         e.style.transform = `translate(${x + dx}px,${y + dy + offset}px)`; e.style.zIndex = i + 1 + (p[0] === 'q' ? SPOT[p.slice(1)][1] : 0);
-        e.classList.toggle('up', up(c)); e.classList.toggle('deep', !isT && a.length - i > 4);
+        e.setAttribute('aria-hidden', !up(c)); e.classList.toggle('up', up(c)); e.classList.toggle('deep', !isT && a.length - i > 4);
         if (G === 'canfield') e.classList.toggle('covered', fan >= 0 && i < a.length - 1);
         e.dataset.p = p; e.dataset.i = i;
         if (isT) { low = Math.max(low, y + dy + ch); dy += Math.max(up(c) ? lip : 0, ch * (up(c) ? 0.3 : 0.13) * k); }
@@ -515,10 +582,15 @@
   function cascade(done) {
     scrollTo({ top: 0, behavior: 'instant' });
     const cv = document.createElement('canvas'), x = cv.getContext('2d'), b = board.getBoundingClientRect(), H = innerHeight, cw = Math.max(58, geo.cw), ch = cw * (pack?.ratio || 1.454), pw = deck.naturalWidth / KING, ph = deck.naturalHeight / 4, piles = more && !FND.length ? TAB : FND.length ? FND : [G === 'pyramid' ? 'out' : 'waste'];
-    let fly = [], n = 0, tick = 0, over = false; const end = () => { if (!over) { over = true; done(); } };
+    let fly = [], n = 0, tick = 0, nextFrame;
+    function end() {
+      clearTimeout(timeout); cancelAnimationFrame(nextFrame);
+      if (cv.isConnected) { cv.remove(); done(); }
+    }
+    const timeout = setTimeout(end, 12000);
     cv.id = 'trail'; cv.width = innerWidth; cv.height = H; cv.onclick = end; document.body.append(cv); x.strokeStyle = 'rgba(30,24,18,.55)';
     (function frame() {
-      if (over || !cv.isConnected) return;
+      if (!cv.isConnected) return end();
       if (n < KING * 4 && tick++ % 6 === 0) {
         const q = n % 4, k = KING - 1 - Math.floor(n / 4), at = geo.at[piles[q % piles.length]]; n++; if (els[q * KING + k]) els[q * KING + k].style.visibility = 'hidden';
         fly.push({ q, k, x: b.left + at[0], y: b.top + at[1], vx: (Math.random() < 0.6 ? -1 : 1) * (2 + Math.random() * 5.5), vy: -Math.random() * 5 });
@@ -526,13 +598,13 @@
       for (const c of fly) { c.x += c.vx; c.vy += 0.6; c.y += c.vy; if (c.y + ch > H) { c.y = H - ch; c.vy *= -0.86; } x.drawImage(deck, c.k * pw, c.q * ph, pw, ph, c.x, c.y, cw, ch); x.strokeRect(c.x + 0.5, c.y + 0.5, cw - 1, ch - 1); }
       fly = fly.filter((c) => c.x > -cw && c.x < cv.width);
       if (n === KING * 4 && !fly.length) return end();
-      requestAnimationFrame(frame);
+      nextFrame = requestAnimationFrame(frame);
     })();
-    setTimeout(end, 12000);
   }
   const dailyKey = (date) => regional ? cfg.key + date : extra ? G + date : date;
   function win() {
-    if (day) me.days[dailyKey(day)] = 1; bank(Math.max(0, 600 - sec) * opt); won = true; busy = false; clearInterval(timer); timer = 0; save(); stats();
+    hints.changed();
+    if (day) me.days[dailyKey(day)] = 1; bank(Math.max(0, 600 - sec) * opt); won = true; busy = 0; clearInterval(timer); timer = 0; save(); stats();
     $('result').textContent = `${T.time} ${clock()} · ${T.moves} ${moves}`;
     calendar.show(day, sec, moves);
     const show = () => { $('won').hidden = false; $('again').focus(); };
@@ -544,27 +616,27 @@
   // ---------- hands ----------
   let grab = null;
   board.addEventListener('pointerdown', (ev) => {
-    if (won || busy || ev.button) return;
+    if (won || busy || ev.button || grab) return;
     const e = ev.target.closest('.card'), slot = ev.target.closest('.slot');
     if (!e) { if (slot?.dataset.p === 'stock') stock(); return; }
     const p = e.dataset.p, i = Number(e.dataset.i);
     if (p === 'stock') return stock();
     const a = run(p, i); if (!a) return;
     ev.preventDefault();
-    grab = { a, p, i, x: ev.clientX, y: ev.clientY, on: false, at: a.map((c) => new DOMMatrix(getComputedStyle(els[id(c)]).transform)) };
+    grab = { pointer: ev.pointerId, a, p, i, x: ev.clientX, y: ev.clientY, on: false, at: a.map((c) => new DOMMatrix(getComputedStyle(els[id(c)]).transform)) };
   });
   addEventListener('pointermove', (ev) => {
-    if (!grab) return;
+    if (!grab || grab.pointer !== ev.pointerId) return;
     const dx = ev.clientX - grab.x, dy = ev.clientY - grab.y;
     if (!grab.on && Math.hypot(dx, dy) < 7) return;
     grab.on = true; grab.tilt = quiet ? 0 : Math.max(-9, Math.min(9, (grab.tilt || 0) * 0.82 + (ev.clientX - (grab.px ?? ev.clientX)) * 0.4)); grab.px = ev.clientX;
     grab.a.forEach((c, k) => { const e = els[id(c)]; e.classList.add('drag'); e.style.zIndex = 500 + k; e.style.transform = `translate(${grab.at[k].e + dx}px,${grab.at[k].f + dy}px) rotate(${grab.tilt}deg)`; });
   });
   function drop(ev) {
-    if (!grab) return;
+    if (!grab || grab.pointer !== ev.pointerId) return;
     const g = grab; grab = null;
     g.a.forEach((c) => els[id(c)].classList.remove('drag'));
-    if (!g.on) { const to = best(g.a, g.p, g.i); if (to) move(g.p, g.i, to); else flash(g.a.map((c) => els[id(c)])); return; }
+    if (!g.on) { const to = shown && shown[0] === g.p && shown[1] === g.i ? shown[2] : best(g.a, g.p, g.i); if (to) move(g.p, g.i, to); else flash(g.a.map((c) => els[id(c)])); return; }
     const x = g.at[0].e + ev.clientX - g.x, y = g.at[0].f + ev.clientY - g.y; let to = null, most = geo.cw * geo.ch * 0.08;
     for (const p of ALL) {
       if (!can(g.a, p, g.p)) continue;
@@ -574,7 +646,7 @@
     }
     if (to) move(g.p, g.i, to); else draw();
   }
-  addEventListener('pointerup', drop); addEventListener('pointercancel', () => { if (grab) { grab.a.forEach((c) => els[id(c)].classList.remove('drag')); grab = null; draw(); } });
+  addEventListener('pointerup', drop); addEventListener('pointercancel', (ev) => { if (grab?.pointer === ev.pointerId) { grab.a.forEach((c) => els[id(c)].classList.remove('drag')); grab = null; draw(); } });
 
   // ---------- table and card styles ----------
   const root = document.documentElement, sty = $('sty'), paint = () => { for (const k in look) root.dataset[k] = look[k]; }; paint();
@@ -583,28 +655,27 @@
   if (regional?.length > 1) sty.insertAdjacentHTML('beforeend', `<select id="pack" aria-label="Mazzo">${regional.map((d) => `<option value="${d.id}">${d.name}</option>`).join('')}</select>`);
   $('style').onclick = () => sty.showModal();
 
-  const calendar = Soli.daily(T, me.days, dailyKey, deal, cfg.key || G);
+  const calendar = Soli.daily(T, me.days, dailyKey, deal, cfg.key || G, () => moves && !won);
   // ---------- start ----------
   ALL.forEach((p) => { const e = document.createElement('div'); e.className = `slot slot--${p[0] === 's' ? 'stock' : p[0]}`; e.dataset.p = p; board.append(e); });
   els = Array.from({ length: N }, () => { const e = document.createElement('div'); board.append(e); return e; });
-  // New game in the middle of a game asks first, so a game in progress is never lost by one tap (Lorenzo, 8 Dec).
-  let sureBox = null;
-  function askNew() {
-    if (!moves || won) return deal();
-    if (!sureBox) {
-      sureBox = document.createElement('dialog'); sureBox.className = 'sure';
-      const p = document.createElement('p'); p.textContent = T.sure;
-      const row = document.createElement('div');
-      const keep = document.createElement('button'); keep.type = 'button'; keep.textContent = T.keep; keep.onclick = () => sureBox.close();
-      const go = document.createElement('button'); go.type = 'button'; go.className = 'go'; go.textContent = T.neu; go.onclick = () => { sureBox.close(); deal(); };
-      row.append(keep, go); sureBox.append(p, row); document.body.append(sureBox);
-      sureBox.addEventListener('click', (ev) => { if (ev.target === sureBox) sureBox.close(); }); // a tap outside keeps playing
-    }
-    sureBox.showModal(); sureBox.querySelector('button').focus();
-  }
   if ($('turn')) $('turn').onclick = stock;
-  $('new').onclick = () => askNew(); $('again').onclick = deal; $('undo').onclick = undo; $('hint').onclick = hint;
-  const pick = $('opt'); if (pick) { pick.value = String(opt); if (pick.selectedIndex < 0) { pick.selectedIndex = 0; opt = Number(pick.value); } pick.onchange = () => { if (more) bank(); preferred = opt = Number(pick.value); localStorage.setItem(`${KEY}-opt`, opt); deal(); }; }
+  $('new').onclick = () => calendar.askNew(deal); $('again').onclick = deal; $('undo').onclick = undo;
+  const pick = $('opt');
+  if (pick) {
+    pick.value = String(opt);
+    if (pick.selectedIndex < 0) { pick.selectedIndex = 0; opt = Number(pick.value); }
+    pick.onchange = () => {
+      const level = Number(pick.value), label = pick.selectedOptions[0].textContent;
+      pick.value = String(opt);
+      calendar.askNew(() => {
+        bank();
+        preferred = opt = level;
+        try { localStorage.setItem(`${KEY}-opt`, opt); } catch { /* private window */ }
+        deal();
+      }, label);
+    };
+  }
   addEventListener('keydown', (ev) => { if ((ev.ctrlKey || ev.metaKey) && ev.key === 'z') { ev.preventDefault(); undo(); } });
   addEventListener('resize', () => { layout(); draw(); });
   const deck = new Image(); deck.onload = () => { art = true; layout(); draw(); };
@@ -612,10 +683,26 @@
     dress();
     if ($('pack')) $('pack').onchange = () => {
       pack = regional.find((d) => d.id === $('pack').value);
-      localStorage.setItem(deckKey, pack.id); dress(); faces(); layout(); draw();
+      try { localStorage.setItem(deckKey, pack.id); } catch {} dress(); faces(); layout(); draw();
     };
   } else deck.src = getComputedStyle(document.documentElement).getPropertyValue('--deck').replace(/^\s*url\(["']?|["']?\)\s*$/g, '');
-  if (new URLSearchParams(location.search).has('daily')) calendar.today();
-  else try { const g = JSON.parse(localStorage.getItem(KEY) || 'null'); if (g?.P && ALL.every((p) => Array.isArray(g.P[p]))) { ({ P, moves, sec, opt, day = '' } = g); calendar.show(day); if (pick) pick.value = String(opt); if (extra) more = rules(opt); layout(); TAB.forEach(finish); faces(); draw(); if (moves && (G !== 'clock' || P.active)) { tick(); if (more) check(); } } else deal(); } catch { deal(); }
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  const dailyLink = new URLSearchParams(location.search).has('daily');
+  const startFresh = () => dailyLink ? calendar.today() : deal();
+  if (saved?.P && (!dailyLink || saved.day === Soli.dealDate()) && ALL.every((p) => Array.isArray(saved.P[p]))) {
+    try {
+      ({ P, moves, sec, opt, day = '' } = saved);
+      calendar.show(day);
+      if (pick) pick.value = String(opt);
+      if (extra) more = rules(opt);
+      layout(); TAB.forEach(finish); faces(); draw();
+      if (moves && (G !== 'clock' || P.active)) { tick(); check(); }
+    } catch {
+      moves = 0; // Do not bank a position that could not be restored.
+      startFresh();
+    }
+  } else startFresh();
   requestAnimationFrame(() => requestAnimationFrame(() => board.classList.add('ready')));
-})();
+}
+if (typeof document !== 'undefined') solitaire(JSON.parse(document.getElementById('cfg').textContent));

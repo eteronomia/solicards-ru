@@ -162,7 +162,7 @@ if(typeof module!=='undefined') module.exports=Ludo;
   const root=document.documentElement, lang=root.lang, key='solicards-ludo-'+lang, board=$('board'), panel=$('rulesBox'), sty=$('sty');
   const read=(k,d)=>{ try { return JSON.parse(Soli.store.getItem(k))??d; } catch { return d; } };
   const write=(k,v)=>{ try { Soli.store.setItem(k,JSON.stringify(v)); } catch {} };
-  const game=({de:'pl',fr:'tr',en:'tr'})[lang]||lang;
+  const game=({de:'pl',hu:'pl',vi:'pt',fr:'tr',en:'tr',id:'tr',ar:'tr'})[lang]||lang;
   const rules={game,...Object.fromEntries(cfg.options.map(o=>[o.id,o.def])),...read(key+'-rules',{})};
   const look={table:'green',...read('solicards-look',{})}, quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let S=read(key,null)||L.start(rules), level=read(key+'-opt',2), timer, hint, moves, choice;

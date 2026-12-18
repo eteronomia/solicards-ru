@@ -302,7 +302,7 @@ var Remi=(()=>{
       }
       return {type:'draw'};
     }
-    if(h.length===1) return {type:'discard',c:h[0]};
+    if(h.length===1) return S.before && h[0]===S.atu ? {type:'cancel'} : {type:'discard',c:h[0]};
     if(S.before && open && h.includes(S.atu)) {
       const m=attack(S,[S.atu]); if(m) return m;
     }
@@ -396,6 +396,7 @@ if(typeof module!=='undefined') module.exports=Remi;
   board.innerHTML='<div id="rivals"></div><div id="sets"></div><div id="middle"></div><div id="message" aria-live="polite"></div><div id="rack"></div><div id="actions"></div><dialog id="choice"></dialog>';
   $('end').classList.add('okeyEnd','remiroEnd'); $('end').querySelector('.fan').remove();
   const box=$('choice');
+  const canDiscard=c=>playing() && !offer() && (!S.before || S.hand[0].length===1 && c!==S.atu);
   const canTake=()=>mine() && !playing() && S.open[0] && S.hand[0].length>2;
   const slot=(id,title,content,on)=>button(id,content+'<span>'+title+'</span>',!!on);
   function pile(i) {
@@ -414,6 +415,7 @@ if(typeof module!=='undefined') module.exports=Remi;
     return `<button data-i="${i}" ${target(i)?'':'disabled'} title="${T.names[g.p]}">${group(g)}</button>`;
   }
   function render(note) {
+    $('hint').disabled=!mine() || offer();
     const draw=mine()&&!playing(), hand=S.hand[0], c=picked[0], one=picked.length===1, open=S.open[0];
     board.classList.toggle('large',look.cards==='big');
     $('rivals').innerHTML=S.hand.map((h,p)=>!p?'':`<div class="${S.turn===p?'on':''}">
@@ -425,7 +427,7 @@ if(typeof module!=='undefined') module.exports=Remi;
     $('middle').innerHTML='<div class="near">'+slot('atu','Atu',tile(S.atu),draw)+
       slot('draw',stock,'<i class="stone reverse"></i>',draw)+
       slot('take','Ia ultima',tile(n>1?S.pile.at(-1):null),canTake() && n>1)+
-      slot('discard','Aruncă',tile(playing() && one?c:null),playing() && one && (!S.before || hand.length===1 && c!==S.atu))+'</div>'+
+      slot('discard','Aruncă',tile(playing() && one?c:null),one && canDiscard(c))+'</div>'+
       '<div class="line">'+S.pile.map((t,i)=>i<n-9?'':pile(i)).join('')+button('past','Șir · '+n,n)+'</div>';
     const indices=S.table.map((_,i)=>i), show=[];
     let room=board.clientWidth<600?12:Math.min(25,Math.floor((board.clientWidth-110)/34));
@@ -436,7 +438,7 @@ if(typeof module!=='undefined') module.exports=Remi;
     }
     $('sets').innerHTML=show.map(meld).join('')+(show.length<S.table.length?button('all','Toate · '+S.table.length):'');
     $('rack').innerHTML=Array.from({length:rows()},(_,r)=>'<div>'+slots.map((t,i)=>Math.floor(i/8)!==r?'':`<button data-slot="${i}" ${t==null?'aria-label="Loc liber"':`data-c="${t}" aria-pressed="${picked.includes(t)}" aria-label="${label(t)}"`}>${t==null?'':tile(t,t===drawn?'fresh':'')}</button>`).join('')+'</div>').join('');
-    const end=playing() && hand.length===1;
+    const last=playing() && hand.length===1, end=last && canDiscard(hand[0]);
     $('actions').innerHTML=button('runs','Formații')+button('pairs','Numere')+
       (offer()?button('trade','Schimbă dubla')+button('skip','Refuză'):
        (playing() && S.turns?button('lay',open?'Pune jos':'Etalează'):'')+
@@ -449,7 +451,8 @@ if(typeof module!=='undefined') module.exports=Remi;
     }
     $('message').textContent=note || (offer()?'Ai o dublă. Vrei să faci schimb?':!mine()?T.names[S.turn]+' e la rând.':
       draw?drawPrompt():
-      swap?'Apasă pe formație ca să iei joly-ul.':end?'Aruncă ultima piatră.':S.before?'Joacă atuul și închide sau renunță.':
+      swap?'Apasă pe formație ca să iei joly-ul.':end?'Aruncă ultima piatră.':
+      last?'Nu poți arunca atuul. Apasă pe „Renunță”.':S.before?'Joacă atuul și închide sau renunță.':
       show.some(i=>target(i))?'Apasă pe formație ca să lipești piatra.':
       !S.turns?'Alege o piatră de aruncat.':picked.length>1?picked.length+' pietre alese.':
       open?'Pune jos sau aruncă o piatră.':'Etalează cel puțin '+S.o.min+' de puncte sau aruncă o piatră.');
@@ -579,7 +582,7 @@ if(typeof module!=='undefined') module.exports=Remi;
     b.style.pointerEvents='none';
     const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('button');
     if (target?.dataset.slot!=null) push(from,+target.dataset.slot);
-    else if (playing() && ['discard','throw'].includes(target?.id)) move({type:'discard',c:slots[from]});
+    else if (canDiscard(slots[from]) && ['discard','throw'].includes(target?.id)) move({type:'discard',c:slots[from]});
     else render();
   };
   $('hint').onclick=()=>{

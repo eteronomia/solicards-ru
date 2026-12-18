@@ -311,7 +311,7 @@ if (typeof module !== 'undefined') module.exports = Rows;
   panel.onclick = e => { if (e.target === panel || e.target.closest('.done')) panel.close(); };
   $('rules').onclick = () => panel.showModal();
   const sty = $('sty'), paint = () => Object.assign(document.documentElement.dataset,look);
-  sty.innerHTML = Object.entries({table:['green','blue','wine','night'],back:['red','blue','green','black'],cards:['classic','big']}).map(([k,v]) =>
+  sty.innerHTML = Object.entries({table:['green','blue','wine','night']}).map(([k,v]) =>
     `<div data-row="${k}">${v.map(x => `<button class="sw sw-${k}" data-k="${k}" data-v="${x}" aria-label="${T.styles?.[k] || k} ${T.styles?.[x] || x}"></button>`).join('')}</div>`).join('');
   sty.onclick = e => {
     if (e.target === sty) return sty.close();

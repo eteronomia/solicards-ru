@@ -83,12 +83,12 @@ if (typeof document !== 'undefined') (() => {
   const best = read('-best') || {}, clock = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   const icon = (id) => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>';
   const phone = matchMedia('(max-width:760px)');
-  let f, g, cells, flag, over, tip, order, past, start;
+  let f, g, cells, flag, over, tip, order, past, start, clockTimer;
   const save = () => write('', over ? { level: g.level } : g);
   function fresh(level, date = '', saved) {
     f = minefield(level);
     g = saved || { level, date, board: null, seen: Array(f.size).fill(0), sec: 0 };
-    past = []; over = flag = false; tip = null; start = performance.now();
+    past = []; over = flag = false; tip = null;
     $('opt').value = level; $('resultBox').close();
     challenge(g.date);
     $('day').setAttribute('aria-pressed', !!g.date);
@@ -118,6 +118,7 @@ if (typeof document !== 'undefined') (() => {
     $('undo').disabled = !past.length || over === 'win';
   }
   function draw() {
+    syncClock();
     stats();
     const proven = new Set(tip?.mines);
     cells.forEach((e, i) => {
@@ -154,7 +155,6 @@ if (typeof document !== 'undefined') (() => {
     tip = null;
     if (!g.board && !mark) {
       g.board = f.deal(i, g.date ? Number(g.date.replaceAll('-', '')) : Math.random() * 4294967296);
-      start = performance.now();
     }
     past.push(s.slice());
     if (mark && !chord) s[i] = v ? 0 : 2;
@@ -223,14 +223,20 @@ if (typeof document !== 'undefined') (() => {
     e.preventDefault(); const next = cells[order[order.indexOf(i) + step]];
     if (next) { grid.querySelector('[tabindex="0"]').tabIndex = -1; next.tabIndex = 0; next.focus(); }
   };
-  setInterval(() => {
-    if (!g.board || over || document.hidden) { start = performance.now(); return; }
+  function syncClock() {
+    if (!g.board || over || document.hidden) {
+      clearInterval(clockTimer); clockTimer = 0;
+    } else if (!clockTimer) {
+      start = performance.now(); clockTimer = setInterval(tick, 250);
+    }
+  }
+  function tick() {
     const dt = Math.floor((performance.now() - start) / 1000);
     if (dt) { g.sec += dt; start += dt * 1000; stats(); if (!(g.sec % 5)) save(); }
-  }, 250);
-  document.addEventListener('visibilitychange', () => { start = performance.now(); if (document.hidden) save(); });
+  }
+  document.addEventListener('visibilitychange', () => { syncClock(); if (document.hidden) save(); });
   addEventListener('pagehide', save);
   const old = read();
-  if (new URLSearchParams(location.search).has('daily')) fresh(1, Soli.dealDate());
+  if (new URLSearchParams(location.search).has('daily') && (!old?.seen || old.date !== Soli.dealDate())) fresh(1, Soli.dealDate());
   else fresh(old?.level || 0, '', old?.seen && old);
 })();
