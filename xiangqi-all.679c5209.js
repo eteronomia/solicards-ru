@@ -211,7 +211,7 @@ if (typeof module !== 'undefined') module.exports = Xiangqi;
   let level = read(KEY+'-opt',2), picked=-1, hint=-1, timer;
   const glyph = p => T.glyphs[p>0 ? 0 : 1][Math.abs(p)-1], color = p => p>0 ? T.red : T.black;
   const name = p => T.pieces ? T.pieces[Math.abs(p)-1] : glyph(p), mine = () => !S.result && S.turn===me;
-  const view = i => me>0 ? i : 89-i;
+  const view = i => (Friends.active?Friends.facing():me)>0 ? i : 89-i;
 
   // Lines end at the river except for the outside files. Brackets mark the cannon and soldier points.
   function lines() {
@@ -275,6 +275,8 @@ if (typeof module !== 'undefined') module.exports = Xiangqi;
     else if (!mine()) timer=Computer.schedule(() => play(X.choose(S,level)),matchMedia('(prefers-reduced-motion: reduce)').matches ? 140 : 630);
   }
   function play(m) {
+    if (Friends.active && !X.legal(S.b,S.turn).includes(m)) return render(T.invalid);
+    if (Friends.play(m)) return;
     const human = mine();
     if (!X.play(S,m)) return render(T.invalid);
     if (human) Soli.played();
@@ -328,5 +330,9 @@ if (typeof module !== 'undefined') module.exports = Xiangqi;
   }
   addEventListener('resize',align);
   document.fonts.ready.then(align);
-  paint(); update();
+  paint();
+  Friends.mount(X,rules,s=>{
+    clearTimeout(timer); S=s; me=Friends.me(); picked=hint=-1; render();
+  },(s,m)=>[X.from(m),X.to(m)].map(i=>String.fromCharCode(97+i%9)+(10-Math.floor(i/9))).join(' → '),[T.red,T.black]);
+  Friends.solo(()=>{ update(); });
 })();

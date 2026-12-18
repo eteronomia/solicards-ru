@@ -190,7 +190,7 @@ if (typeof module !== 'undefined') module.exports = Checkers;
   const rules = { first:0,mark:true,big:0,...read('-rules',{}) }, saved = read('',{});
   const wins = saved.wins || [0,0], reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let { S,me,mark,path=[] } = saved, level = read('-opt',2), timer, list, winner, hint;
-  const save = () => write('',{S,me,mark,path,wins});
+  const save = () => !Friends.active && write('',{S,me,mark,path,wins});
   const stone = v => v ? '<i class="stone'+(v<0?' dark':'')+(Math.abs(v)===2?' king':'')+'"></i>' : '';
   const routes = () => list.filter(m => path.every((i,k) => i===m.path[k]));
   board.innerHTML = '<div class="players"></div><div class="squares"></div><div class="message" role="status"></div>';
@@ -207,20 +207,20 @@ if (typeof module !== 'undefined') module.exports = Checkers;
       if (r.crown && path.some(i=>Math.floor(i/n)===(S.turn>0?0:n-1))) v=S.turn*2;
       b[pos]=v;
     }
-    const side = p => '<span>'+stone(p)+(p===me?T.you:T.cpu)+' <b>'+b.filter(v=>v*p>0).length+'</b></span>';
+    const side = p => '<span>'+stone(p)+(Friends.active?Friends.name(p):p===me?T.you:T.cpu)+' <b>'+b.filter(v=>v*p>0).length+'</b></span>';
     board.firstChild.innerHTML = side(me)+side(-me);
     score.innerHTML = '<span>'+T.wins+' <b>'+wins[0]+'</b></span><span>'+T.losses+' <b>'+wins[1]+'</b></span>';
-    board.lastChild.textContent = winner!=null ? title() : !mine ? T.thinking : chain ? T.chain : path.length ? T.land : taking && mark ? T.must : T.turn;
+    board.lastChild.textContent = winner!=null ? title() : !mine ? T.thinking : chain ? T.chain : path.length ? T.land : taking && mark ? T.must : Friends.active ? '' : T.turn;
     $('hint').disabled = !mine;
     grid.style.setProperty('--n',n);
     grid.classList.toggle('straight',!!r.straight);
     grid.innerHTML = b.map((_,k) => {
-      const i = me>0 ? k : b.length-1-k, v=b[i], x=i%n, y=Math.floor(i/n);
+      const i = (Friends.active?Friends.facing():me)>0 ? k : b.length-1-k, v=b[i], x=i%n, y=Math.floor(i/n);
       const start = mine && !chain && starts.has(i), target = mine && path.length && targets.has(i);
       const cls = [(x+y+!!r.flip+!!r.light)%2?'walnut':'maple', i===pos?'chosen':'',
         start && (!taking || mark) ? taking?'forced':'ready':'',target?'target':'',hint===i?'tip':'',
         hit.includes(i)?'taken':'',!path.length && S.last?.path.includes(i)?'recent':''].join(' ');
-      const label = String.fromCharCode(97+x)+(n-y)+(v?' '+(v*me>0?T.you:T.cpu)+' '+(Math.abs(v)===2?T.king:T.man):'');
+      const label = String.fromCharCode(97+x)+(n-y)+(v?' '+(Friends.active?Friends.name(Math.sign(v)):v*me>0?T.you:T.cpu)+' '+(Math.abs(v)===2?T.king:T.man):'');
       return '<button data-i="'+i+'" class="'+cls+'" aria-label="'+label+'"'+(start || target?'':' disabled')+'>'+stone(v)+'</button>';
     }).join('');
     board.dataset.turn = mine?'me':winner==null?'cpu':'end';
@@ -252,7 +252,7 @@ if (typeof module !== 'undefined') module.exports = Checkers;
       jump();
     },reduced.matches?120:650);
   }
-  function play(m) { if (S.turn===me) Soli.played(); S=Checkers.after(S,m); path=[]; hint=null; update(true); }
+  function play(m) { if (Friends.play(m.path)) return; if (S.turn===me) Soli.played(); S=Checkers.after(S,m); path=[]; hint=null; update(true); }
   grid.onclick = e => {
     const el = e.target.closest('button');
     if (!el || el.disabled) return;
@@ -313,5 +313,12 @@ if (typeof module !== 'undefined') module.exports = Checkers;
     try { Soli.store.setItem('solicards-look',JSON.stringify(look)); } catch {}
   };
   $('style').onclick=()=>sty.showModal();
-  if (S) update(); else fresh();
+  Friends.mount(Checkers,rules,s=>{
+    clearTimeout(timer); S=s; me=Friends.me(); mark=rules.mark;
+    path=[]; hint=null; list=Checkers.moves(S); winner=Checkers.result(S,list); render();
+  },({id},route)=>{
+    const n=Checkers.sets[id].n;
+    return route.map(i=>String.fromCharCode(97+i%n)+(n-Math.floor(i/n))).join(' → ');
+  },Checkers.start(lang).turn<0?[cfg.friends[19],cfg.friends[18]]:undefined);
+  Friends.solo(()=>{ if (S) update(); else fresh(); });
 })();

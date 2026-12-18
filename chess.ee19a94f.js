@@ -30,8 +30,9 @@ if(typeof module!=='undefined') module.exports=ChessArt;
   const $=id=>document.getElementById(id), {t:T,worker:url,uci}=JSON.parse($('cfg').textContent);
   const key='solicards-chess-'+document.documentElement.lang;
   const read=()=>{try{return JSON.parse(Soli.store.getItem(key));}catch{}};
-  const save=()=>{try{Soli.store.setItem(key,JSON.stringify(g));}catch{}};
-  const {name,from,to,after,check,san,promo}=C, letters='  '+T.letters;
+  const save=()=>{if(Friends.active) return;try{Soli.store.setItem(key,JSON.stringify(g));}catch{}};
+  // Keep each piece symbol intact, including the two-letter king Кр.
+  const {name,from,to,after,check,san,promo}=C, letters=['','',...T.letters];
   const board=$('board'), dialog=document.createElement('dialog');
   dialog.className='sure chess-options';
   document.body.append(dialog);
@@ -42,7 +43,7 @@ if(typeof module!=='undefined') module.exports=ChessArt;
   let g=read()||initial(1,0,3,{},false),s,positions,notation,list,task,timer,drag,reviewing=false;
   const own=()=>!g.reason&&s.turn===g.me;
   const color=p=>p>0?T.white:T.black;
-  const sideName=p=>p===g.me?T.you:g.level===7?'Stockfish':T.cpu;
+  const sideName=p=>Friends.active?(Friends.local||p!==g.me?'':T.you):p===g.me?T.you:g.level===7?'Stockfish':T.cpu;
   const hasPlayed=()=>g.moves.length>(g.me<0?1:0);
   const canUndo=()=>!g.reason&&hasPlayed();
   const format=n=>String(Math.floor(n/60))+':'+String(n%60).padStart(2,'0');
@@ -56,7 +57,7 @@ if(typeof module!=='undefined') module.exports=ChessArt;
   const grid=$('squares');
   const revealBoard=()=>grid.parentElement.scrollIntoView({block:'nearest',behavior:'instant'});
   const options=()=>`<select aria-label="${T.side}" class="ch-color">${[1,-1,0].map(p=>`<option value="${p}" ${g.side===p?'selected':''}>${p?color(p):T.random}</option>`).join('')}</select>
-    <select aria-label="${T.clock}" class="ch-time">${[0,5,10,15].map(n=>`<option value="${n}" ${g.minutes===n?'selected':''}>${n?n+' min':T.none}</option>`).join('')}</select>`;
+    <select aria-label="${T.clock}" class="ch-time">${[0,5,10,15].map(n=>`<option value="${n}" ${g.minutes===n?'selected':''}>${n?n+' '+(T.minute||'min'):T.none}</option>`).join('')}</select>`;
   const note=$('ch-note');
   let engine,request;
   async function connect(signal) {
@@ -173,12 +174,13 @@ if(typeof module!=='undefined') module.exports=ChessArt;
     });
   };
   function remaining(p) {
-    return Math.max(0,g.left[+(p<0)]-(s.turn===p&&!g.reason?Math.max(0,Date.now()-g.since):0));
+    return Math.max(0,g.left[+(p<0)]-(s.turn===p&&!g.reason&&g.since?Math.max(0,Date.now()+Friends.offset-g.since):0));
   }
   function tick() {
-    if(!g.minutes||g.reason) return false;
+    if(!s||!g.minutes||g.reason) return false;
     for(const p of [1,-1]) $('clock'+p).textContent=format(Math.ceil(remaining(p)/1000));
     if(remaining(s.turn)>0) return false;
+    if(Friends.active) { Friends.tick(); return true; }
     g.left[+(s.turn<0)]=0;
     finish('timeout'); return true;
   }
@@ -199,6 +201,7 @@ if(typeof module!=='undefined') module.exports=ChessArt;
   }
   function play(m,dragged=false) {
     if(g.reason||tick()||!list.includes(m)) return;
+    if(Friends.play(m)) return;
     if(own()) Soli.played();
     stop();
     if(g.pending) dialog.close();
@@ -228,7 +231,7 @@ if(typeof module!=='undefined') module.exports=ChessArt;
       ask({ms},m=>{timer=setTimeout(()=>play(m),Math.min(390-(Date.now()-start),g.minutes?remaining(s.turn)/4:390));});
     }
   }
-  const facing=()=>g.flip?-g.me:g.me;
+  const facing=()=> (g.flip?-1:1)*(Friends.active?Friends.facing():g.me);
   function xy(i) {
     const x=i&7,y=i>>4;
     return facing()>0?[x,7-y]:[7-x,y];
@@ -273,7 +276,7 @@ if(typeof module!=='undefined') module.exports=ChessArt;
         d="M0 -9H${len-38}V-24L${len} 0L${len-38} 24V9H0Z"/></svg>`);
     }
     for(const [id,p] of [['rival',-facing()],['player',facing()]]) {
-      $(id).className='ch-person'+(s.turn===p&&!g.reason?' active':'');
+      $(id).className='ch-person'+(s.turn===p&&!g.reason&&g.since?' active':'');
       const time=reviewing?g.times[reviewing.i][+(p<0)]:remaining(p);
       $(id).innerHTML=art(6*p)+sideName(p)+'<span>'+color(p)+'</span>'+(g.minutes?'<b id="clock'+p+'">'+format(Math.ceil(time/1000))+'</b>':'');
     }
@@ -312,7 +315,7 @@ if(typeof module!=='undefined') module.exports=ChessArt;
     g.errors=errors; save();
     $('finish').hidden=true;
     $('analysis').innerHTML='<strong>'+T.why+'</strong>'+(errors.length?errors.map(({i,move},n)=>
-      `<button data-error="${n}">${1+(i>>1)}${g.me>0?'.':'...'} ${san(positions[i],g.moves[i],letters)}? · ${T.better} ${san(positions[i],move,letters)}</button>`).join(''):T.noError)+'<button id="back">'+T.done+'</button>';
+      `<button data-error="${n}"><bdo dir="ltr">${1+(i>>1)}${g.me>0?'.':'...'} ${san(positions[i],g.moves[i],letters)}?</bdo> · ${T.better} <bdo dir="ltr">${san(positions[i],move,letters)}</bdo></button>`).join(''):T.noError)+'<button id="back">'+T.done+'</button>';
     function show(n) {
       reviewing=errors[n]; draw();
       const record=$('record'), move=record.querySelectorAll('b')[reviewing.i];
@@ -330,7 +333,7 @@ if(typeof module!=='undefined') module.exports=ChessArt;
   }
   $('ch-pgn').onclick=async()=>{
     const result=!g.reason?'*':!g.winner?'1/2-1/2':g.winner>0?'1-0':'0-1';
-    const tags={Event:'SoliCards',Site:'https://solicards.com',Date:g.date,Round:'-',White:sideName(1),Black:sideName(-1),Result:result};
+    const tags={Event:'SoliCards',Site:'https://solicards.com',Date:g.date,Round:'-',White:sideName(1)||T.white,Black:sideName(-1)||T.black,Result:result};
     const pgn=Object.entries(tags).map(([k,v])=>'['+k+' "'+v+'"]').join('\n')+'\n\n'+
       g.moves.map((m,i)=>(i%2?'':(1+(i>>1))+'. ')+san(positions[i],m)).join(' ')+' '+result;
     try{await navigator.clipboard.writeText(pgn);$('ch-pgn').textContent=T.copied;}
@@ -393,5 +396,13 @@ if(typeof module!=='undefined') module.exports=ChessArt;
     if(d.svg) {draw();save();}
     if(target&&(!d.svg||+target.dataset.i!==d.i)) tap(+target.dataset.i,!!d.svg);
   };
-  rebuild(); update();
+  Friends.mount(C,{},(s,r)=>{
+    stop(true); note.textContent=''; dialog.close(); reviewing=false; drag=null;
+    const flip=g.friend && g.flip;
+    g={...initial(Friends.me(),r.minutes,g.level,{},g.wood),friend:true,flip,moves:r.moves,
+      left:r.left,since:r.since,reason:r.end==null?'':r.reason||'draw',
+      winner:r.end===0?1:r.end===1?-1:0};
+    rebuild(); render();
+  },()=>notation.at(-1),[T.white,T.black]);
+  Friends.solo(()=>{ rebuild(); update(); });
 })(Chess,ChessArt);

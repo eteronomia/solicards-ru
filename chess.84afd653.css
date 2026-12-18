@@ -1,5 +1,6 @@
 .desk:has(.chess) { max-width:1080px }
 #board.chess {
+  direction:inherit;
   --side:min(58vw,clamp(456px,100svh - 280px,656px));
   display:grid; grid-template-columns:var(--side) minmax(0,320px);
   align-items:center; justify-content:center; gap:clamp(16px,3vw,44px);
@@ -36,7 +37,9 @@
 .ch-person { color:#fff9eb; display:flex; align-items:center; gap:9px; height:44px; font-weight:700 }
 .ch-person > svg { width:27px; background:#fff6dd; border-radius:50% }
 .ch-person span { font-weight:400; opacity:.87 }
-.ch-person b { margin-left:auto; font-size:21px }
+.ch-person b { margin-inline-start:auto; font-size:21px; direction:ltr }
+#squares,#record,.chess-options textarea { direction:ltr }
+#record b { unicode-bidi:isolate-override }
 .ch-person.active { color:#ffdf8a }
 #rival { margin-top:-9px; margin-bottom:5px }
 #player { margin:5px 0 -9px }
@@ -60,13 +63,14 @@
 #record>:nth-child(6n+4),#record>:nth-child(6n+5),#record>:nth-child(6n+6) { background:var(--color-paper-2) }
 #record b[aria-current] { color:var(--color-accent); background:#eddfc5; font-weight:800 }
 .ch-sheet :is(#record,#ch-options,#analysis,#finish):empty { display:none }
+.chess-options:has(select) { width:100% }
 .chess-options div+div { margin-top:14px }
 .chess-options button[data-m] { padding:0; flex:1 0 44px }
 .chess-options svg { display:block; width:100%; min-width:44px }
 .chess-options textarea { display:block; min-height:140px; width:100% }
 #finish:not([hidden],:empty),#analysis:not(:empty) { display:grid; gap:9px }
 #finish table { width:100%; font-size:14px; text-align:center; border-collapse:collapse; overflow-wrap:anywhere }
-#finish th { text-align:left; font-weight:550 }
+#finish th { text-align:start; font-weight:550 }
 #finish td { padding:4px 0; width:10% }
 #finish tr:first-child { border-bottom:1px solid var(--color-rule); font-weight:750 }
 #finish .current,#analysis [aria-pressed=true] { background:#eddfc5; color:var(--color-accent); font-weight:700 }

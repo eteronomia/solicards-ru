@@ -253,13 +253,14 @@ if (typeof module !== 'undefined') module.exports = Rows;
     Computer.reset();
     clearTimeout(timer);
     if (!resume) S = Rows.start(game,lang,{...rules});
-    human = S.o.first ? 2 : 1;
+    human = Friends.active ? Friends.me() : S.o.first ? 2 : 1;
     grid.style.setProperty('--n',S.n);
     grid.innerHTML = S.cells.map(i => `<button data-i="${i}"></button>`).join('');
     points = Object.fromEntries([...grid.children].map(e => [+e.dataset.i,e]));
     render();
   }
   function move(i) {
+    if (Friends.play(i)) return;
     const mine = S.turn === human;
     if (!Rows.play(S,i)) { if (!S.b[i]) say.textContent = T.illegal; return; }
     if (mine) Soli.played();
@@ -267,13 +268,13 @@ if (typeof module !== 'undefined') module.exports = Rows;
     render();
   }
   function render() {
-    write(key,{S,wins});
+    if (!Friends.active) write(key,{S,wins});
     const done = S.winner != null, mine = !done && S.turn === human, n = Rows.count(S);
     const piece = p => paper ? p === 1 ? 'X' : 'O' : p === 1 ? T.black : T.white;
-    board.firstChild.innerHTML = [human,3-human].map(p => `<span class="${!done && S.turn === p ? 'on' : ''}"><i class="p${p}">${paper ? piece(p) : ''}</i>${p === human ? T.you : T.cpu}${rev ? ' '+n[p] : ''}</span>`).join('');
+    board.firstChild.innerHTML = [human,3-human].map(p => `<span class="${!done && S.turn === p ? 'on' : ''}"><i class="p${p}">${paper ? piece(p) : ''}</i>${Friends.active ? Friends.name(p) : p === human ? T.you : T.cpu}${rev ? ' '+n[p] : ''}</span>`).join('');
     $('scoreline').innerHTML = `<span>${T.wins} <b>${wins[0]}</b></span><span>${T.losses} <b>${wins[1]}</b></span>`;
     say.hidden = done;
-    say.textContent = S.pass ? mine ? T.cpuPass : T.youPass : mine ? T.turn : T.thinking;
+    say.textContent = S.pass && !Friends.active ? mine ? T.cpuPass : T.youPass : mine ? T.turn : T.thinking;
     $('hint').disabled = !mine;
     board.dataset.turn = done ? 'end' : mine ? 'you' : 'cpu';
     for (const i of S.cells) {
@@ -283,7 +284,7 @@ if (typeof module !== 'undefined') module.exports = Rows;
       e.disabled = !mine || !!p;
       e.setAttribute('aria-label',String.fromCharCode(64+x)+y+(p ? ' '+piece(p) : ''));
     }
-    end.hidden = !done;
+    end.hidden = Friends.active || !done;
     if (done) {
       if (S.line.length) {
         const xy = i => [i%S.d-.5,(i/S.d|0)-.5];
@@ -291,7 +292,7 @@ if (typeof module !== 'undefined') module.exports = Rows;
         grid.insertAdjacentHTML('beforeend',`<svg viewBox="0 0 ${S.n} ${S.n}" aria-hidden="true"><line x1="${x}" y1="${y}" x2="${u}" y2="${v}"/></svg>`);
       }
       $('endh').textContent = !S.winner ? T.draw : S.winner === human ? T.won : T.lost;
-    } else if (!mine) timer = Computer.schedule(() => move(Rows.choose(S,level)),matchMedia('(prefers-reduced-motion: reduce)').matches ? 70 : S.pass ? 1200 : 420);
+    } else if (!mine && !Friends.active) timer = Computer.schedule(() => move(Rows.choose(S,level)),matchMedia('(prefers-reduced-motion: reduce)').matches ? 70 : S.pass ? 1200 : 420);
   }
   grid.onclick = e => { if (e.target.dataset.i && S.turn === human) move(+e.target.dataset.i); };
   $('hint').onclick = () => points[Rows.choose(S,3)].classList.add('suggest');
@@ -321,5 +322,8 @@ if (typeof module !== 'undefined') module.exports = Rows;
   };
   $('style').setAttribute('aria-label',T.style || 'Style');
   $('style').onclick = () => sty.showModal();
-  paint(); open(S && S.winner == null);
+  paint();
+  Friends.mount(Rows,rules,s=>{ S=s; open(true); },
+    (s,i)=>String.fromCharCode(64+i%s.d)+Math.floor(i/s.d),paper?['X','O']:[T.black,T.white]);
+  Friends.solo(()=>{ open(S && S.winner == null); });
 })();

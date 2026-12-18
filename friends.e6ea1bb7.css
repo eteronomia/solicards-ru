@@ -1,0 +1,37 @@
+.friend-choice { width:100%; margin-top:12px; white-space:normal }
+.felt:has(#friend-start) { text-align:center }
+#friend-start,#friend-start + #last-move { display:inline-flex; align-items:center; margin:-4px 4px 10px; min-height:40px; padding:5px 12px; font-size:16px; white-space:normal }
+#friend-start + #last-move[hidden],.with-friend #friend-start { display:none }
+#play-friend,#friend-panel button { width:100%; white-space:normal; line-height:1.2; margin-bottom:10px }
+#play-friend,#friend-panel .done,#friend-actions [data-f=rematch],#friend-panel [data-f=copy] {
+  background:var(--color-accent); color:var(--color-paper); border-color:var(--color-accent)
+}
+#friend-panel { width:min(390px,100% - 24px); text-align:start }
+#friend-panel .opt { align-items:center; padding:15px 0 }
+#friend-panel div,#friend-actions { display:flex; gap:8px; justify-content:center; align-items:center }
+#friend-panel p { margin:12px 0 }
+#friend-panel [data-f=close] { margin:0; border:0; background:none; color:var(--color-accent) }
+#friend-url { width:100%; margin:0 0 14px; padding:12px; font:inherit; font-size:16px; border:1px solid var(--color-rule); border-radius:8px }
+.with-friend :is(#opt,#hint,#rules,#undo,#ch-options,#play-friend,#scoreline,#notice,#finish,#last-move),
+.with-friend #board:not([data-friend=me]) :is(.message,.status,.notice) { display:none !important }
+.with-friend .checkers .message:empty { display:none }
+.with-friend .checkers + #friend-actions { margin-top:18px }
+#friend-status,#friend-actions { color:#fff9eb; display:flex; align-items:center; justify-content:center; gap:5px 16px; flex-wrap:wrap; margin:0 auto 13px; font:500 16px/1.35 var(--font-body) }
+#friend-status strong { font:700 22px/1.15 var(--font-display); color:#ffdf8a }
+#friend-status span { display:block }
+#friend-status :is(.online,.away)::before { content:''; display:inline-block; width:9px; height:9px; border-radius:50%; margin-inline-end:6px; background:#cf8134 }
+#friend-status .online::before { background:#54b975 }
+#friend-actions { margin:12px auto 0; gap:7px }
+#friend-actions:empty { display:none }
+#friend-actions button { padding:7px 12px; min-height:40px; white-space:normal; font-size:16px }
+.ch-sheet #friend-status,.ch-sheet #friend-actions { margin:0; color:var(--color-ink); justify-content:flex-start }
+.ch-sheet #friend-status strong { color:var(--color-accent) }
+.ch-sheet #friend-status strong,.ch-sheet #friend-status .online,.ch-sheet #friend-status .away { width:100% }
+.ch-sheet #friend-actions button { flex:auto }
+.friend-flip :is(.grid,.field,.tray),.friend-flip .tray b,.friend-flip .grid.disks button { rotate:180deg }
+.mancala.friend-flip .players { flex-direction:row-reverse }
+@media(max-width:900px) {
+  .ch-sheet #friend-status strong,.ch-sheet #friend-status .online,.ch-sheet #friend-status .away { width:auto }
+  #friend-status { gap:3px 10px; font-size:15px }
+  #friend-actions button { padding:6px 9px }
+}

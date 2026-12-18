@@ -155,15 +155,15 @@ if (typeof module!=='undefined') {
   const write=(k,v)=>{ try { Soli.store.setItem(key+k,JSON.stringify(v)); } catch {} };
   const rules={players:2,length:1,...read('-rules',{})}, reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let {S,path=[],wins,length}=read('',{}), level=read('-opt',2), timer, legal, targets, hint;
-  const save=()=>write('',{S,path,wins,length});
+  const save=()=>!Friends.active && write('',{S,path,wins,length});
   const ball=p=>'<svg aria-hidden="true" viewBox="-18 -18 36 36"><use href="#ball'+p+'"/></svg>';
-  const name=p=>p?T.colors[p]:T.you;
+  const name=p=>Friends.active?T.colors[p]:p?T.colors[p]:T.you;
   board.innerHTML='<div class="players"></div><div class="field">'+starBoard(Star)+'</div>'+
     '<div class="message"><span role="status"></span><button hidden>'+T.done+'</button></div>';
   const grid=board.querySelector('.pieces'), trail=board.querySelector('.trail'), done=board.querySelector('button');
   const title=()=>S.winner===0?T.won:T.winner.replace('{}',name(S.winner));
   function render() {
-    const {turn:p,order,b,winner}=S, mine=!p && winner==null, i=path.at(-1), chain=path.length>1;
+    const {turn:p,order,b,winner}=S, mine=p===(Friends.active?Friends.me():0) && winner==null, i=path.at(-1), chain=path.length>1;
     const starts=new Set(mine && !chain?legal.list.map(m=>m[0]):[]);
     targets=mine && path.length?Star.options(S,path,legal):{steps:[],hops:[]};
     const route=chain?path:!path.length?S.last:null;
@@ -209,6 +209,7 @@ if (typeof module!=='undefined') {
     },reduced.matches?100:540);
   }
   function play() {
+    if (Friends.play(path)) return;
     if (!S.turn) Soli.played();
     S=Star.after(S,path); path=[];
     if (S.winner!=null) wins[S.winner]++;
@@ -278,5 +279,8 @@ if (typeof module!=='undefined') {
   };
   if (T.style) $('style').setAttribute('aria-label',T.style);
   $('style').onclick=()=>sty.showModal();
-  if (S) update(); else fresh();
+  Friends.mount(Star,rules,s=>{
+    clearTimeout(timer); S=s; path=[]; legal=Star.moves(S); length=1; hint=null; render();
+  },(s,m)=>m.map(i=>i+1).join(' → '),[T.colors[0],T.colors[3]]);
+  Friends.solo(()=>{ if (S) update(); else fresh(); });
 })();

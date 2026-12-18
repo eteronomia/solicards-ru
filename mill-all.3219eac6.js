@@ -175,7 +175,7 @@ if (typeof module!=='undefined') module.exports=Mill;
   const write=(k,v)=>{ try { Soli.store.setItem(key+k,JSON.stringify(v)); } catch {} };
   const rules={fly:true,protect:false,...read('-rules',{})}, saved=read('',{}), wins=saved.wins||[0,0];
   let {S,from=-1,to=-1}=saved, level=read('-opt',2), timer, list, winner, hint;
-  const save=()=>write('',{S,from,to,wins});
+  const save=()=>!Friends.active && write('',{S,from,to,wins});
   const stone=p=>'<i class="disc'+(p?' black':'')+'"></i>';
   const points=Mill.near.map((_,i)=>{
     const d=3-(i>>3), x=3+d*[-1,0,1,1,1,0,-1,-1][i%8], y=3+d*[-1,-1,-1,0,1,1,1,0][i%8];
@@ -186,23 +186,23 @@ if (typeof module!=='undefined') module.exports=Mill;
   const routes=()=>list.filter(m=>m.from===from && (to<0 || m.to===to));
   const title=()=>winner===-1?T.draw:winner?T.lost:T.won;
   function render() {
-    const mine=winner==null && !S.turn, taking=to>=0, b=S.b.slice(), last=S.last;
+    const me=Friends.active?Friends.me():0, mine=winner==null && S.turn===me, taking=to>=0, b=S.b.slice(), last=S.last;
     if (taking) {
-      if (from>=0) b[0]^=1<<from;
-      b[0]|=1<<to;
+      if (from>=0) b[me]^=1<<from;
+      b[me]|=1<<to;
     }
     function side(p) {
-      const n=(S.hand+p)>>1, left=n-(taking && from<0 && !p?1:0);
-      return '<span>'+stone(p)+(p?T.cpu:T.you)+' <b>'+(Mill.count(b[p])+left)+'</b>'+
+      const n=(S.hand+p)>>1, left=n-(taking && from<0 && p===me?1:0);
+      return '<span>'+stone(p)+(Friends.active?Friends.name(p):p?T.cpu:T.you)+' <b>'+(Mill.count(b[p])+left)+'</b>'+
         (S.hand?'<small>'+T.reserve+' '+left+'</small>':'')+'</span>';
     }
     board.firstChild.innerHTML=side(0)+side(1);
     score.innerHTML='<span>'+T.wins+' <b>'+wins[0]+'</b></span><span>'+T.losses+' <b>'+wins[1]+'</b></span>';
-    board.lastChild.textContent=winner!=null?title():!mine?T.thinking:taking?T.take:S.hand?T.place:
+    board.lastChild.textContent=winner!=null?title():!mine?T.thinking:taking?Friends.active?T.friendTake:T.take:S.hand?T.place:
       Mill.flying(S)?T.fly:from>=0?T.land:T.move;
     $('hint').disabled=!mine;
     const starts=new Set(list.map(m=>m.from)), targets=new Set(routes().map(m=>taking?m.take:m.to));
-    const dest=taking?to:from<0?last?.to:null, owner=taking?0:1-S.turn;
+    const dest=taking?to:from<0?last?.to:null, owner=taking?me:1-S.turn;
     let closed=0;
     for (const l of Mill.lines) if (dest!=null && (l&1<<dest) && (l&b[owner])===l) closed|=l;
     grid.innerHTML=points.map(({x,y,label},i)=>{
@@ -211,7 +211,7 @@ if (typeof module!=='undefined') module.exports=Mill;
       const cls=[i===hint?'tip':'',from===i && !taking?'chosen':'',target?(taking?'take':from>=0?'target':''):'',
         closed&bit?'line':i===dest?'recent':'',from<0 && !taking && last?.take===i?'removed':''].join(' ');
       return '<button data-i="'+i+'" style="left:'+x/7.2+'%;top:'+y/7.2+'%" class="'+cls+'" aria-label="'+
-        label+(p<0?'':' '+(p?T.cpu:T.you))+'"'+(target || start?'':' disabled')+'>'+(p<0?'':stone(p))+'</button>';
+        label+(p<0?'':' '+(Friends.active?Friends.name(p):p?T.cpu:T.you))+'"'+(target || start?'':' disabled')+'>'+(p<0?'':stone(p))+'</button>';
     }).join('');
     board.dataset.turn=winner!=null?'end':mine?'me':'cpu';
   }
@@ -232,6 +232,7 @@ if (typeof module!=='undefined') module.exports=Mill;
     else if (S.turn) timer=Computer.schedule(()=>play(Mill.choose(S,level)),650);
   }
   function play(m) {
+    if (Friends.play([m.from,m.to,m.take])) return;
     if (!S.turn) Soli.played();
     S=Mill.after(S,m); from=to=-1; hint=null; update(true);
   }
@@ -241,7 +242,7 @@ if (typeof module!=='undefined') module.exports=Mill;
     const i=+el.dataset.i;
     hint=null;
     if (to>=0) return play(routes().find(m=>m.take===i));
-    if (S.b[0]&1<<i) from=from===i?-1:i;
+    if (S.b[Friends.active?Friends.me():0]&1<<i) from=from===i?-1:i;
     else {
       const m=routes().find(m=>m.to===i);
       if (m.take<0) return play(m);
@@ -297,5 +298,9 @@ if (typeof module!=='undefined') module.exports=Mill;
     try { Soli.store.setItem('solicards-look',JSON.stringify(look)); } catch {}
   };
   $('style').onclick=()=>sty.showModal();
-  if (S) update(); else fresh();
+  Friends.mount(Mill,rules,s=>{
+    clearTimeout(timer); S=s; list=Mill.moves(S); winner=Mill.result(S);
+    from=to=-1; hint=null; render();
+  },({last:m})=>(m.from<0?'':points[m.from].label+' → ')+points[m.to].label+(m.take<0?'':' × '+points[m.take].label));
+  Friends.solo(()=>{ if (S) update(); else fresh(); });
 })();

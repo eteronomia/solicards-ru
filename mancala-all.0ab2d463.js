@@ -162,18 +162,18 @@ if (typeof module!=='undefined') module.exports=MancalaArt;
       const [x]=MancalaArt.pos(i), tag=i%7===6?'span':'button';
       return '<'+tag+' data-i="'+i+'" class="'+(i>6?'top':'bottom')+'" style="left:'+x/8.4+'%"><b></b></'+tag+'>';
     }).join('')+'<button class="skip" hidden>'+T.skip+'</button>';
-    update();
+    if (Friends.active) render(S.last?.path.at(-1)); else update();
   }
   const title=()=>[T.lost,T.draw,T.won][1+Mancala.result(S)];
   function render(active,hand) {
-    const busy=hand!=null, mine=!busy && !S.end && !S.turn, m=S.last;
+    const busy=hand!=null, mine=!busy && !S.end && (Friends.active?S.turn===Friends.me():!S.turn), m=S.last;
     const turn=S.turn;
     board.dataset.turn=busy?'sow':S.end?'end':mine?'me':'cpu';
     tray.lastChild.hidden=!busy;
     $('hint').disabled=!mine;
-    players.innerHTML='<span>'+T.cpu+' <b>'+pits[13].length+'</b></span><span>'+T.you+' <b>'+pits[6].length+'</b></span>';
+    players.innerHTML='<span>'+(Friends.active?Friends.name(1):T.cpu)+' <b>'+pits[13].length+'</b></span><span>'+(Friends.active?Friends.name(0):T.you)+' <b>'+pits[6].length+'</b></span>';
     $('scoreline').innerHTML='<span>'+T.wins+' <b>'+wins[0]+'</b></span><span>'+T.losses+' <b>'+wins[1]+'</b></span>';
-    message.textContent=busy?T.sowing+' '+hand:S.end?title():m?.extra?T.extra[turn]:
+    message.textContent=Friends.active?(m?.extra?T.extra[0]:T.tap):busy?T.sowing+' '+hand:S.end?title():m?.extra?T.extra[turn]:
       m?.take?T.capture[1-turn].replace('{}',m.take)+' · '+(mine?T.turn:T.thinking):mine?T.tap:T.thinking;
     pits.forEach((ids,i)=>{
       const pit=tray.querySelector('[data-pit="'+i+'"]'), btn=tray.children[i+1], n=ids.length;
@@ -182,11 +182,11 @@ if (typeof module!=='undefined') module.exports=MancalaArt;
       }
       pit.dataset.n=n;
       pit.classList.toggle('lit',i===active || hint===i);
-      pit.classList.toggle('dim',i%7!==6 && !(mine && i<6 && n) && i!==active);
+      pit.classList.toggle('dim',i%7!==6 && !(mine && Math.floor(i/7)===turn && n) && i!==active);
       btn.firstChild.textContent=n;
       if (i%7!==6) {
-        btn.disabled=!(mine && i<6 && n);
-        btn.setAttribute('aria-label',(i<6?T.you:T.cpu)+', '+T.pit+' '+(i%7+1)+', '+n);
+        btn.disabled=!(mine && Math.floor(i/7)===turn && n);
+        btn.setAttribute('aria-label',(Friends.active?Friends.name(i<6?0:1):i<6?T.you:T.cpu)+', '+T.pit+' '+(i%7+1)+', '+n);
       }
     });
   }
@@ -208,6 +208,7 @@ if (typeof module!=='undefined') module.exports=MancalaArt;
     else if (keyboard) tray.querySelector('[data-i]:enabled').focus({preventScroll:true});
   }
   function play(i) {
+    if (Friends.play(i)) return;
     clearTimeout(timer);
     if (!S.turn) Soli.played();
     hint=null;
@@ -291,5 +292,8 @@ if (typeof module!=='undefined') module.exports=MancalaArt;
     try { Soli.store.setItem('solicards-look',JSON.stringify(look)); } catch {}
   };
   $('style').onclick=()=>sty.showModal();
-  if (S) setup(); else fresh();
+  Friends.mount(Mancala,rules,s=>{
+    clearTimeout(timer); S=s; pits=MancalaArt.deal(S.b); hint=null; setup();
+  },(s,i)=>(Math.floor(i/7)+1)+' · '+T.pit+' '+(i%7+1),['1','2']);
+  Friends.solo(()=>{ if (S) setup(); else fresh(); });
 })();
