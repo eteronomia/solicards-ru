@@ -67,7 +67,7 @@
 #finish:not([hidden],:empty),#analysis:not(:empty) { display:grid; gap:9px }
 #finish table { width:100%; font-size:14px; text-align:center; border-collapse:collapse; overflow-wrap:anywhere }
 #finish th { text-align:left; font-weight:550 }
-#finish td { padding:4px 0; width:11% }
+#finish td { padding:4px 0; width:10% }
 #finish tr:first-child { border-bottom:1px solid var(--color-rule); font-weight:750 }
 #finish .current,#analysis [aria-pressed=true] { background:#eddfc5; color:var(--color-accent); font-weight:700 }
 .chess[data-turn=end] .ch-tools #undo { display:none }
@@ -78,3 +78,6 @@
   #record { min-height:0; max-height:124px }
   .desk:has(.chess) .felt { padding-inline:9px }
 }
+.ch-credit { text-align:center; font-size:14px; margin:14px 10px; color:var(--color-ink-2) }
+#ch-note { font-size:15px }
+#ch-note:empty { display:none }
