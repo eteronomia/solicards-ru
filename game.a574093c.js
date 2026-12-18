@@ -91,14 +91,21 @@ function solitaire(cfg, level) {
     try { localStorage.setItem('solicards-me', JSON.stringify(me)); } catch {}
   }
   const seeded = (t) => { let h = 1779033703; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 3432918353) >>> 0; return () => { h = (h + 0x6D2B79F5) >>> 0; let x = Math.imul(h ^ (h >>> 15), 1 | h); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return (x ^ (x >>> 14)) >>> 0; }; };
-  function deal(on) { // with a date: the same game for everyone that day
+  function reset() {
     clearTimeout(busy);
     hints.changed();
     document.getElementById('trail')?.remove(); els.forEach((e) => { e.style.visibility = ''; });
     grab = null; clearTimeout(autoTimer);
+    clearInterval(timer); timer = busy = 0;
+    $('won').hidden = true;
+    els.forEach(e => e.getAnimations().forEach(a => a.cancel()));
+  }
+  function deal(on) {
+    reset();
     bank();
     const previous = day;
     day = typeof on === 'string' ? on : '';
+    games.select(day);
     // A saved level can change both the shuffle and the rules. Keep today's deal fixed per page.
     if (day === Soli.dealDate()) opt = cfg.opt || 1;
     else if (previous && !day) opt = preferred;
@@ -127,8 +134,8 @@ function solitaire(cfg, level) {
     P.turns = []; P.jok = opt === 3 ? [1, 1, 1] : [];
     } while (!(fair = solvable(rnd)) && (regional || (++tries < (sure() ? 2000 : day ? 5 : 16) && (sure() || day || performance.now() - t0 < 450))));
     calendar.show(day); banked = false; board.dataset.fair = fair;
-    past = []; moves = 0; sec = 0; won = false; busy = 0; clearInterval(timer); timer = 0; $('won').hidden = true;
-    els.forEach((e) => { e.getAnimations().forEach((a) => a.cancel()); }); faces(); layout(); save(); draw(); dealIn();
+    past = []; moves = sec = 0; won = false;
+    faces(); layout(); save(); draw(); dealIn();
   }
   // Games where every deal can be won: a full search looks for a way to win, and only a deal that has one is kept (15 Dec 2026).
   const sure = () => GRID || G === 'golf' || G === 'scorpion' || (G === 'yukon' && opt === 3);
@@ -311,7 +318,7 @@ function solitaire(cfg, level) {
     }
   }
   const snap = () => { past.push(JSON.stringify(P)); if (past.length > 400) past.shift(); };
-  const save = () => { try { localStorage.setItem(KEY, won ? '' : JSON.stringify({ P, moves, sec, opt, day })); } catch { /* private window */ } };
+  const save = () => games.save(won ? null : { P, moves, sec, opt, day, past });
   function tick() { if (!timer) timer = setInterval(() => { if (!document.hidden && !won) { sec++; stats(); if (sec % 5 === 0) save(); } }, 1000); }
   const clock = () => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   function stats() { const all = me.pts + (banked ? 0 : score()); $('pts').textContent = all.toLocaleString(document.documentElement.lang); $('lvl').textContent = 1 + Math.floor(all / 1000); hints.count(P.jok?.length); $('moves').textContent = moves; $('time').textContent = clock(); $('undo').disabled = !past.length || won; }
@@ -347,6 +354,8 @@ function solitaire(cfg, level) {
     const a = P[p], i = a.length - 13;
     if (!RUNS || i < 0 || r(a[i]) !== 13 || !strict(a.slice(i))) return;
     P[FND.find((f) => !P[f].length)].push(...a.splice(i)); flip(p);
+    // Scorpion can uncover another complete suit directly underneath this one.
+    finish(p);
   }
   function put(from, i, to) {
     if (more) return more.put(P, [from, i, to]);
@@ -397,11 +406,34 @@ function solitaire(cfg, level) {
     } else if (LADDER) P.waste.push(-P.stock.pop());
     else { TAB.forEach((t) => { if (P.stock.length) P[t].push(-P.stock.pop()); }); TAB.forEach(finish); }
   }
+  function refuse(p, i, to, blocked = false) {
+    if (!p || p[0] === 'f' || p === 'out') return;
+    const { covered, suited, alternate, king, space, pair, adjacent } = cfg.refusals;
+    const a = P[p].slice(i), c = a[0], column = to?.[0] === 't';
+    let line;
+    if (G === 'clock') line = blocked ? 'Play the face-up card on the active pile.' : 'Move the card to its matching hour.';
+    else if (G === 'addiction') line = r(c) === 2 ? 'Put a two in the first space of a row.' : 'Fill a gap with the next card of the same suit.';
+    else if (LADDER && (!blocked || p === 'waste')) line = opt === 3 && r(top('waste')) === 13 ? cfg.refusals.stop : adjacent;
+    else if (blocked && (GRID || G === 'golf' || c < 0 || p === 'waste' || p === 'reserve')) line = covered;
+    else if (G === 'pyramid') line = pair;
+    else if (G === 'crescent') line = blocked ? 'Move just the top card.' : 'Move up or down one rank in the same suit.';
+    else if (blocked && (G === 'fortythieves' && opt === 3 || regional && opt > 1)) line = cfg.refusals.single;
+    else if (blocked && G === 'canfield' && i) line = 'Move the whole column or just its top card.';
+    else if (G === 'freecell' && !blocked && a.length > (column ? room(to) : room())) line = space;
+    else if (G === 'eightoff' && !blocked && a.length > 1 + CELL.filter((x,k) => !P[x].length && (opt < 3 || k < 7)).length) line = space;
+    else if (column && !P[to].length && r(c) !== KING &&
+      (['klondike','doubleklondike','scorpion','yukon','russian'].includes(G) || G === 'eightoff' && opt > 1)) line = king;
+    else if (G === 'spider') line = blocked && opt > 1 ? cfg.refusals.group : cfg.refusals.lower;
+    else if (!to || column) line = ['scorpion','russian','fortythieves','eightoff'].includes(G) || G === 'yukon' && opt === 3 ? suited : alternate;
+    if (line) $('hint-message').textContent = line;
+  }
   function stock() {
     if (won || busy || grab) return;
     if (available()) { snap(); turnStock(); after(['stock']); }
-    else if (G === 'spider' && P.stock.length) flash(TAB.filter((t) => !P[t].length).map((g) => board.querySelector('[data-p="' + g + '"]')));
-    else if (P.waste?.length && opt === 3 && !P.stock.length) flash([board.querySelector('[data-p="stock"]')]);
+    else if (G === 'spider' && P.stock.length) {
+      $('hint-message').textContent = cfg.refusals.fill;
+      flash(TAB.filter((t) => !P[t].length).map((g) => board.querySelector('[data-p="' + g + '"]')));
+    } else if (P.waste?.length && opt === 3 && !P.stock.length) flash([board.querySelector('[data-p="stock"]')]);
   }
   /** Where a tapped card would like to go: up to its suit first, then the best column, then a free cell. */
   function best(a, from, i) {
@@ -621,7 +653,7 @@ function solitaire(cfg, level) {
     if (!e) { if (slot?.dataset.p === 'stock') stock(); return; }
     const p = e.dataset.p, i = Number(e.dataset.i);
     if (p === 'stock') return stock();
-    const a = run(p, i); if (!a) return;
+    const a = run(p, i); if (!a) return refuse(p, i, null, true);
     ev.preventDefault();
     grab = { pointer: ev.pointerId, a, p, i, x: ev.clientX, y: ev.clientY, on: false, at: a.map((c) => new DOMMatrix(getComputedStyle(els[id(c)]).transform)) };
   });
@@ -636,7 +668,12 @@ function solitaire(cfg, level) {
     if (!grab || grab.pointer !== ev.pointerId) return;
     const g = grab; grab = null;
     g.a.forEach((c) => els[id(c)].classList.remove('drag'));
-    if (!g.on) { const to = shown && shown[0] === g.p && shown[1] === g.i ? shown[2] : best(g.a, g.p, g.i); if (to) move(g.p, g.i, to); else flash(g.a.map((c) => els[id(c)])); return; }
+    if (!g.on) {
+      const to = shown && shown[0] === g.p && shown[1] === g.i ? shown[2] : best(g.a, g.p, g.i);
+      if (to) move(g.p, g.i, to);
+      else { refuse(g.p,g.i); flash(g.a.map(c => els[id(c)])); }
+      return;
+    }
     const x = g.at[0].e + ev.clientX - g.x, y = g.at[0].f + ev.clientY - g.y; let to = null, most = geo.cw * geo.ch * 0.08;
     for (const p of ALL) {
       if (!can(g.a, p, g.p)) continue;
@@ -644,7 +681,12 @@ function solitaire(cfg, level) {
       const over = Math.max(0, geo.cw - Math.abs(m.e - x)) * Math.max(0, geo.ch * 1.3 - Math.abs(m.f - y));
       if (over > most) { most = over; to = p; }
     }
-    if (to) move(g.p, g.i, to); else draw();
+    if (to) move(g.p, g.i, to);
+    else {
+      draw();
+      const target = document.elementsFromPoint(ev.clientX,ev.clientY).find(e => e.dataset.p && e.dataset.p !== g.p);
+      if (target) refuse(g.p,g.i,target.dataset.p);
+    }
   }
   addEventListener('pointerup', drop); addEventListener('pointercancel', (ev) => { if (grab?.pointer === ev.pointerId) { grab.a.forEach((c) => els[id(c)].classList.remove('drag')); grab = null; draw(); } });
 
@@ -655,12 +697,34 @@ function solitaire(cfg, level) {
   if (regional?.length > 1) sty.insertAdjacentHTML('beforeend', `<select id="pack" aria-label="Mazzo">${regional.map((d) => `<option value="${d.id}">${d.name}</option>`).join('')}</select>`);
   $('style').onclick = () => sty.showModal();
 
-  const calendar = Soli.daily(T, me.days, dailyKey, deal, cfg.key || G, () => moves && !won);
+  const games = Soli.games(KEY, T, openGame);
+  const calendar = Soli.daily(T, me.days, dailyKey, openGame, cfg.key || G, () => !won && moves, games);
+  function openGame(date) {
+    const playing = !!P.turns;
+    if (playing && !won) save();
+    const saved = games.select(date);
+    if (playing && !!date !== !!day) banked = true; // Pausing earns no points.
+    if ((!playing || day !== date) && saved?.P && ALL.every(p => Array.isArray(saved.P[p]))) {
+      reset();
+      try {
+        ({ P, moves, sec, opt, day = '', past = [] } = saved);
+        won = banked = false;
+        calendar.show(day);
+        if (pick) pick.value = String(opt);
+        if (extra) more = rules(opt);
+        layout(); TAB.forEach(finish); faces(); draw(); save();
+        if (moves && (G !== 'clock' || P.active)) { tick(); check(); }
+        return;
+      } catch { moves = 0; }
+    }
+    deal(date);
+  }
   // ---------- start ----------
   ALL.forEach((p) => { const e = document.createElement('div'); e.className = `slot slot--${p[0] === 's' ? 'stock' : p[0]}`; e.dataset.p = p; board.append(e); });
   els = Array.from({ length: N }, () => { const e = document.createElement('div'); board.append(e); return e; });
   if ($('turn')) $('turn').onclick = stock;
-  $('new').onclick = () => calendar.askNew(deal); $('again').onclick = deal; $('undo').onclick = undo;
+  const ordinary = () => day ? openGame('') : deal();
+  $('new').onclick = () => calendar.askNew(ordinary); $('again').onclick = ordinary; $('undo').onclick = undo;
   const pick = $('opt');
   if (pick) {
     pick.value = String(opt);
@@ -669,11 +733,11 @@ function solitaire(cfg, level) {
       const level = Number(pick.value), label = pick.selectedOptions[0].textContent;
       pick.value = String(opt);
       calendar.askNew(() => {
-        bank();
+        if (day) { if (!won) save(); banked = true; } else bank();
         preferred = opt = level;
         try { localStorage.setItem(`${KEY}-opt`, opt); } catch { /* private window */ }
         deal();
-      }, label);
+      }, label, true);
     };
   }
   addEventListener('keydown', (ev) => { if ((ev.ctrlKey || ev.metaKey) && ev.key === 'z') { ev.preventDefault(); undo(); } });
@@ -686,23 +750,7 @@ function solitaire(cfg, level) {
       try { localStorage.setItem(deckKey, pack.id); } catch {} dress(); faces(); layout(); draw();
     };
   } else deck.src = getComputedStyle(document.documentElement).getPropertyValue('--deck').replace(/^\s*url\(["']?|["']?\)\s*$/g, '');
-  let saved;
-  try { saved = JSON.parse(localStorage.getItem(KEY)); } catch {}
-  const dailyLink = new URLSearchParams(location.search).has('daily');
-  const startFresh = () => dailyLink ? calendar.today() : deal();
-  if (saved?.P && (!dailyLink || saved.day === Soli.dealDate()) && ALL.every((p) => Array.isArray(saved.P[p]))) {
-    try {
-      ({ P, moves, sec, opt, day = '' } = saved);
-      calendar.show(day);
-      if (pick) pick.value = String(opt);
-      if (extra) more = rules(opt);
-      layout(); TAB.forEach(finish); faces(); draw();
-      if (moves && (G !== 'clock' || P.active)) { tick(); check(); }
-    } catch {
-      moves = 0; // Do not bank a position that could not be restored.
-      startFresh();
-    }
-  } else startFresh();
+  openGame(games.initial);
   requestAnimationFrame(() => requestAnimationFrame(() => board.classList.add('ready')));
 }
 if (typeof document !== 'undefined') solitaire(JSON.parse(document.getElementById('cfg').textContent));

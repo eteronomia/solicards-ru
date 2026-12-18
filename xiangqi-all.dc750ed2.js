@@ -272,7 +272,7 @@ if (typeof module !== 'undefined') module.exports = Xiangqi;
     clearTimeout(timer); picked=hint=-1;
     write(KEY,{S,me,wins}); render();
     if (S.result) timer=setTimeout(finish,1100);
-    else if (!mine()) timer=setTimeout(() => play(X.choose(S,level)),matchMedia('(prefers-reduced-motion: reduce)').matches ? 140 : 630);
+    else if (!mine()) timer=Computer.schedule(() => play(X.choose(S,level)),matchMedia('(prefers-reduced-motion: reduce)').matches ? 140 : 630);
   }
   function play(m) {
     const human = mine();
@@ -290,7 +290,8 @@ if (typeof module !== 'undefined') module.exports = Xiangqi;
     else if (picked>=0) play(100*picked+i);
   };
   $('hint').onclick=() => { const m=X.choose(S,3); picked=X.from(m); hint=X.to(m); render(T.hint); };
-  function fresh() { S=X.start(); me=rules.first; $('end').hidden=true; board.closest('.desk').inert=false; update(); }
+  function fresh() {
+    Computer.reset(); S=X.start(); me=rules.first; $('end').hidden=true; board.closest('.desk').inert=false; update(); }
   $('new').onclick=() => { if (!S.last || S.result || confirm(T.sure)) fresh(); };
   $('endgo').onclick=fresh;
   $('opt').value=level;

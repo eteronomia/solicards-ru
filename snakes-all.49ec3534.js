@@ -110,6 +110,7 @@ if(typeof module!=='undefined') module.exports=Snakes;
     find('players').innerHTML=b.map((n,i)=>'<span class="'+(p===i?'on':'')+'">'+token(i)+label(i)+' <b>'+n+'</b></span>').join('');
     const button=$('roll'), action=moving?T.skip:cpu()?T.auto:S.wait[p]?T.waitSix:S.sixes?T.againRoll:T.roll;
     button.disabled=!moving && (cpu()||S.over);
+    board.dataset.turn = !moving && !cpu() && !S.over ? 'me' : '';
     button.innerHTML='<span class="'+(moving?'spin':'')+'">'+[...dots].map(x=>'<i style="grid-area:'+Math.ceil(x/3)+'/'+((x-1)%3+1)+'"></i>').join('')+'</span>';
     button.setAttribute('aria-label',action+' '+d);
     const note=m?.note, jump=note==='snake'||note==='ladder';
@@ -130,7 +131,7 @@ if(typeof module!=='undefined') module.exports=Snakes;
   function ready() {
     clearTimeout(timer); moving=false; paint();
     if(S.over) return finish();
-    if(cpu() && !panel.open && !sty.open) timer=setTimeout(roll,S.last.note?900:500);
+    if(cpu() && !panel.open && !sty.open) timer=Computer.schedule(roll,S.last.note?900:500);
   }
   function roll() {
     if(moving||S.over||panel.open||sty.open) return;
@@ -152,7 +153,8 @@ if(typeof module!=='undefined') module.exports=Snakes;
     timer=setTimeout(walk,m.walk.length?210:400);
   }
   board.onclick=e=>{ if(moving) ready(); else if(!cpu() && e.target.closest('#roll')) roll(); };
-  function fresh(options=S) { S=G.start(options); write(key,S); ready(); }
+  function fresh(options=S) {
+    Computer.reset(); S=G.start(options); write(key,S); ready(); }
   $('new').onclick=()=>{ if(!S.last || confirm(T.sure)) fresh(); };
   $('endgo').onclick=()=>{ $('end').hidden=true; board.closest('.desk').inert=false; fresh(); };
   $('rules').onclick=()=>{

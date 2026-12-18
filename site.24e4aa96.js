@@ -1,3 +1,130 @@
+// Built into the cached site script so even the first open works offline.
+// Read the strip and make the dialog only when someone asks for it.
+function openFinder(trigger, recent, keyboard) {
+  const [search, last, solos, cards, boards, other, empty, close] = JSON.parse(trigger.dataset.words);
+  const aliases = {
+    klondike:'solitaire|solitario|patience|pasjans|косынка', mines:'minesweeper|buscaminas|campo minato|démineur',
+    ludo:'parchís|parcheesi|pachisi|mensch ärgere dich nicht|petits chevaux|chińczyk|kızma birader',
+    gomoku:'tic tac toe|five in a row|caro', reversi:'othello', checkers:'draughts|damas',
+    xiangqi:'chinese chess', star:'chinese checkers', mill:'nine mens morris', mahjong:'mah jongg',
+    freecell:'carta blanca', koikoi:'hanafuda', yatzy:'yahtzee|generala', basic:'rummy', gin:'gin rummy'
+  };
+  const fold = s => s.toLowerCase().normalize('NFKD').replace(/\p{Diacritic}/gu,'')
+    .replace(/ł/g,'l').replace(/ı/g,'i').replace(/ß/g,'ss').replace(/[^\p{L}\p{N}\p{M}]/gu,'');
+  const board = ['backgammon','checkers','gomoku','ludo','mancala','mill','reversi','snakes','star','xiangqi'];
+  const rest = ['domino','mexicantrain','mines','okey','remiro','yatzy'];
+  const games = new Map();
+  for (const a of trigger.nextElementSibling.querySelectorAll('a')) {
+    const id = a.dataset.game;
+    const group = board.includes(id) ? boards : rest.includes(id) ? other : a.dataset.cards ? cards : solos;
+    games.set(id, {id, group, url:a.pathname, name:a.textContent, pair:a.dataset.cards});
+  }
+  for (const [id,url,name] of JSON.parse(trigger.dataset.variants)) games.set(id,{id,url,name,group:solos});
+
+  // Tiny card fans use each game's ranks and suits, without fetching deck sheets.
+  const pairs = {
+    klondike:[12,1,11,0], spider:[12,0,11,0], freecell:[0,1,0,0], pyramid:[9,1,2,0],
+    tripeaks:[4,2,5,1], golf:[12,1,0,2], yukon:[8,1,2,2], scorpion:[7,0,11,1],
+    crescent:[12,2,0,1], addiction:[1,3,2,3], fortythieves:[3,0,2,0], canfield:[5,1,4,0],
+    russian:[9,3,8,3], eightoff:[7,1,6,1], clock:[11,2,12,3], doubleklondike:[0,1,0,1],
+    spider2:[12,0,11,1], spider4:[12,2,11,3], klondike3:[10,0,9,1], pyramid40:[6,3,5,2], klondike40:[0,3,6,0]
+  };
+  const symbols = {mahjong:'中', mines:'⚑', yatzy:'⚄', okey:'12', remiro:'13', koikoi:'花',
+    checkers:'⛀', gomoku:'×○', xiangqi:'帥', reversi:'◐', backgammon:'▼▲', ludo:'⚄',
+    mill:'⊞', mancala:'⠿', snakes:'⚂', star:'✡', domino:'⚃', mexicantrain:'⚃'};
+  function picture({id,pair}) {
+    const icon = document.createElement('span');
+    icon.setAttribute('aria-hidden','true');
+    icon.dir = 'ltr';
+    if (symbols[id]) {
+      icon.textContent = symbols[id];
+      if (['backgammon','ludo','mill','mancala','snakes','star','domino','mexicantrain'].includes(id)) {
+        const img = new Image();
+        img.alt = '';
+        img.onload = () => icon.replaceChildren(img);
+        img.src = '/img/' + id + '.svg' + (id === 'mill' ? '#sample' : '');
+      }
+    } else {
+      const p = pair ? pair.split(',').map(Number) : pairs[id] || [0,0,12,1];
+      for (const i of [0,2]) {
+        const face = document.createElement('i'), suit = p[i+1] || 0;
+        face.textContent = (['A',2,3,4,5,6,7,8,9,10,'J','Q','K'][p[i]] || 'A') + '\n' + '♠♥♣♦'[suit % 4] + '\uFE0E';
+        if (suit % 2) face.style.color = 'var(--color-red)';
+        icon.append(face);
+      }
+    }
+    return icon;
+  }
+  const dialog = document.createElement('dialog');
+  dialog.id = 'finder';
+  dialog.setAttribute('aria-label',trigger.textContent);
+  dialog.innerHTML = '<div><input type="search" autocomplete="off" enterkeyhint="search"><button type="button">×</button></div><div class="find-list"></div><output></output>';
+  const input = dialog.querySelector('input'), exit = dialog.querySelector('button');
+  const list = dialog.querySelector('.find-list'), status = dialog.querySelector('output');
+  input.placeholder = search;
+  input.setAttribute('aria-label',search);
+  exit.setAttribute('aria-label',close);
+  // Don't cover the list with the phone keyboard when browsing by touch.
+  (keyboard ? input : exit).autofocus = true;
+  const groups = new Map();
+  for (const label of [last,solos,cards,boards,other]) {
+    const section = document.createElement('section'), heading = document.createElement('h2');
+    heading.textContent = label;
+    section.append(heading);
+    list.append(section);
+    groups.set(label,section);
+  }
+  const latest = recent.map(id => games.get(id)).filter(Boolean);
+  for (const game of new Set([...latest,...games.values()])) {
+    const {id,url,name,group} = game, link = document.createElement('a');
+    link.href = url;
+    if (id === trigger.dataset.current) link.setAttribute('aria-current','page');
+    link.append(picture(game),name);
+    groups.get(latest.includes(game) ? last : group).append(link);
+    game.link = link;
+    game.keys = [name,id,url.split('/').at(-2),...(aliases[id] || '').split('|')].map(fold);
+  }
+  function filter() {
+    const q = fold(input.value);
+    let count = 0;
+    for (const {link,keys} of games.values()) {
+      link.hidden = !keys.some(s => s.includes(q));
+      if (!link.hidden) count++;
+    }
+    for (const section of groups.values()) section.hidden = !section.querySelector('a:not([hidden])');
+    list.scrollTop = 0;
+    status.textContent = !count ? empty : q ? search + ' · ' + count.toLocaleString(document.documentElement.lang) : '';
+    status.classList.toggle('found',!!count);
+  }
+  input.oninput = filter;
+  filter();
+  document.body.append(dialog);
+  const dismiss = () => dialog.close();
+  const resize = () => { if (!trigger.offsetWidth) dialog.close(); };
+  exit.onclick = dismiss;
+  dialog.onkeydown = e => {
+    e.stopPropagation(); // Game shortcuts, including Undo, belong to the table.
+    if (e.key === 'Escape') { e.preventDefault(); dialog.close(); }
+  };
+  dialog.onclick = e => {
+    const link = e.target.closest('a');
+    if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    // Replace the dialog's entry so Back from a game returns to the original page.
+    e.preventDefault();
+    location.replace(link.href);
+  };
+  dialog.onclose = () => {
+    removeEventListener('popstate',dismiss);
+    removeEventListener('resize',resize);
+    dialog.remove();
+    (trigger.offsetWidth ? trigger : document.querySelector('.brand')).focus({preventScroll:true});
+    if (history.state?.finder) history.back();
+  };
+  history.pushState({finder:true},'');
+  addEventListener('popstate',dismiss);
+  addEventListener('resize',resize);
+  dialog.showModal();
+}
 // Frames play in memory, even when the browser blocks third-party storage.
 const Soli = (() => {
   const embed = document.body.classList.contains('embed'), lang = document.documentElement.lang;
@@ -177,12 +304,71 @@ const Soli = (() => {
     }
     return show;
   }
-  function daily(T, daysWon, dailyKey, start, game, playing) {
+  // The original key still holds the visible game. Park it before replacing it,
+  // including when a shared link is the first visit after an upgrade.
+  function games(key, T, open) {
+    const read = suffix => { try { return JSON.parse(store.getItem(key + suffix)); } catch {} };
+    const dateOf = s => s?.day || s?.date || '';
+    const valid = s => !!(s?.P || s?.seen);
+    const active = read('');
+    const slots = { regular: read('-regular'), daily: read('-daily') };
+    const slot = date => date ? 'daily' : 'regular';
+    const linked = new URLSearchParams(location.search).has('daily');
+    const formatDate = date => new Date(date + 'T12:00:00').toLocaleDateString(lang);
+    const started = s => !!(s?.moves || s?.board || s?.seen?.includes(2));
+    // A shared link or a tap from the regular table can replace an older daily save.
+    function allowToday() {
+      const previous = dateOf(slots.daily);
+      return !started(slots.daily) || previous === dealDate() ||
+        confirm(T.gameName + ' · ' + formatDate(previous) + '\n' + T.sure);
+    }
+    let current = dateOf(active);
+    let unparked = valid(active) ? slot(current) : null;
+    const buttons = ['daily-line','again'].map(id => {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'resume-game'; button.hidden = true;
+      document.getElementById(id).after(button);
+      button.onclick = () => open(dateOf(other()));
+      return button;
+    });
+    function other() { return slots[current ? 'regular' : 'daily']; }
+    function select(date) {
+      current = date;
+      const waiting = other(), pausedDate = dateOf(waiting);
+      const label = !pausedDate ? T.resume : pausedDate === dealDate() ? T.resumeDay : T.resume + ' · ' + formatDate(pausedDate);
+      for (const b of buttons) {
+        b.hidden = !valid(waiting);
+        b.textContent = label;
+      }
+      const s = slots[slot(date)];
+      if (valid(s) && dateOf(s) === date) return s;
+    }
+    function save(value) {
+      const name = slot(current);
+      slots[name] = valid(value) ? value : null;
+      // A long undo history can fill a small browser store. Keep the position
+      // even if the history has to stay in memory until the next reload.
+      function write(state) {
+        const json = JSON.stringify(state);
+        store.setItem(key + '-' + name, slots[name] ? json : 'null');
+        if (unparked === name) unparked = null;
+        // Never overwrite the original if its separate copy did not fit.
+        if (!unparked) store.setItem(key, state ? json : '');
+      }
+      try { write(value); }
+      catch { if (value?.past) try { write({ ...value, past: [] }); } catch {} }
+    }
+    // Migrate old single-slot saves before a ?daily visit can replace them.
+    if (valid(active)) save(active);
+    const initial = linked && allowToday() ? dealDate() : dateOf(valid(active) ? active : slots.regular || slots.daily);
+    return { select, save, initial, active, allowToday, date: () => current, waiting: () => started(other()) };
+  }
+  function daily(T, daysWon, dailyKey, start, game, playing, games) {
     const show = challenge(T, game);
     const $ = id => document.getElementById(id);
     const cal = $('cal'), two = (n) => String(n).padStart(2, '0');
-    function askNew(next, choice = '') {
-      if (!playing()) return next();
+    function askNew(next, choice = '', changingLevel = false) {
+      if (!playing() && !(changingLevel && games.date() && games.waiting())) return next();
       const box = document.createElement('dialog');
       box.className = 'sure';
       box.setAttribute('aria-labelledby', 'game-choice game-warning');
@@ -217,7 +403,7 @@ const Soli = (() => {
       askNew(() => start(day), new Date(day + 'T12:00:00').toLocaleDateString(lang, { dateStyle:'long' }));
     };
     const today = () => start(dealDate());
-    $('day').onclick = () => askNew(today, T.daily);
+    $('day').onclick = () => games.date() ? askNew(today, T.daily) : games.allowToday() && today();
     $('other').onclick = () => calendar(0);
     $('past').onclick = () => calendar(0);
     return {
@@ -250,8 +436,24 @@ const Soli = (() => {
     box.lastElementChild.onclick = () => { box.hidden = true; };
     addEventListener('keydown',(e) => { if (e.key === 'Escape') box.hidden = true; });
   }
+  const finder = document.querySelector('.find-games');
+  function recent() {
+    try {
+      const ids = JSON.parse(store.getItem('solicards-recent'));
+      if (Array.isArray(ids)) return ids.slice(0,4);
+    } catch {}
+    return [];
+  }
+  if (finder) finder.onclick = e => openFinder(finder, recent(), !e.detail);
   function played() {
     if (embed) return;
+    const game = finder?.dataset.current;
+    if (game) {
+      const ids = recent();
+      if (ids[0] !== game) try {
+        store.setItem('solicards-recent', JSON.stringify([game,...ids.filter(id => id !== game).slice(0,3)]));
+      } catch {}
+    }
     const today = date(); if (today === last) return;
     const h = history(); h.days ||= [];
     if (!h.days.includes(today)) {
@@ -273,5 +475,5 @@ const Soli = (() => {
       }).catch(() => {});
     }
   }
-  return { store, height, played, week, daily, dealDate, challenge };
+  return { store, height, played, week, games, daily, dealDate, challenge };
 })();

@@ -2959,7 +2959,7 @@ if (typeof module === 'object') module.exports = Rummy;
     clearTimeout(timer);
     if (S.result) return finish();
     if (!gin && !canasta && mine() && S.phase === 'draw') timer = setTimeout(() => tell(R.canTake(S) ? T.drawBoth : T.drawStock), quiet ? 80 : shared ? ms : 720);
-    if (!mine()) timer = setTimeout(() => move(R.choose(S, level)), quiet || !S.active.includes(0) ? 80 : ms);
+    if (!mine()) timer = Computer.schedule(() => move(R.choose(S, level)), quiet || !S.active.includes(0) ? 80 : ms);
   }
   function move(a) {
     const pots = S.pots?.length, waiting = S.waiting?.[0].length;
@@ -3024,6 +3024,7 @@ if (typeof module === 'object') module.exports = Rummy;
     next(a.type === 'discard' ? 350 : 540);
   }
   function deal(freshMatch) {
+    Computer.reset();
     S = freshMatch ? R.start(rules) : R.start(S.o, S);
     knocking = false; drag = null; picked = []; drawn = shared ? [] : -1; fresh = []; sort(); save(); render(); next();
   }

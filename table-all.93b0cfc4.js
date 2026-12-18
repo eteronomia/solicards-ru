@@ -2915,8 +2915,9 @@ function deckView(cfg) {
   const SEAT = [T.you, T.left, TEAMS ? T.partner : T.top, T.right];
   let S = null, level = Number(localStorage.getItem(`${KEY}-opt`)) || 2, totals = [0, 0, 0, 0], bags = [0, 0], handNo = 0, dealer = 0, wins = [0, 0], busy = true, gen = 0, geo = {}, picks = [], last = new Map(), lastHand = null;
   let sheet = [];
-  const STOP = {}, wait = (ms) => new Promise((ok) => setTimeout(ok, quiet && ms !== 1350 ? Math.min(ms, 120) : ms));
+  const STOP = {}, wait = (ms) => new Promise((ok) => setTimeout(ok, Computer.delay(quiet && ms !== 1350 ? Math.min(ms, 120) : ms)));
   async function hold(ms) { const g = gen; await wait(ms); if (g !== gen) throw STOP; }
+  async function think(ms) { await hold(ms); Computer.begin(); }
   async function run(f) { try { await f(); } catch (x) { if (x !== STOP) throw x; } }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ S, totals, bags, handNo, dealer, wins, carry, sheet: FAMILY || TR ? sheet : undefined })); } catch { /* private window */ } };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -3350,7 +3351,7 @@ function deckView(cfg) {
       const labels=choices.map(t=>t===-1 ? T.healthy : t===-2 ? T.wedding : T.solos[t]);
       b=choices[await ask(S.forced ? T.forced : T.ask,labels,choices)];
     } else {
-      await hold(280); b=R.chooseBid(S,p,level);
+      await think(280); b=R.chooseBid(S,p,level);
     }
     R.bid(S,p,b); save(); render();
   }
@@ -3390,7 +3391,7 @@ function deckView(cfg) {
     const p = S.turn;
     busy = !!p; render();
     let b;
-    if (p) { await hold(500); b = R.chooseBid(S,p,level); }
+    if (p) { await think(500); b = R.chooseBid(S,p,level); }
     else {
       const bids = [0,...Array.from({length:R.limit(S.hand[0])},(_,i) => i+1).filter(n => n > S.high)];
       const i = await ask(T.bidAsk,bids.map(n => n || T.pass),bids);
@@ -3442,7 +3443,7 @@ function deckView(cfg) {
     busy = true; render();
     const p = S.turn, legal = R.options(S), stage = S.stage, old = S.dealer;
     let b;
-    if (p) { await hold(650); b = R.chooseTrump(S,p,level,totals); }
+    if (p) { await think(650); b = R.chooseTrump(S,p,level,totals); }
     else {
       const list = stage === 'suit' ? [0,1,2,3] : stage === 'raise' ? legal : ['hokom','sun','ashkal','pass'];
       const title = stage === 'suit' ? T.suit : stage === 'raise' ? T.raiseAsk : T.rounds[S.round];
@@ -3570,9 +3571,9 @@ function deckView(cfg) {
     if (phase === 'meld') R.begin(S,!!await pinAsk());
     else if (phase === 'exchange') {
       if (!p) { busy = false; render(); return false; }
-      await hold(700); R.pass(S,R.choosePass(S,p,level));
+      await think(700); R.pass(S,R.choosePass(S,p,level));
     } else {
-      if (p) await hold(620);
+      if (p) await think(620);
       const v = p ? R.chooseBid(S,p,level) : await pinAsk();
       if (phase === 'auction') R.bid(S,p,v); else R.name(S,v);
     }
@@ -3727,7 +3728,7 @@ function deckView(cfg) {
     if (BG) {
       const bids = [...R.contracts, S.factor > 1 ? 7 : 6, -1];
       if (!p) suit = bids[await ask(T.ask, bids.map(bidName), bids, choices)];
-      else { await hold(600); suit = R.chooseTrump(S, p, level); }
+      else { await think(600); suit = R.chooseTrump(S, p, level); }
       const redeal = S.passes === 3 && suit < 0;
       R.take(S, suit); dealer = S.dealer; save(); render();
       if (redeal) { await announce(0, T.againDeal); await dealAnim(); }
@@ -3738,7 +3739,7 @@ function deckView(cfg) {
       const prompt = FR ? (first ? T.ask : T.second) : (choices.includes(-1) ? T.ask : T.forced);
       suit = choices[await ask(prompt, choices.map((s) => s < 0 ? T.pass : HR ? view.suit(s)+' '+SUIT[s] : first ? T.take : SUIT[s]), choices)];
     } else {
-      await hold(480); suit = R.chooseTrump(S, p, level);
+      await think(480); suit = R.chooseTrump(S, p, level);
       if (suit < 0) await announce(p, T.pass);
     }
     const redeal = S.passes === 7 && suit < 0;
@@ -3789,7 +3790,7 @@ function deckView(cfg) {
   async function trTurn() {
     busy = true; render();
     const p = S.turn, check = S.phase === 'check';
-    if (p) await hold(550);
+    if (p) await think(550);
     const x = p ? R.chooseTrump(S,p,level) : await trAsk(R.options(S));
     R.take(S,x); save(); render();
     if (check && x) { tell(T.cancelDeal); await hold(1200); tell(''); await dealAnim(); }
@@ -3909,6 +3910,7 @@ function deckView(cfg) {
   let carry = 0, matchRules;
   function newMatch() { sheet = []; carry = 0; matchRules = { ...rules }; totals = [0, 0, 0, 0]; bags = [0, 0]; handNo = 0; dealer = CR ? R.seats(rules.players)[Math.floor(Math.random()*rules.players)] : Math.floor(Math.random() * 4); newHand(true); }
   function newHand(fresh = false) {
+    Computer.reset();
     if (box) { box.remove(); box = null; }
     if (CH || JASS) call.textContent = '';
     if (CH) call.classList.remove('weis','notice');
@@ -3948,7 +3950,7 @@ function deckView(cfg) {
   async function chTrump() {
     busy=true; render();
     const p=S.turn, list=R.options(S);
-    if (p) await hold(650);
+    if (p) await think(650);
     const t=p ? R.chooseTrump(S,p,level) : list[await ask(S.pushed ? T.pushed : T.ask,list.map(chName),list)];
     R.take(S,t,totals); save(); render();
     if (t<0) {
@@ -3998,7 +4000,7 @@ function deckView(cfg) {
       if (S.phase === 'discard') {
         busy = !!S.turn; render();
         if (!busy) { tell(T.discard); return; }
-        await hold(650); R.discard(S,...R.chooseDiscard(S,S.turn,level,totals)); save(); render(); continue;
+        await think(650); R.discard(S,...R.chooseDiscard(S,S.turn,level,totals)); save(); render(); continue;
       }
       if (S.phase === 'pass') { busy = false; render(); tell(T.passTip); return; }
       if (S.phase === 'bid') {
@@ -4007,12 +4009,12 @@ function deckView(cfg) {
           const i = await ask(OH && R.bids(S,0).length < n ? T.hook : T.bidAsk, Array.from({ length: n }, (_, k) => (k + lo === 0 && !OH ? T.nil : String(k + lo))));
           busy = true; R.bid(S, 0, i + lo); save(); render(); continue;
         }
-        busy = true; render(); await hold(520); R.bid(S, S.turn, R.chooseBid(S, S.turn, level)); save(); render(); continue;
+        busy = true; render(); await think(520); R.bid(S, S.turn, R.chooseBid(S, S.turn, level)); save(); render(); continue;
       }
       if (S.phase === 'done') return endHand();
       if (S.low && !R.legal(S, S.turn).length) {
         busy = true; render(); const tag = tags[S.turn]; tag.textContent = SEAT[S.turn] + ' · ' + T.pass;
-        await hold(720); R.play(S, S.turn, -1); save(); continue;
+        await think(720); R.play(S, S.turn, -1); save(); continue;
       }
       if (SA && !S.turn && !S.tricks && S.choice == null) {
         const a = R.offer(S,0);
@@ -4020,7 +4022,7 @@ function deckView(cfg) {
       }
       if (BG && !S.turn && !S.tricks && !S.choice) await askMelds();
       if (myTurn()) { busy = false; render(); tell(BY ? '' : TR ? S.turn ? T.playDummy : '' : SA ? saTip() : S.tricks === 0 && !S.trick.length && !S.low ? T.leadTip : ''); return; }
-      busy = true; render(); await hold(S.trick.length ? 520 : 700); await playCard(S.turn, R.choose(S, S.turn, level, totals));
+      busy = true; render(); await think(S.trick.length ? 520 : 700); await playCard(S.turn, R.choose(S, S.turn, level, totals));
     }
   }
   async function playCard(p, c) {

@@ -84,11 +84,19 @@ if (typeof document !== 'undefined') (() => {
   const icon = (id) => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>';
   const phone = matchMedia('(max-width:760px)');
   let f, g, cells, flag, over, tip, order, past, start, clockTimer;
-  const save = () => write('', over ? { level: g.level } : g);
+  const games = Soli.games(key,t,openGame);
+  const save = () => games.save(over ? { level: g.level } : { ...g, past });
+  function openGame(date) {
+    if (g && !over) save();
+    const s = games.select(date);
+    fresh(s?.level ?? (date ? 1 : games.active?.level || 0), date, s);
+  }
   function fresh(level, date = '', saved) {
+    games.select(date);
+    clearInterval(clockTimer); clockTimer = 0;
     f = minefield(level);
     g = saved || { level, date, board: null, seen: Array(f.size).fill(0), sec: 0 };
-    past = []; over = flag = false; tip = null;
+    past = saved?.past || []; over = flag = false; tip = null;
     $('opt').value = level; $('resultBox').close();
     challenge(g.date);
     $('day').setAttribute('aria-pressed', !!g.date);
@@ -97,7 +105,7 @@ if (typeof document !== 'undefined') (() => {
       const e = document.createElement('button'); e.dataset.i = i; e.tabIndex = i ? -1 : 0; return e;
     });
     layout(); draw();
-    if (date && !saved) { play(7 * f.w + 7); past = []; stats(); }
+    if (date && !saved) { play(7 * f.w + 7); past = []; stats(); save(); }
     else save();
   }
   function layout() {
@@ -188,13 +196,14 @@ if (typeof document !== 'undefined') (() => {
     draw(); cells[tip.i].scrollIntoView({ block: 'nearest', inline: 'center' });
   };
   function ask(level, date) {
-    if (over || !g.board || confirm(t.sure)) fresh(level, date);
+    const replacing = !date && g.date ? games.waiting() : !over && (g.board || g.seen.includes(2));
+    if (!replacing || confirm(t.sure)) fresh(level, date);
     else $('opt').value = g.level;
   }
-  $('new').onclick = () => ask(g.level);
+  $('new').onclick = () => g.date ? openGame('') : ask(g.level);
   $('again').onclick = () => fresh(g.level, g.date);
   $('opt').onchange = () => ask(Number($('opt').value));
-  $('day').onclick = () => ask(1, Soli.dealDate());
+  $('day').onclick = () => g.date === Soli.dealDate() ? ask(1, g.date) : games.allowToday() && openGame(Soli.dealDate());
 
   // Native scrolling owns a drag. A cancelled pointer or long press must never also open a tile.
   let press, timer, ignore = false;
@@ -236,7 +245,5 @@ if (typeof document !== 'undefined') (() => {
   }
   document.addEventListener('visibilitychange', () => { syncClock(); if (document.hidden) save(); });
   addEventListener('pagehide', save);
-  const old = read();
-  if (new URLSearchParams(location.search).has('daily') && (!old?.seen || old.date !== Soli.dealDate())) fresh(1, Soli.dealDate());
-  else fresh(old?.level || 0, '', old?.seen && old);
+  openGame(games.initial);
 })();

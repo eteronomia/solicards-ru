@@ -335,6 +335,7 @@ if (typeof module!=='undefined') module.exports=Okey;
   const slot=(id,title,content,enabled=false)=>`<button id="${id}" ${enabled?'':'disabled'}>${content}<span>${title}</span></button>`;
   function render(note) {
     $('hint').disabled=!mine();
+    board.dataset.turn = mine() ? 'me' : '';
     const mode=S.o.mode, draw=mine()&&!playing(), hand=S.hand[0], c=picked[0], one=picked.length===1;
     const show=R.canShow(S,0), open=S.open[0], can=playing() && S.must<0;
     board.classList.toggle('long',!!mode); board.style.setProperty('--cols',cols());
@@ -386,7 +387,7 @@ if (typeof module!=='undefined') module.exports=Okey;
   }
   function next() {
     clearTimeout(timer);
-    if (!S.result && S.turn) timer=setTimeout(()=>drag?next():move(R.choose(S,level)),quiet?18:420);
+    if (!S.result && S.turn) timer=Computer.schedule(()=>drag?next():move(R.choose(S,level)),quiet?18:420);
   }
   function move(a) {
     const p=S.turn, fine=S.fine[p], size=S.table.length;
@@ -406,6 +407,7 @@ if (typeof module!=='undefined') module.exports=Okey;
     next();
   }
   function deal(fresh) {
+    Computer.reset();
     S=fresh?R.start(rules):R.start(S.o,S); drawn=-1; drag=null;
     $('end').hidden=true; board.closest('.desk').inert=false;
     arrange(false); render(); next();

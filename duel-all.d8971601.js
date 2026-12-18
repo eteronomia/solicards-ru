@@ -1725,9 +1725,10 @@ function deckView(cfg) {
   /** A small picture of a card in the chosen deck, for the capture choice and the score table. */
   const mini = (c) => `<i class="mini${suit(c) % 2 ? ' red' : ''}" role="img" aria-label="${label(c)}" style="--r:${col(c)};--s:${ROW(c)}"><b>${pack.cols === 10 ? '' : NAME[kk(c)] + SUIT[suit(c)]}</b></i>`;
   const range = (n) => Array.from({ length: n }, (_, i) => i);
-  const STOP = {}, wait = (ms) => new Promise((ok) => setTimeout(ok, quiet ? Math.min(ms, 140) : ms));
+  const STOP = {}, wait = (ms) => new Promise((ok) => setTimeout(ok, Computer.delay(quiet ? Math.min(ms, 140) : ms)));
   /** Waits, then stops the running sequence if a new game started meanwhile. */
   async function hold(ms) { const g = gen; await wait(ms); if (g !== gen) throw STOP; }
+  async function think(ms) { await hold(ms); Computer.begin(); }
   async function run(f) { try { await f(); } catch (x) { if (x !== STOP) throw x; } }
   /** The score that wins the match. In Xeri, when both players pass it in the same hand, the game goes on to 100 more (pagat). */
   const goal = () => { let t = S?.o?.target || (TS ? 21 : PILE ? 151 : 11); if (G === 'xeri') while (Math.min(...match) >= t) t += 100; return t; };
@@ -1913,7 +1914,7 @@ function deckView(cfg) {
         continue;
       }
       if (!S.turn) { busy=false; save(); render(); return; }
-      await hold(700);
+      await think(700);
       R.play(S,R.choose(S,S.turn,level)); render();
     }
   }
@@ -1961,7 +1962,7 @@ function deckView(cfg) {
         if (drawn.length) { pending = new Set(drawn.map((x) => x[1])); render(); await hold(360); await dealFrom([...pending]); }
         else { render(); await hold(360); }
       } else if (S.turn) {
-        busy = true; render(); await hold(600); await sixtyStep(R.choose(S,1,level));
+        busy = true; render(); await think(600); await sixtyStep(R.choose(S,1,level));
       } else { busy = false; save(); render(); return; }
     }
     const {w,v,why} = S.result;
@@ -2214,6 +2215,7 @@ function deckView(cfg) {
     await next();
   }
   function newGame(fresh = true) {
+    Computer.reset();
     gen++; busy = true; lift = -1; float = null; closePick(); if (ES) els.forEach((e) => e.classList.remove('sel')); $('end').hidden = true; tell('');
     if (MATCH && fresh) match = [0, 0];
     const deal = PY && !fresh ? S.deal + 1 : 1;
@@ -2239,7 +2241,7 @@ function deckView(cfg) {
           const tek = await ask(T.last, [T.tek, T.continue]) === 0;
           R.play(S, { tek }); save(); continue;
         }
-        if (S.turn === 1) { busy = true; tell(''); render(); await hold(S.phase === 'play' ? 720 : 420); await shStep(R.choose(S, 1, level)); continue; }
+        if (S.turn === 1) { busy = true; tell(''); render(); await think(S.phase === 'play' ? 720 : 420); await shStep(R.choose(S, 1, level)); continue; }
         if (PY) {
           busy = false; render();
           tell(S.opening ? (R.moves(S)[0].draw ? T.clubs : T.tap) : S.missed ? T.forgot : S.phase === 'drawn' ? T.drawnTip : S.draw ? (R.moves(S).length > 1 ? T.mustAnswer : T.sevens) : S.ace ? T.ace : T.turn);
@@ -2252,7 +2254,7 @@ function deckView(cfg) {
         if (S.swapped >= 0 && S.swapped !== swapSeen) { swapSeen = S.swapped; render(); tell(S.swapped ? T.swapCpu : T.swapMe); await hold(1500); }
         if (S.res !== null) return endDurak();
         const M = R.moves(S);
-        if (S.turn === 1) { busy = true; tell(''); render(); await hold(S.table.length ? 640 : 780); await step(R.choose(S, 1, level)); continue; }
+        if (S.turn === 1) { busy = true; tell(''); render(); await think(S.table.length ? 640 : 780); await step(R.choose(S, 1, level)); continue; }
         // nothing to add (or nothing that beats): Done or Take by itself
         if (M.length === 1 && M[0].c === undefined) { busy = true; render(); if (M[0].take) tell(T.noBeat); await hold(M[0].take ? 1300 : 650); tell(''); await step(M[0]); continue; }
         busy = false; render(); tell(!told ? T.tap : S.phase === 'defend' ? T.defend : S.phase === 'throw' ? T.throwMore : S.table.length ? T.addMore : T.turn); return;
@@ -2272,14 +2274,14 @@ function deckView(cfg) {
           continue;
         }
         if (R.over(S)) return TU ? endTute() : TS ? endHand() : endGame();
-        if (S.turn === 1) { busy = true; tell(''); render(); await hold(S.trick.length ? 620 : 760); if (BR) { await cpuChange(); save(); } R.play(S, 1, R.choose(S, 1, level)); render(); save(); await hold(360); continue; }
+        if (S.turn === 1) { busy = true; tell(''); render(); await think(S.trick.length ? 620 : 760); if (BR) { await cpuChange(); save(); } R.play(S, 1, R.choose(S, 1, level)); render(); save(); await hold(360); continue; }
       } else {
         if (R.empty(S)) {
           if (S.deck.length) { busy = true; const d = R.deal(S); await dealFrom(d.map((x) => x[1])); save(); continue; }
           if (S.table.length) { busy = true; render(); await hold(600); R.sweepUp(S); render(); save(); await hold(650); }
           return endHand();
         }
-        if (S.turn === 1) { busy = true; tell(''); render(); await hold(720); await show(1, R.choose(S, 1, level)); continue; }
+        if (S.turn === 1) { busy = true; tell(''); render(); await think(720); await show(1, R.choose(S, 1, level)); continue; }
       }
       busy = false; render();
       const empty = TR ? !S.trick.length : !S.table.length;

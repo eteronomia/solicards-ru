@@ -416,6 +416,7 @@ if(typeof module!=='undefined') module.exports=Remi;
   }
   function render(note) {
     $('hint').disabled=!mine() || offer();
+    board.dataset.turn = mine() || offer() ? 'me' : '';
     const draw=mine()&&!playing(), hand=S.hand[0], c=picked[0], one=picked.length===1, open=S.open[0];
     board.classList.toggle('large',look.cards==='big');
     $('rivals').innerHTML=S.hand.map((h,p)=>!p?'':`<div class="${S.turn===p?'on':''}">
@@ -462,7 +463,7 @@ if(typeof module!=='undefined') module.exports=Remi;
   }
   function next() {
     clearTimeout(timer);
-    if(!offer() && !S.result && S.turn) timer=setTimeout(()=>drag?next():move(R.choose(S,level)),quiet?12:450);
+    if(!offer() && !S.result && S.turn) timer=Computer.schedule(()=>drag?next():move(R.choose(S,level)),quiet?12:450);
   }
   function move(a) {
     const p=S.turn;
@@ -479,6 +480,7 @@ if(typeof module!=='undefined') module.exports=Remi;
     sync(); render(); next();
   }
   function deal(fresh) {
+    Computer.reset();
     S=fresh?R.start(rules):R.start(S.o,S); drawn=-1; drag=null;
     $('end').hidden=true; board.closest('.desk').inert=false;
     arrange(false); render(); next();

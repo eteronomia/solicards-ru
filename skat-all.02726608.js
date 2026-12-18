@@ -597,6 +597,7 @@ function deckView(cfg) {
     $('endgo').focus({preventScroll:true});
   }
   function start(fresh) {
+    Computer.reset();
     clearTimeout(timer); collect=false; message=''; picks=[]; game=-1; cache=[{},{},{}];
     if (fresh) sheet=[];
     S=fresh ? R.start(rules) : R.start(S.o,R.next(S.dealer));
@@ -605,7 +606,7 @@ function deckView(cfg) {
   function advance() {
     collect=false; save(); render();
     if (S.phase==='done') return finish();
-    if (S.turn) timer=setTimeout(() => step(R.decide(S,level,cache[S.turn])),quiet ? 100 : S.phase==='play' ? 630 : 510);
+    if (S.turn) timer=Computer.schedule(() => step(R.decide(S,level,cache[S.turn])),quiet ? 100 : S.phase==='play' ? 630 : 510);
   }
   function step(x) {
     if (!S.turn && S.phase==='take' && !x) S.found=S.skat.slice();

@@ -241,7 +241,7 @@ if (typeof module !== 'undefined') module.exports = Checkers;
     if (count && winner) wins[+(winner!==me)]++;
     save(); render();
     if (winner!=null) timer=setTimeout(finish,650);
-    else if (S.turn!==me) timer=setTimeout(() => {
+    else if (S.turn!==me) timer=Computer.schedule(() => {
       const move = Checkers.choose(S,level);
       path=[move.path[0]];
       function jump() {
@@ -272,6 +272,7 @@ if (typeof module !== 'undefined') module.exports = Checkers;
     hint=m.path[path.length]; render();
   };
   function fresh() {
+    Computer.reset();
     $('end').hidden=true; board.closest('.desk').inert=false;
     S=Checkers.start(rules.big?'nl':lang); me=rules.first?-S.turn:S.turn;
     mark=rules.mark; path=[]; hint=null; update();

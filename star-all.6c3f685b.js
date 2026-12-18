@@ -197,7 +197,7 @@ if (typeof module!=='undefined') {
     clearTimeout(timer);
     legal=Star.moves(S); hint=null; save(); render();
     if (S.winner!=null) timer=setTimeout(finish,850);
-    else if (S.turn) timer=setTimeout(()=>{
+    else if (S.turn) timer=Computer.schedule(()=>{
       const m=Star.choose(S,level);
       path=[m[0]];
       function hop() {
@@ -237,6 +237,7 @@ if (typeof module!=='undefined') {
     save(); render();
   };
   function fresh(next=false) {
+    Computer.reset();
     if (!next) { wins=Array(6).fill(0); length=rules.length; }
     const n=next?S.order.length:rules.players;
     S=Star.start(n,wins.reduce((a,b)=>a+b)%n); path=[]; update();

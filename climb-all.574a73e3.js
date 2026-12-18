@@ -603,9 +603,10 @@ if (typeof module !== 'undefined') module.exports = Climb;
     if (S.phase === 'trade') picked = spec.trade(S, 0).required;
     save(); render();
     if (S.result) timer = setTimeout(finish, S.events.length ? 1000 : 360);
-    else if (!mine()) timer = setTimeout(() => move(R.choose(S, level)), S.events.includes('chop') ? 970 : S.order.includes(0) ? 105 : S.events.length ? 970 : S.passed.length ? 400 : 620);
+    else if (!mine()) timer = Computer.schedule(() => move(R.choose(S, level)), S.events.includes('chop') ? 970 : S.order.includes(0) ? 105 : S.events.length ? 970 : S.passed.length ? 400 : 620);
   }
   function deal(fresh) {
+    Computer.reset();
     clearTimeout(pause); cleared = null; receipt = false; S = fresh ? R.start(rules) : R.start(S.o, S); announce(S.events); update();
   }
   function finish() {

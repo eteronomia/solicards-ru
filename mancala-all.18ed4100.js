@@ -204,7 +204,7 @@ if (typeof module!=='undefined') module.exports=MancalaArt;
     clearTimeout(timer);
     save(); render(S.last?.path.at(-1));
     if (S.end) timer=setTimeout(finish,1400);
-    else if (S.turn) timer=setTimeout(()=>play(Mancala.choose(S,level)),S.last?.take||S.last?.extra?1250:650);
+    else if (S.turn) timer=Computer.schedule(()=>play(Mancala.choose(S,level)),S.last?.take||S.last?.extra?1250:650);
     else if (keyboard) tray.querySelector('[data-i]:enabled').focus({preventScroll:true});
   }
   function play(i) {
@@ -250,6 +250,7 @@ if (typeof module!=='undefined') module.exports=MancalaArt;
   };
   $('hint').onclick=()=>{ hint=Mancala.choose(S,3); render(); tray.children[hint+1].focus({preventScroll:true}); };
   function fresh() {
+    Computer.reset();
     clearTimeout(timer);
     S=Mancala.start(lang==='tr',rules.stones,rules.first);
     pits=MancalaArt.deal(S.b); hint=null; keyboard=false; setup();

@@ -351,6 +351,7 @@ if (typeof module!=='undefined') module.exports=Tysiac;
     $('end').hidden=false; $('endgo').focus({preventScroll:true});
   }
   function start(total) {
+    Computer.reset();
     clearTimeout(timer); reveal=false; collect=false; message=''; picks=[]; cache=[{},{},{}];
     S=total ? R.start({players:S.n},(S.dealer+1)%S.n,undefined,total) : R.start(rules);
     $('end').hidden=true; advance();
@@ -358,7 +359,7 @@ if (typeof module!=='undefined') module.exports=Tysiac;
   function advance() {
     collect=false; write(KEY,{S}); render();
     if (S.phase==='done') return finish();
-    if (S.turn) timer=setTimeout(() => step(R.decide(S,level,cache[S.turn])),quiet ? 100 : S.phase==='give' ? 1600 : 730);
+    if (S.turn) timer=Computer.schedule(() => step(R.decide(S,level,cache[S.turn])),quiet ? 100 : S.phase==='give' ? 1600 : 730);
   }
   function step(x) {
     const {turn:p,phase}=S;

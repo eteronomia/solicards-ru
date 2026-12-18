@@ -229,7 +229,7 @@ if (typeof module!=='undefined') module.exports=Mill;
     if (count && winner!=null && winner>=0) wins[winner]++;
     save(); render();
     if (winner!=null) timer=setTimeout(finish,700);
-    else if (S.turn) timer=setTimeout(()=>play(Mill.choose(S,level)),650);
+    else if (S.turn) timer=Computer.schedule(()=>play(Mill.choose(S,level)),650);
   }
   function play(m) {
     if (!S.turn) Soli.played();
@@ -259,6 +259,7 @@ if (typeof module!=='undefined') module.exports=Mill;
     render();
   };
   function fresh() {
+    Computer.reset();
     S=Mill.start({...rules,brazil:lang==='pt'}); from=to=-1; hint=null; update();
   }
   const sure = document.createElement('dialog');

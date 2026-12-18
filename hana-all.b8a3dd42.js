@@ -308,9 +308,10 @@ if (typeof module !== 'undefined') module.exports = Hana;
       if (book.open || $('rulesBox').open || $('sty').open) { timer = setTimeout(next,250); return; }
       move(H.choose(H.view(S),level));
     }
-    timer = setTimeout(next,ms);
+    timer = Computer.schedule(next,ms);
   }
-  function deal(fresh) { clearTimeout(timer); S = H.start(rules,fresh ? null : S); run(); }
+  function deal(fresh) {
+    Computer.reset(); clearTimeout(timer); S = H.start(rules,fresh ? null : S); run(); }
   $('new').onclick = () => { if (!S.result && confirm(T.sure)) deal(true); };
   $('opt').value = level;
   $('opt').onchange = () => { level = +$('opt').value; write(key + '-opt',level); };

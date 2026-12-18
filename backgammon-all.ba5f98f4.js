@@ -330,6 +330,7 @@ if(typeof module!=='undefined') module.exports=Backgammon;
       '<div class="tray">'+[1,0].map(p=>S.b[p][0]?'<i class="man c'+p+'">'+S.b[p][0]+'</i>':'').join('')+'</div></div></div>'+
       '<div class="actions" dir="auto"><span aria-live="polite">'+msg+'</span>'+controls+'</div>';
     $('hint').disabled=!moves.length;
+    board.dataset.turn = mine || ask ? 'me' : '';
   }
   function finish() {
     const {p,points,over}=S.result;
@@ -347,16 +348,17 @@ if(typeof module!=='undefined') module.exports=Backgammon;
     if(S.p!==1 || S.offer) return;
     timer=setTimeout(()=>{
       if(!S.dice.length) {
+        Computer.begin();
         if(B.offerCube(S)) S.offer=true;
         else B.roll(S);
         return update(!S.offer);
       }
       plan ||= B.choose(S,level);
       const m=plan.shift();
-      if(m) { B.move(S,m); if(!plan.length && S.left.length===4) plan=null; }
+      if(m) { Computer.begin(); B.move(S,m); if(!plan.length && S.left.length===4) plan=null; }
       else { B.done(S); plan=null; }
       update();
-    },quiet?10:rolling?640:400);
+    },Computer.delay(quiet?10:rolling?640:400));
   }
   board.onclick=e=>{
     const b=e.target.closest('button');
@@ -375,7 +377,8 @@ if(typeof module!=='undefined') module.exports=Backgammon;
     update();
   };
   $('hint').onclick=()=>{ hint=B.choose(S,3)[0]; pick=hint.i; paint(); };
-  function fresh(prev) { S=B.start(prev?.o || {...rules},prev); plan=null; undo=[]; update(); }
+  function fresh(prev) {
+    Computer.reset(); S=B.start(prev?.o || {...rules},prev); plan=null; undo=[]; update(); }
   $('new').onclick=()=>{ if(S.p<0 && !S.round || confirm(T.sure)) fresh(); };
   $('endgo').onclick=()=>{ $('end').hidden=true; board.closest('.desk').inert=false; fresh(S.result.over?null:S); };
   $('opt').value=level;

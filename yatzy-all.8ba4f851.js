@@ -333,6 +333,7 @@ if (typeof module!=='undefined') module.exports=Yatzy;
       if (rolling && !kept && !quiet.matches) b.animate([{rotate:'-95deg',scale:'.84'},{rotate:'18deg',scale:'1.06'},{rotate:'0deg'}],240+i*14);
     });
     $('roll').disabled=!!(busy||turn||end||last||held===31);
+    board.dataset.turn = !turn && !end && !busy ? 'me' : '';
     $('roll').textContent=(turn?player(turn):T.roll)+' '+roll+'/'+r.rolls;
     $('msg').textContent=turn?T.wait:!roll?T.turn:last||held===31?T.choose:T.hold;
     $('hint').textContent=T.show; $('hint').setAttribute('aria-pressed',preview);
@@ -367,8 +368,8 @@ if (typeof module!=='undefined') module.exports=Yatzy;
     busy=rolling && !quiet.matches && !S.end;
     if (S.end) finish();
     render(rolling);
-    if (busy) timer=setTimeout(()=>{busy=false;render(); if (S.turn) timer=setTimeout(computer,420);},300);
-    else if (!S.end && S.turn) timer=setTimeout(computer,quiet.matches?90:520);
+    if (busy) timer=setTimeout(()=>{busy=false;render(); if (S.turn) timer=Computer.schedule(computer,420);},300);
+    else if (!S.end && S.turn) timer=Computer.schedule(computer,quiet.matches?90:520);
   }
   function move(a) { if (Yatzy.play(S,a)) update(a==='roll'); }
   board.onclick=e=>{
@@ -380,6 +381,7 @@ if (typeof module!=='undefined') module.exports=Yatzy;
   };
   $('hint').onclick=()=>{preview=!preview;write(KEY+'-show',preview);render();};
   function fresh() {
+    Computer.reset();
     $('end').hidden=true; board.closest('.desk').inert=false;
     const key=S.r.key; S=Yatzy.start(rules,lang);
     if (key!==S.r.key) book=ready=null;

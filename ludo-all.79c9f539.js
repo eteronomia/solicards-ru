@@ -250,6 +250,7 @@ if(typeof module!=='undefined') module.exports=Ludo;
     const note=S.note && S.recent!=null?token(color(S.recent>>2))+(S.note==='hit'?T.hit:T.finish):'';
     find('turn').innerHTML='<button id="roll" aria-label="'+T.roll+(T.dieFace?'. '+T.dieFace:'')+' '+d+'" '+(can?'':'disabled')+' class="'+(rolling?'spin':'')+'">'+[...dots].map(x=>'<i style="grid-area:'+Math.ceil(x/3)+'/'+((x-1)%3+1)+'"></i>').join('')+'</button><div aria-live="polite">'+msg+(note?'<small>'+note+'</small>':'')+'</div>';
     $('hint').disabled=!moves.length || !!choice;
+    board.dataset.turn = !S.p && !S.over ? 'me' : '';
   }
   function finish() {
     $('end').querySelector('.fan').outerHTML='<div class="fan ludo-winner">'+token(color(S.rank[0]))+'</div>';
@@ -272,7 +273,7 @@ if(typeof module!=='undefined') module.exports=Ludo;
     clearTimeout(timer); hint=choice=null; write(key,S); paint(rolling);
     if(S.over) return finish();
     if(S.p || S.d && !moves.length)
-      timer=setTimeout(advanceLudo,quiet?10:S.d?650:510);
+      timer=Computer.schedule(advanceLudo,quiet?10:S.d?650:510);
   }
   board.onclick=e=>{
     const b=e.target.closest('button');
@@ -284,7 +285,8 @@ if(typeof module!=='undefined') module.exports=Ludo;
     if(list.length) { Soli.played(); play(list[0]); }
   };
   $('hint').onclick=()=>{ hint=L.choose(S,3).i; paint(); };
-  function fresh() { S=L.start(rules); setup(); update(); }
+  function fresh() {
+    Computer.reset(); S=L.start(rules); setup(); update(); }
   $('new').onclick=()=>{ if(!S.face || confirm(T.sure)) fresh(); };
   $('endgo').onclick=()=>{ $('end').hidden=true; board.closest('.desk').inert=false; fresh(); };
   $('opt').value=level;

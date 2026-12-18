@@ -455,6 +455,7 @@ if (typeof module !== 'undefined') module.exports = Tarot;
     board.innerHTML=seats()+'<div class="contract">'+status()+'</div><div class="center">'+table()+'</div><div class="prompt" aria-live="polite">'+prompt()+'</div>'+hand();
     $('scoreline').innerHTML=names().map((n,i)=>'<span>'+n+' <b>'+totals[i]+'</b></span>').join('');
     $('hint').disabled=!!(S.turn || reveal || !['bid','call','discard','play','slam','announce'].includes(S.phase));
+    board.dataset.turn = !$('hint').disabled ? 'me' : '';
   }
   function finish() {
     const r=S.result, over=round+1===S.o.deals, best=Math.max(...totals), tie=totals.filter(x=>x===best).length>1;
@@ -471,8 +472,9 @@ if (typeof module !== 'undefined') module.exports = Tarot;
     $('endgo').onclick=()=>{ end.hidden=true; if (over) fresh(); else { round++; next(); } };
     end.hidden=false; $('endgo').focus();
   }
-  function next() { S=R.deal(S.o,R.right(S.n,S.dealer)); update(); }
-  function fresh() { totals=Array(rules.players).fill(0); round=0; S=R.deal({...rules}); reveal=null; update(); }
+  function next() { Computer.reset(); S=R.deal(S.o,R.right(S.n,S.dealer)); update(); }
+  function fresh() {
+    Computer.reset(); totals=Array(rules.players).fill(0); round=0; S=R.deal({...rules}); reveal=null; update(); }
   function play(a) {
     if (reveal) reveal=null;
     else if (S.phase==='cancel') return next();
@@ -491,7 +493,8 @@ if (typeof module !== 'undefined') module.exports = Tarot;
     render();
     if (S.result) return finish();
     if (reveal || ['dog','shown','cancel'].includes(S.phase)) return;
-    if (S.turn || S.phase==='collect') timer=setTimeout(()=>play(R.choose(S,level)),S.phase==='collect'?1050:quiet?120:620);
+    if (S.phase==='collect') timer=setTimeout(()=>play(R.choose(S,level)),1050);
+    else if (S.turn) timer=Computer.schedule(()=>play(R.choose(S,level)),quiet?120:620);
   }
   function tap(e) {
     const b=e.target.closest('[data-a]'), c=e.target.closest('.mine:not(.no)');

@@ -250,6 +250,7 @@ if (typeof module !== 'undefined') module.exports = Rows;
   end.querySelector('.fan').hidden = true; $('endgo').textContent = T.again;
   board.append(end);
   function open(resume) {
+    Computer.reset();
     clearTimeout(timer);
     if (!resume) S = Rows.start(game,lang,{...rules});
     human = S.o.first ? 2 : 1;
@@ -290,7 +291,7 @@ if (typeof module !== 'undefined') module.exports = Rows;
         grid.insertAdjacentHTML('beforeend',`<svg viewBox="0 0 ${S.n} ${S.n}" aria-hidden="true"><line x1="${x}" y1="${y}" x2="${u}" y2="${v}"/></svg>`);
       }
       $('endh').textContent = !S.winner ? T.draw : S.winner === human ? T.won : T.lost;
-    } else if (!mine) timer = setTimeout(() => move(Rows.choose(S,level)),matchMedia('(prefers-reduced-motion: reduce)').matches ? 70 : S.pass ? 1200 : 420);
+    } else if (!mine) timer = Computer.schedule(() => move(Rows.choose(S,level)),matchMedia('(prefers-reduced-motion: reduce)').matches ? 70 : S.pass ? 1200 : 420);
   }
   grid.onclick = e => { if (e.target.dataset.i && S.turn === human) move(+e.target.dataset.i); };
   $('hint').onclick = () => points[Rows.choose(S,3)].classList.add('suggest');

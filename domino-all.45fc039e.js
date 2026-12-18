@@ -166,6 +166,7 @@ if(typeof module!=='undefined') module.exports=Domino;
     $('scoreline').innerHTML=`<span>${opt.names[opt.values.indexOf(s.o.mode)]} · 100</span>`+
       teams().map((t,i)=>`<span>${t} <b>${s.score[i]}</b></span>`).join('');
     $('hint').disabled=!can;
+    board.dataset.turn = mine() ? 'me' : '';
     if(s.result) report();
   }
   function report() {
@@ -181,7 +182,7 @@ if(typeof module!=='undefined') module.exports=Domino;
   }
   function update() {
     clearTimeout(timer); picked=null; write(key,s); render();
-    if(!s.result && s.turn) timer=setTimeout(()=>move(R.choose(s,level)),quiet?15:650);
+    if(!s.result && s.turn) timer=Computer.schedule(()=>move(R.choose(s,level)),quiet?15:650);
   }
   function move(a) {
     const human=mine();
@@ -190,6 +191,7 @@ if(typeof module!=='undefined') module.exports=Domino;
     update();
   }
   function deal(fresh) {
+    Computer.reset();
     $('end').hidden=true; board.closest('.desk').inert=false;
     s=fresh?R.start({mode,reverse:lang==='es'}):R.start(s.o,s); update();
   }

@@ -489,6 +489,7 @@ function deckView(cfg) {
     $('end').hidden=false; $('endgo').focus({preventScroll:true});
   }
   function start(fresh) {
+    Computer.reset();
     clearTimeout(timer); collect=false; picks=[];
     if (fresh) sheet=[];
     S=fresh ? R.start(rules) : R.again(S);
@@ -497,7 +498,7 @@ function deckView(cfg) {
   function advance() {
     collect=false; save(); render();
     if (S.phase==='done') return finish();
-    if (S.turn) timer=setTimeout(() => step(R.decide(S,level)),quiet ? 100 : S.phase==='play' ? 650 : 480);
+    if (S.turn) timer=Computer.schedule(() => step(R.decide(S,level)),quiet ? 100 : S.phase==='play' ? 650 : 480);
   }
   function step(x) {
     if (!S.turn) Soli.played();

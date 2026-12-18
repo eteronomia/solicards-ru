@@ -249,11 +249,12 @@ if (typeof module === 'object') module.exports = Pack;
     if (S.result) finish();
     else if (speed && Pack.plays(S,1).length) {
       const ms=Pack.pace(level)*(1+.3*Math.random());
-      due=performance.now()+ms; timer=setTimeout(()=>move(1,Pack.choose(S,1,level)),ms);
-    } else if (!speed && S.turn) timer=setTimeout(()=>move(S.turn,Pack.choose(S,S.turn,level)),quiet?150:fish?1600:680);
+      due=performance.now()+Computer.delay(ms); timer=Computer.schedule(()=>move(1,Pack.choose(S,1,level)),ms);
+    } else if (!speed && S.turn) timer=Computer.schedule(()=>move(S.turn,Pack.choose(S,S.turn,level)),quiet?150:fish?1600:680);
     write(KEY,{S,wins}); render();
   }
   function deal(again=false) {
+    Computer.reset();
     S=Pack.start(G,again?S.o:rules,again?S:null); sel={}; note=''; who=1;
     $('end').hidden=true; board.inert=false; next();
   }
@@ -319,11 +320,20 @@ if (typeof module === 'object') module.exports = Pack;
   $('style').onclick = () => sty.showModal();
 
   if (speed) {
+    // Both players can move at once in Speed. Pause the opponent while the
+    // real hand is inaccessible, just as when the rules are open.
+    function resume() {
+      if (!board.inert && !document.hidden && !panel.open && !sty.open) next();
+    }
+    new MutationObserver(() => {
+      if (board.inert) clearTimeout(timer);
+      else resume();
+    }).observe($('last-move'), {attributeFilter:['aria-busy']});
     for (const dialog of [panel,sty]) {
       dialog.addEventListener('beforetoggle',e=>{ if (e.newState==='open') clearTimeout(timer); });
-      dialog.addEventListener('close',next);
+      dialog.addEventListener('close',resume);
     }
-    document.addEventListener('visibilitychange',()=>{ if (document.hidden) clearTimeout(timer); else next(); });
+    document.addEventListener('visibilitychange',()=>{ if (document.hidden) clearTimeout(timer); else resume(); });
   }
   addEventListener('resize',render);
   if (S) next(); else deal();

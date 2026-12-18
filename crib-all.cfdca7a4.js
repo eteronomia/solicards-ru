@@ -468,7 +468,7 @@ if (typeof module !== 'undefined') module.exports = Crib;
     render();
     if (S.result) timer = setTimeout(finish,1700);
     else if (S.phase === 'reset') timer = setTimeout(move,1800);
-    else if (S.phase === 'play' && S.turn) timer = setTimeout(() => move(Crib.choose(S,level)), S.events.length || S.go != null ? 1600 : 850);
+    else if (S.phase === 'play' && S.turn) timer = Computer.schedule(() => move(Crib.choose(S,level)), S.events.length || S.go != null ? 1600 : 850);
   }
   function move(a) { const human = !S.turn; if (Crib.play(S,a)) { if (human) Soli.played(); update(); } }
   scene.onclick = (e) => {
@@ -496,7 +496,8 @@ if (typeof module !== 'undefined') module.exports = Crib;
     else { scene.querySelector('.call b').textContent = T.over; $('amount').select(); }
   };
   $('hint').onclick = () => { picked = [Crib.choose(S,3)].flat(); render(); };
-  function fresh() { S = Crib.start(rules); update(); }
+  function fresh() {
+    Computer.reset(); S = Crib.start(rules); update(); }
   $('new').onclick = () => { if (S.round === 1 && S.phase === 'throw' || confirm(T.sure)) fresh(); };
   $('endgo').onclick = () => { $('end').hidden = true; board.closest('.desk').inert = false; fresh(); };
   $('opt').value = level;

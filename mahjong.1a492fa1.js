@@ -62,7 +62,7 @@ function hintButtonFor(cfg, request, show, clear, spend) {
   const hints = hintButtonFor(cfg, () => !won && { P, grid:g }, showPair, clearHint,
     () => { if (!won && P.jok.length) shuffle(); });
   const score = () => P.tiles.filter((t) => !t).length * 10 * opt;
-  const save = () => write(KEY, won ? null : { P, past, day, moves, sec, opt, layout });
+  const save = () => games.save(won ? null : { P, past, day, moves, sec, opt, layout });
   const count = () => P.tiles.filter(Boolean).length;
   const daily = (date) => M.seed(date + 'mahjong');
   const deck = new Image(); deck.src = '/img/mahjong.webp';
@@ -77,7 +77,8 @@ function hintButtonFor(cfg, request, show, clear, spend) {
   const clock = () => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   function stats() { const all = me.pts + (banked ? 0 : score()); $('pts').textContent = all.toLocaleString(document.documentElement.lang); $('lvl').textContent = 1 + Math.floor(all / 1000); $('moves').textContent = moves; $('time').textContent = clock(); $('undo').disabled = !past.length || won; }
   function deal(date = '', level = opt, index = layout) {
-    bank(); clearInterval(timer); timer = 0; $('trail')?.remove(); $('won').hidden = true; stuck.close();
+    if (day && !date && !won && !banked) { save(); banked = true; }
+    games.select(date); bank(); clearInterval(timer); timer = 0; $('trail')?.remove(); $('won').hidden = true; stuck.close();
     opt = level; layout = index; day = date; moves = sec = 0; past = []; won = banked = false;
     if (!day) write(KEY + '-options', { opt, layout });
     const tall = narrow(); g = M.layout(M.layouts[layout], tall);
@@ -234,28 +235,39 @@ function hintButtonFor(cfg, request, show, clear, spend) {
     write('solicards-look',look); paint(); draw();
   };
   paint();
-  const calendar = Soli.daily(T, me.days, dailyKey, date => deal(date, 2, 0), 'mahjong', () => moves && !won);
-  $('new').onclick = () => calendar.askNew(() => deal()); $('again').onclick = () => deal(); $('undo').onclick = undo;
+  const games = Soli.games(KEY,T,openGame);
+  const calendar = Soli.daily(T, me.days, dailyKey, openGame, 'mahjong', () => moves && !won, games);
+  function openGame(date) {
+    if (P && !won) save();
+    const s = games.select(date);
+    if (P && !!day !== !!date) banked = true;
+    if (s?.P && (!P || day !== date)) {
+      clearInterval(timer); timer = 0; $('trail')?.remove(); $('won').hidden = true; stuck.close();
+      ({ P, past = [], day = '', moves, sec, opt, layout } = s);
+      won = banked = false;
+      calendar.show(day); mount(); save(); if (moves) tick(); check();
+    } else if (date) deal(date, 2, 0);
+    else deal();
+  }
+  const ordinary = () => day ? openGame('') : deal();
+  $('new').onclick = () => calendar.askNew(ordinary); $('again').onclick = ordinary; $('undo').onclick = undo;
   pick.onchange = () => {
     const level = +pick.value, label = pick.selectedOptions[0].textContent;
     pick.value = opt;
-    calendar.askNew(() => deal('',level,[0,1,0,2][level]), label);
+    calendar.askNew(() => deal('',level,[0,1,0,2][level]), label, true);
   };
   shape.onchange = () => {
     const index = +shape.value, label = shape.selectedOptions[0].textContent;
     shape.value = layout;
-    calendar.askNew(() => deal('',[2,1,3,2,2,2][index],index), label);
+    calendar.askNew(() => deal('',[2,1,3,2,2,2][index],index), label, true);
   };
   addEventListener('keydown', (ev) => { if ((ev.ctrlKey || ev.metaKey) && ev.key === 'z') { ev.preventDefault(); undo(); } });
   addEventListener('resize', () => { if (narrow() !== P.tall && !won) { stuck.close(); mount(); check(); } else size(); });
-  const s = read(KEY);
   const url = new URL(location.href);
-  const shared = url.searchParams.has('daily');
-  if (shared) {
+  if (url.searchParams.has('daily')) {
     url.searchParams.delete('daily');
     history.replaceState(history.state, '', url);
   }
-  if (shared && (!s.P || s.day !== Soli.dealDate())) calendar.today();
-  else if (s.P) { ({ P, past, day, moves, sec, opt, layout } = s); calendar.show(day); mount(); if (moves) tick(); check(); } else deal();
+  openGame(games.initial);
   document.fonts.ready.then(size);
 })();

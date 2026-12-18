@@ -344,9 +344,10 @@ if (typeof module !== 'undefined') module.exports = Truco;
   function update(delay = 720) {
     clearTimeout(timer); cover = false; hint = null;
     write(key,{ S }); render();
-    if (S.turn && !S.done) timer = setTimeout(() => move(R.choose(S,level)),delay);
+    if (S.turn && !S.done) timer = Computer.schedule(() => move(R.choose(S,level)),delay);
   }
-  function deal(fresh) { S = fresh ? R.start({ ...rules,br }) : R.start(S.o,S); update(); }
+  function deal(fresh) {
+    Computer.reset(); S = fresh ? R.start({ ...rules,br }) : R.start(S.o,S); update(); }
   function move(a) { const human = !S.turn; if (R.play(S,a)) { if (human) Soli.played(); update(typeof a === 'string' ? 1550 : 780); } }
   board.onclick = (ev) => {
     const a = ev.target.closest('button')?.dataset.a;
