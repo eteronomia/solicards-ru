@@ -41,23 +41,136 @@ const Soli = (() => {
       return `<time datetime="${day}"${days.includes(day) ? ' class="played"' : ''}>${Number(day.slice(-2)).toLocaleString(lang)}</time>`;
     }).join('')}</div></section>`;
   }
-  function daily(T, daysWon, dailyKey, start) {
+  // The shared deal changes with the counter at midnight UTC. Streaks stay local.
+  const dealDate = () => new Date().toISOString().slice(0,10);
+
+  // Only game and day leave this browser, plus the time on a win.
+  async function report(game, day, seconds) {
+    const action = seconds == null ? 'play' : 'win';
+    const key = 'solicards-daily-' + game + '-' + action;
+    const claim = () => {
+      if (store.getItem(key) === day) return false;
+      store.setItem(key, day);
+      return true;
+    };
+    const first = navigator.locks && persistent ? await navigator.locks.request(key, claim) : claim();
+    const data = { game, day };
+    if (seconds != null) data.seconds = seconds;
+    const options = { mode:'same-origin', redirect:'error', credentials:'omit', referrerPolicy:'no-referrer', cache:'no-store' };
+    const response = first
+      ? await fetch('/api/daily', { ...options, method:'POST', headers:{ 'Content-Type':'application/json' },
+          body:JSON.stringify({ ...data, action }), keepalive:true })
+      : await fetch('/api/daily?' + new URLSearchParams(data), options);
+    if (!response.ok || !response.headers.get('content-type')?.startsWith('application/json')) return;
+    const stats = await response.json();
+    if (!stats || !Number.isSafeInteger(stats.plays) || !Number.isSafeInteger(stats.wins) ||
+        stats.plays < 1 || stats.wins < 0 || stats.wins > stats.plays) return;
+    if (stats.faster !== undefined && (action !== 'win' || stats.wins < 10 ||
+        !Number.isInteger(stats.faster) || stats.faster < 0 || stats.faster > 100)) return;
+    return stats;
+  }
+
+  function challenge(T, game) {
+    const [same, played, won, faster, share, wonIn, moves] = T.challenge;
+    const line = document.getElementById('daily-line'), totals = line.querySelector('.totals');
+    const panel = document.getElementById('daily-stats'), button = document.getElementById('share');
+    const date = line.querySelector('.date'), description = line.querySelector('.same');
+    // Keep the deal name and both counts visible even with long translations.
+    function fitLine() {
+      date.hidden = description.hidden = false;
+      if (line.scrollWidth > line.clientWidth) date.hidden = true;
+      if (line.scrollWidth > line.clientWidth) {
+        description.hidden = true;
+        date.hidden = false;
+        if (line.scrollWidth > line.clientWidth) date.hidden = true;
+      }
+    }
+    if (window.ResizeObserver) new ResizeObserver(fitLine).observe(line);
+    document.fonts.ready.then(fitLine);
+    const number = n => n.toLocaleString(lang);
+    function label(template, n) {
+      const [many, one] = template.split('~');
+      const singular = n === 1 || (n === 0 && (lang === 'fr' || lang === 'pt'));
+      return (singular && one ? one : many).replace('{}', number(n));
+    }
+    let version = 0, midnight;
+    function show(day, seconds, count) {
+      const current = ++version, win = seconds != null;
+      clearTimeout(midnight);
+      line.hidden = day !== dealDate();
+      totals.hidden = panel.hidden = true;
+      button.hidden = line.hidden || !win;
+      if (line.hidden) return;
+      const d = new Date(day + 'T12:00:00');
+      const short = d.toLocaleDateString(lang,{ month:'2-digit', day:'2-digit' });
+      line.querySelector('.long').textContent = d.toLocaleDateString(lang,{ month:'long', day:'numeric' });
+      line.querySelector('.short').textContent = short;
+      date.hidden = false;
+      description.textContent = ' · ' + same;
+      const tomorrow = new Date();
+      midnight = setTimeout(() => show(''), tomorrow.setUTCHours(24,0,0,0) - Date.now() + 1);
+      if (win) {
+        const clock = Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0');
+        const text = T.daily + ' ' + short + ' · ' + wonIn.replace('{}',clock) + (count == null ? '' : ' · ' + label(moves,count));
+        const url = location.origin + location.pathname.replace(/^\/embed\//,'/') + '?daily';
+        button.textContent = share;
+        button.onclick = async () => {
+          if (navigator.share) {
+            try { await navigator.share({text,url}); return; }
+            catch (e) { if (e.name === 'AbortError') return; }
+          }
+          try {
+            await navigator.clipboard.writeText(text + ' ' + url);
+            button.textContent = '✓ ' + share;
+          } catch { window.prompt(share, text + ' ' + url); }
+        };
+      }
+      report(game, day, seconds).then(stats => {
+        if (!stats || version !== current) return;
+        const { plays, wins, faster:percent } = stats;
+        const summary = label(played,plays) + ' · ' + label(won,wins);
+        totals.querySelector('.long').textContent = summary;
+        totals.querySelector('.short').setAttribute('aria-label',summary);
+        totals.title = summary;
+        totals.querySelector('.plays').textContent = number(plays);
+        totals.querySelector('.wins').textContent = number(wins);
+        totals.hidden = false;
+        fitLine();
+        if (win) {
+          panel.hidden = false;
+          panel.textContent = summary;
+          if (percent !== undefined) {
+            const rank = document.createElement('b');
+            // Italian elides the article before uno, otto, undici and ottanta.
+            const phrase = lang === 'it' && /^(1|8|11|8[0-9])$/.test(percent) ? faster.replace('del {}', 'dell’{}') : faster;
+            rank.textContent = phrase.replace('{}', (percent/100).toLocaleString(lang,{style:'percent'}));
+            panel.append(rank);
+          }
+        }
+      }).catch(() => {});
+    }
+    return show;
+  }
+  function daily(T, daysWon, dailyKey, start, game) {
+    const show = challenge(T, game);
     const $ = id => document.getElementById(id);
     const cal = $('cal'), two = (n) => String(n).padStart(2, '0');
     function calendar(off) {
-      const now = new Date(), m = new Date(now.getFullYear(), now.getMonth() + off, 1), y = m.getFullYear(), lang = document.documentElement.lang, key = (d) => `${y}-${two(m.getMonth() + 1)}-${two(d)}`;
+      const now = new Date(dealDate() + 'T12:00:00'), m = new Date(now.getFullYear(), now.getMonth() + off, 1), y = m.getFullYear(), lang = document.documentElement.lang, key = (d) => `${y}-${two(m.getMonth() + 1)}-${two(d)}`;
       const days = Array.from({ length: new Date(y, m.getMonth() + 1, 0).getDate() }, (_, i) => `<button type="button" data-day="${key(i + 1)}"${new Date(y, m.getMonth(), i + 1) > now ? ' disabled' : ''}${daysWon[dailyKey(key(i + 1))] ? ' class="won"' : ''}>${i + 1}</button>`).join('');
       cal.innerHTML = `<h2>${T.other}</h2>${week(T.streak)}<p><button type="button" data-m="${off - 1}" aria-label="-">\u2039</button><b>${m.toLocaleDateString(lang, { month: 'long', year: 'numeric' })}</b><button type="button" data-m="${off + 1}" aria-label="+"${off < 0 ? '' : ' disabled'}>\u203A</button></p><div>${Array.from({ length: 7 }, (_, i) => `<i>${new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'narrow' })}</i>`).join('')}${'<i></i>'.repeat((m.getDay() + 6) % 7)}${days}</div>`;
       if (!cal.open) cal.showModal();
     }
     cal.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === cal) cal.close(); } else if (b.dataset.m) calendar(Number(b.dataset.m)); else { cal.close(); start(b.dataset.day); } };
-    const today = () => start(date());
+    const today = () => start(dealDate());
     $('day').onclick = today;
     $('other').onclick = () => calendar(0);
     $('past').onclick = () => calendar(0);
     return {
       today,
-      show(day, won) {
+      show(day, seconds, moves) {
+        const won = seconds != null;
+        show(day, seconds, moves);
         $('day').setAttribute('aria-pressed', !!day);
         $('other').hidden = !day;
         $('daily-win').hidden = !(day && won);
@@ -106,5 +219,5 @@ const Soli = (() => {
       }).catch(() => {});
     }
   }
-  return { store, height, played, week, daily };
+  return { store, height, played, week, daily, dealDate, challenge };
 })();

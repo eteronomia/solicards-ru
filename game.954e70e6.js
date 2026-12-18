@@ -11,7 +11,8 @@
   let more = rules(1);
   const COLS = more?.cols || { klondike: 7, spider: 10, freecell: 8, yukon: 7, golf: 7, scorpion: 7, tripeaks: 10, pyramid: 7 }[G], FOUND = { spider: 8, golf: 0, tripeaks: 0, pyramid: 0 }[G] ?? 4, RUNS = G === 'spider' || G === 'scorpion', GRID = G === 'tripeaks' || G === 'pyramid', LADDER = G === 'golf' || G === 'tripeaks', N = more?.n || (G === 'spider' ? 104 : 4 * KING);
   const KEY = `solicards3-${cfg.key || G}`, quiet = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let opt = cfg.opt || Number(localStorage.getItem(`${KEY}-opt`)) || 1, P = {}, past = [], moves = 0, sec = 0, won = false, busy = false, geo = {}, els = [], timer = 0, art = false, day = '', banked = false;
+  let preferred = cfg.opt || Number(localStorage.getItem(`${KEY}-opt`)) || 1;
+  let opt = preferred, P = {}, past = [], moves = 0, sec = 0, won = false, busy = false, geo = {}, els = [], timer = 0, art = false, day = '', banked = false;
   const look = { table: 'green', back: 'red', cards: 'classic' }; try { Object.assign(look, JSON.parse(localStorage.getItem('solicards-look') || '{}')); } catch { /* private window */ }
   const id = (c) => Math.abs(c) - 1, up = (c) => c > 0, r = (c) => (id(c) % KING) + 1;
   const s = (c) => { const d = Math.floor(id(c) / KING); return G === 'spider' ? (opt === 1 ? 0 : opt === 2 ? d % 2 : d % 4) : d % 4; };
@@ -31,7 +32,14 @@
   const seeded = (t) => { let h = 1779033703; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 3432918353) >>> 0; return () => { h = (h + 0x6D2B79F5) >>> 0; let x = Math.imul(h ^ (h >>> 15), 1 | h); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return (x ^ (x >>> 14)) >>> 0; }; };
   function deal(on) { // with a date: the same game for everyone that day
     document.getElementById('trail')?.remove(); els.forEach((e) => { e.style.visibility = ''; });
-    bank(); day = typeof on === 'string' ? on : ''; const rnd = day ? seeded(day + (regional ? cfg.key + opt : G)) : () => crypto.getRandomValues(new Uint32Array(1))[0];
+    bank();
+    const previous = day;
+    day = typeof on === 'string' ? on : '';
+    // A saved level can change both the shuffle and the rules. Keep today's deal fixed per page.
+    if (day === Soli.dealDate()) opt = cfg.opt || 1;
+    else if (previous && !day) opt = preferred;
+    if (pick) pick.value = String(opt);
+    const rnd = day ? seeded(day + (regional ? cfg.key + opt : G)) : () => crypto.getRandomValues(new Uint32Array(1))[0];
     let tries = 0, fair = false; const t0 = performance.now();
     if (extra) {
       more = rules(opt);
@@ -54,9 +62,9 @@
     if (P.stock) P.stock = d.map((c) => -c); if (LADDER) P.waste = [-P.stock.pop()];
     P.turns = []; P.jok = opt === 3 ? [1, 1, 1] : [];
     } while (!(fair = solvable(rnd)) && (regional || (++tries < (sure() ? 2000 : day ? 5 : 16) && (sure() || day || performance.now() - t0 < 450))));
-    calendar.show(day, false); banked = false; board.dataset.fair = fair;
+    calendar.show(day); banked = false; board.dataset.fair = fair;
     past = []; moves = 0; sec = 0; won = false; busy = false; clearInterval(timer); timer = 0; $('won').hidden = true;
-    els.forEach((e) => { e.getAnimations().forEach((a) => a.cancel()); }); faces(); if (regional || extra) layout(); save(); draw(); dealIn();
+    els.forEach((e) => { e.getAnimations().forEach((a) => a.cancel()); }); faces(); layout(); save(); draw(); dealIn();
   }
   // Games where every deal can be won: a full search looks for a way to win, and only a deal that has one is kept (15 Dec 2026).
   const sure = () => GRID || G === 'golf' || G === 'scorpion' || (G === 'yukon' && opt === 3);
@@ -526,7 +534,8 @@
   function win() {
     if (day) me.days[dailyKey(day)] = 1; bank(Math.max(0, 600 - sec) * opt); won = true; busy = false; clearInterval(timer); timer = 0; save(); stats();
     $('result').textContent = `${T.time} ${clock()} · ${T.moves} ${moves}`;
-    const show = () => { calendar.show(day, true); $('won').hidden = false; $('again').focus(); };
+    calendar.show(day, sec, moves);
+    const show = () => { $('won').hidden = false; $('again').focus(); };
     if (quiet) return show();
     if (!art) return show();
     cascade(show);
@@ -574,7 +583,7 @@
   if (regional?.length > 1) sty.insertAdjacentHTML('beforeend', `<select id="pack" aria-label="Mazzo">${regional.map((d) => `<option value="${d.id}">${d.name}</option>`).join('')}</select>`);
   $('style').onclick = () => sty.showModal();
 
-  const calendar = Soli.daily(T, me.days, dailyKey, deal);
+  const calendar = Soli.daily(T, me.days, dailyKey, deal, cfg.key || G);
   // ---------- start ----------
   ALL.forEach((p) => { const e = document.createElement('div'); e.className = `slot slot--${p[0] === 's' ? 'stock' : p[0]}`; e.dataset.p = p; board.append(e); });
   els = Array.from({ length: N }, () => { const e = document.createElement('div'); board.append(e); return e; });
@@ -595,10 +604,10 @@
   }
   if ($('turn')) $('turn').onclick = stock;
   $('new').onclick = () => askNew(); $('again').onclick = deal; $('undo').onclick = undo; $('hint').onclick = hint;
-  const pick = $('opt'); if (pick) { pick.value = String(opt); if (pick.selectedIndex < 0) { pick.selectedIndex = 0; opt = Number(pick.value); } pick.onchange = () => { if (more) bank(); opt = Number(pick.value); localStorage.setItem(`${KEY}-opt`, opt); deal(); }; }
+  const pick = $('opt'); if (pick) { pick.value = String(opt); if (pick.selectedIndex < 0) { pick.selectedIndex = 0; opt = Number(pick.value); } pick.onchange = () => { if (more) bank(); preferred = opt = Number(pick.value); localStorage.setItem(`${KEY}-opt`, opt); deal(); }; }
   addEventListener('keydown', (ev) => { if ((ev.ctrlKey || ev.metaKey) && ev.key === 'z') { ev.preventDefault(); undo(); } });
   addEventListener('resize', () => { layout(); draw(); });
-  const deck = new Image(); deck.onload = () => { art = true; layout(); if (extra) draw(); };
+  const deck = new Image(); deck.onload = () => { art = true; layout(); draw(); };
   if (regional) {
     dress();
     if ($('pack')) $('pack').onchange = () => {
@@ -606,8 +615,7 @@
       localStorage.setItem(deckKey, pack.id); dress(); faces(); layout(); draw();
     };
   } else deck.src = getComputedStyle(document.documentElement).getPropertyValue('--deck').replace(/^\s*url\(["']?|["']?\)\s*$/g, '');
-  if (!extra) layout();
   if (new URLSearchParams(location.search).has('daily')) calendar.today();
-  else try { const g = JSON.parse(localStorage.getItem(KEY) || 'null'); if (g?.P && ALL.every((p) => Array.isArray(g.P[p]))) { ({ P, moves, sec, opt, day = '' } = g); calendar.show(day, false); if (pick) pick.value = String(opt); if (extra) more = rules(opt); if (regional || extra) layout(); TAB.forEach(finish); faces(); draw(); if (moves && (G !== 'clock' || P.active)) { tick(); if (more) check(); } } else deal(); } catch { deal(); }
+  else try { const g = JSON.parse(localStorage.getItem(KEY) || 'null'); if (g?.P && ALL.every((p) => Array.isArray(g.P[p]))) { ({ P, moves, sec, opt, day = '' } = g); calendar.show(day); if (pick) pick.value = String(opt); if (extra) more = rules(opt); layout(); TAB.forEach(finish); faces(); draw(); if (moves && (G !== 'clock' || P.active)) { tick(); if (more) check(); } } else deal(); } catch { deal(); }
   requestAnimationFrame(() => requestAnimationFrame(() => board.classList.add('ready')));
 })();

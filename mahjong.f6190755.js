@@ -25,7 +25,7 @@
     if (!day) write(KEY + '-options', { opt, layout });
     const tall = narrow(); g = M.layout(M.layouts[layout], tall);
     P = { ...M.deal(g, day ? daily(day) : Math.random), tall, jok: opt === 3 ? [1,1,1] : [] };
-    calendar.show(day, false); save(); mount();
+    calendar.show(day); save(); mount();
     if (!quiet) els.forEach((e,i) => {
       const ms = g.spots[i].y*18;
       e.classList.add('dealing');
@@ -134,7 +134,8 @@
   function win() {
     if (day) me.days[dailyKey(day)] = 1; bank(Math.max(0,600-sec)*opt); won = true; clearInterval(timer); save(); stats();
     $('result').textContent = T.time+' '+clock()+' · '+T.moves+' '+moves;
-    const show = () => { calendar.show(day, true); $('won').hidden = false; $('again').focus(); };
+    calendar.show(day, sec, moves);
+    const show = () => { $('won').hidden = false; $('again').focus(); };
     if (quiet || !deck.naturalWidth) return show();
     scrollTo({top:0,behavior:'instant'});
     const cv = document.createElement('canvas'), x = cv.getContext('2d'), w = Math.max(58,width), h = w*4/3;
@@ -170,7 +171,7 @@
     write('solicards-look',look); paint(); draw();
   };
   paint();
-  const calendar = Soli.daily(T, me.days, dailyKey, date => deal(date, 2, 0));
+  const calendar = Soli.daily(T, me.days, dailyKey, date => deal(date, 2, 0), 'mahjong');
   let sureBox = null;
   let start; function askNew(next) {
     start = next; if (!moves || won) return start();
@@ -192,6 +193,6 @@
   addEventListener('resize', () => { if (narrow() !== P.tall && !won) { stuck.close(); mount(); check(); } else size(); });
   const s = read(KEY);
   if (new URLSearchParams(location.search).has('daily')) calendar.today();
-  else if (s.P) { ({ P, past, day, moves, sec, opt, layout } = s); calendar.show(day, false); mount(); if (moves) tick(); check(); } else deal();
+  else if (s.P) { ({ P, past, day, moves, sec, opt, layout } = s); calendar.show(day); mount(); if (moves) tick(); check(); } else deal();
   document.fonts.ready.then(size);
 })();
