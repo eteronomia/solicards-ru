@@ -11,8 +11,8 @@ function openFinder(trigger, recent, keyboard) {
   };
   const fold = s => s.toLowerCase().normalize('NFKD').replace(/\p{Diacritic}/gu,'')
     .replace(/ł/g,'l').replace(/ı/g,'i').replace(/ß/g,'ss').replace(/[^\p{L}\p{N}\p{M}]/gu,'');
-  const board = ['backgammon','checkers','gomoku','ludo','mancala','mill','reversi','snakes','star','xiangqi'];
-  const rest = ['domino','mexicantrain','mines','okey','remiro','yatzy'];
+  const board = ['backgammon','checkers','chess','gomoku','ludo','mancala','mill','reversi','snakes','star','xiangqi'];
+  const rest = ['domino','mexicantrain','mines','okey','remiro','sudoku','yatzy'];
   const games = new Map();
   for (const a of trigger.nextElementSibling.querySelectorAll('a')) {
     const id = a.dataset.game;
@@ -30,7 +30,7 @@ function openFinder(trigger, recent, keyboard) {
     spider2:[12,0,11,1], spider4:[12,2,11,3], klondike3:[10,0,9,1], pyramid40:[6,3,5,2], klondike40:[0,3,6,0]
   };
   const symbols = {mahjong:'中', mines:'⚑', yatzy:'⚄', okey:'12', remiro:'13', koikoi:'花',
-    checkers:'⛀', gomoku:'×○', xiangqi:'帥', reversi:'◐', backgammon:'▼▲', ludo:'⚄',
+    checkers:'⛀', chess:'♞', sudoku:'▦', gomoku:'×○', xiangqi:'帥', reversi:'◐', backgammon:'▼▲', ludo:'⚄',
     mill:'⊞', mancala:'⠿', snakes:'⚂', star:'✡', domino:'⚃', mexicantrain:'⚃'};
   function picture({id,pair}) {
     const icon = document.createElement('span');
