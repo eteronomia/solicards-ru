@@ -2224,6 +2224,12 @@ main:has(#install:not([hidden])) #board:not(.duel) { min-height: 48vh; }
 .tute .pick button { border-radius: 0; font: 700 clamp(14px, 2vw, 17px)/1 var(--font-body); padding: 8px; }
 .tute .pick button:first-of-type { background: var(--color-brass); color: var(--color-ink); }
 
+.back-today { display: none; text-align: center; font-size: 16px; }
+main:has(#daily-line:not([hidden])) .back-today { display: block; }
+.back-today a { display: inline-block; padding: 7px; }
+main > .back-today { color: var(--color-baize); }
+.jigsaw main:has(#complete:not([hidden])) > .back-today { display: none; }
+.find-list > a { margin-top: 12px; }
 /* The daily deal takes exactly one line, including on a narrow board. */
 #daily-line {
   color: var(--color-paper); text-align: center; white-space: nowrap;

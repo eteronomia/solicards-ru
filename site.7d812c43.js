@@ -20,7 +20,7 @@ function openFinder(trigger, recent, keyboard) {
     const group = board.includes(id) ? boards : rest.includes(id) ? other : a.dataset.cards ? cards : solos;
     games.set(id, {id, group, url:a.pathname, name:a.textContent, pair:a.dataset.cards});
   }
-  for (const [id,url,name] of JSON.parse(trigger.dataset.variants)) games.set(id,{id,url,name,group:id === 'brain' ? other : solos});
+  for (const [id,url,name] of JSON.parse(trigger.dataset.variants)) games.set(id,{id,url,name,group:['today','brain'].includes(id) ? other : solos});
 
   // Tiny card fans use each game's ranks and suits, without fetching deck sheets.
   const pairs = {
@@ -30,7 +30,7 @@ function openFinder(trigger, recent, keyboard) {
     russian:[9,3,8,3], eightoff:[7,1,6,1], clock:[11,2,12,3], doubleklondike:[0,1,0,1],
     spider2:[12,0,11,1], spider4:[12,2,11,3], klondike3:[10,0,9,1], pyramid40:[6,3,5,2], klondike40:[0,3,6,0]
   };
-  const symbols = {brain:'?', jigsaw:'🧩', lines:'🔵', mahjong:'中', mines:'⚑', yatzy:'⚄', okey:'12', remiro:'13', koikoi:'花',
+  const symbols = {today:'▤', brain:'?', jigsaw:'🧩', lines:'🔵', mahjong:'中', mines:'⚑', yatzy:'⚄', okey:'12', remiro:'13', koikoi:'花',
     checkers:'⛀', chess:'♞', sudoku:'▦', gomoku:'×○', xiangqi:'帥', reversi:'◐', backgammon:'▼▲', ludo:'⚄',
     mill:'⊞', mancala:'⠿', snakes:'⚂', star:'✡', domino:'⚃', mexicantrain:'⚃'};
   function picture({id,pair}) {
@@ -81,7 +81,8 @@ function openFinder(trigger, recent, keyboard) {
     link.href = url;
     if (id === trigger.dataset.current) link.setAttribute('aria-current','page');
     link.append(picture(game),name);
-    groups.get(latest.includes(game) ? last : group).append(link);
+    if (id === 'today') list.prepend(link);
+    else groups.get(latest.includes(game) ? last : group).append(link);
     game.link = link;
     game.keys = [name,id,url.split('/').at(-2),...(aliases[id] || '').split('|')].map(fold);
   }
@@ -186,6 +187,45 @@ const Soli = (() => {
   // The shared deal changes with the counter at midnight UTC. Streaks stay local.
   const dealDate = () => new Date().toISOString().slice(0,10);
 
+  // The counter may be unreachable. Keep completion independent of POST retries.
+  function finish(game, day) {
+    if (!embed && day === dealDate()) {
+      try { store.setItem('solicards-finished-' + game, day); } catch {}
+    }
+  }
+  const options = { mode:'same-origin', redirect:'error', credentials:'omit', referrerPolicy:'no-referrer', cache:'no-store' };
+  async function totals(response) {
+    if (!response.ok || !response.headers.get('content-type')?.startsWith('application/json')) return;
+    const stats = await response.json();
+    if (!stats || !Number.isSafeInteger(stats.plays) || !Number.isSafeInteger(stats.wins) ||
+        stats.plays < 0 || stats.wins < 0 || stats.wins > stats.plays) return;
+    return stats;
+  }
+  const counts = (game, day) => fetch('/api/daily?' + new URLSearchParams({game,day}), options).then(totals);
+
+  const number = n => n.toLocaleString(lang);
+  function label(template, n) {
+    const [many, one] = template.split('~');
+    const singular = n === 1 || (n === 0 && (lang === 'fr' || lang === 'pt'));
+    return (singular && one ? one : many).replace('{}', number(n));
+  }
+  function summary([played, won], {plays,wins}) {
+    return label(played,plays) + (won ? ' · ' + label(won,wins) : '');
+  }
+  function shareButton(button, share, copied, text, url) {
+    button.textContent = share;
+    button.onclick = async () => {
+      if (navigator.share) {
+        try { await navigator.share({text,url}); return; }
+        catch (e) { if (e.name === 'AbortError') return; }
+      }
+      try {
+        await navigator.clipboard.writeText(text + ' ' + url);
+        button.textContent = '✓ ' + copied;
+      } catch { window.prompt(share, text + ' ' + url); }
+    };
+  }
+
   // Only game and day leave this browser, plus the time on a win.
   async function report(game, day, seconds) {
     const action = seconds == null ? 'play' : 'win';
@@ -198,7 +238,6 @@ const Soli = (() => {
     const first = navigator.locks && persistent ? await navigator.locks.request(key, claim) : claim();
     const data = { game, day };
     if (seconds != null) data.seconds = seconds;
-    const options = { mode:'same-origin', redirect:'error', credentials:'omit', referrerPolicy:'no-referrer', cache:'no-store' };
     let response;
     try {
       response = first
@@ -209,10 +248,8 @@ const Soli = (() => {
       // Let a later visit retry a failed submission without clearing tomorrow's claim.
       if (first && !response?.ok && store.getItem(key) === day) store.setItem(key, '');
     }
-    if (!response.ok || !response.headers.get('content-type')?.startsWith('application/json')) return;
-    const stats = await response.json();
-    if (!stats || !Number.isSafeInteger(stats.plays) || !Number.isSafeInteger(stats.wins) ||
-        stats.plays < 1 || stats.wins < 0 || stats.wins > stats.plays) return;
+    const stats = await totals(response);
+    if (!stats || !stats.plays) return;
     if (stats.faster !== undefined && (action !== 'win' || stats.wins < 10 ||
         !Number.isInteger(stats.faster) || stats.faster < 0 || stats.faster > 100)) return;
     return stats;
@@ -235,12 +272,6 @@ const Soli = (() => {
     }
     if (window.ResizeObserver) new ResizeObserver(fitLine).observe(line);
     document.fonts.ready.then(fitLine);
-    const number = n => n.toLocaleString(lang);
-    function label(template, n) {
-      const [many, one] = template.split('~');
-      const singular = n === 1 || (n === 0 && (lang === 'fr' || lang === 'pt'));
-      return (singular && one ? one : many).replace('{}', number(n));
-    }
     let version = 0, midnight;
     function show(day, seconds, count) {
       const current = ++version, win = seconds != null;
@@ -265,35 +296,26 @@ const Soli = (() => {
       const tomorrow = new Date();
       midnight = setTimeout(() => show(''), tomorrow.setUTCHours(24,0,0,0) - Date.now() + 1);
       if (win) {
+        finish(game, day);
         const clock = Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0');
         const text = T.gameName + ' · ' + T.daily + ' ' + short + ' · ' + wonIn.replace('{}',clock) + (count == null ? '' : ' · ' + label(moves,count));
         const url = location.origin + location.pathname.replace(/^\/embed\//,'/') + '?daily';
-        button.textContent = share;
-        button.onclick = async () => {
-          if (navigator.share) {
-            try { await navigator.share({text,url}); return; }
-            catch (e) { if (e.name === 'AbortError') return; }
-          }
-          try {
-            await navigator.clipboard.writeText(text + ' ' + url);
-            button.textContent = '✓ ' + T.copied;
-          } catch { window.prompt(share, text + ' ' + url); }
-        };
+        shareButton(button,share,T.copied,text,url);
       }
       report(game, day, seconds).then(stats => {
         if (!stats || version !== current) return;
         const { plays, wins, faster:percent } = stats;
-        const summary = label(played,plays) + (won ? ' · ' + label(won,wins) : '');
-        totals.querySelector('.long').textContent = summary;
-        totals.querySelector('.short').setAttribute('aria-label',summary);
-        totals.title = summary;
+        const description = summary([played,won],stats);
+        totals.querySelector('.long').textContent = description;
+        totals.querySelector('.short').setAttribute('aria-label',description);
+        totals.title = description;
         totals.querySelector('.plays').textContent = number(plays);
         totals.querySelector('.wins').textContent = number(wins);
         totals.hidden = false;
         fitLine();
         if (win) {
           panel.hidden = false;
-          panel.textContent = summary;
+          panel.textContent = description;
           if (percent !== undefined) {
             const rank = document.createElement('b');
             // Italian elides the article before uno, otto, undici and ottanta.
@@ -477,5 +499,5 @@ const Soli = (() => {
       }).catch(() => {});
     }
   }
-  return { store, height, played, week, games, daily, dealDate, challenge };
+  return { store, height, played, week, games, daily, dealDate, challenge, counts, summary, finish, shareButton };
 })();

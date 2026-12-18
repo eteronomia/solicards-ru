@@ -190,6 +190,7 @@ if (typeof document !== 'undefined') (() => {
     $('next').setAttribute('aria-label',incoming.map(c => t.colors[c]).join(', '));
     $('incoming').hidden = over;
     $('outcome').hidden = !over;
+    if (over && slot.day) Soli.finish('lines',slot.day);
     $('undo').disabled = !slot.previous;
     $('hint').disabled = over;
     cells.forEach((b,i) => {
