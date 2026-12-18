@@ -1,0 +1,236 @@
+// Double six. Hands store the smaller end first (e.g. 16), the line stores
+// oriented tiles in order. Seats 0 and 2 play together, as do 1 and 3.
+var Domino = (() => {
+  const tiles=[], first=c=>Math.floor(c/10), last=c=>c%10, flip=c=>10*last(c)+first(c);
+  const pips=c=>first(c)+last(c), has=(c,n)=>first(c)===n || last(c)===n;
+  for(let a=0;a<=6;a++) for(let b=a;b<=6;b++) tiles.push(10*a+b);
+  const next=(s,p)=>(p+(s.o.reverse?3:1))%s.hand.length;
+  function start(o={},prev,rand=Math.random) {
+    const stock=tiles.slice(), pairs=o.mode===2, n=pairs?4:2;
+    for(let i=27;i;i--) {
+      const j=Math.floor(rand()*(i+1));
+      [stock[i],stock[j]]=[stock[j],stock[i]];
+    }
+    const hand=Array.from({length:n},()=>stock.splice(0,7));
+    const lead=prev?next(prev,prev.lead):pairs?hand.findIndex(h=>h.includes(66)):Math.floor(rand()*2);
+    return {o,lead,turn:lead,round:(prev?.round||0)+1,score:prev?prev.score.slice():[0,0],
+      hand,stock,line:[],passes:0,missing:Array(n).fill(0)};
+  }
+  const ends=s=>s.line.length?[first(s.line[0]),last(s.line.at(-1))]:[];
+  const draw=s=>!s.result && !s.o.mode && s.stock.length>2;
+  function moves(s) {
+    if(s.result) return [];
+    const out=[], [l,r]=ends(s);
+    for(const c of s.hand[s.turn]) {
+      if(l==null) {
+        if(s.o.mode!==2 || s.round>1 || c===66) out.push({c,side:0});
+      } else {
+        if(has(c,l)) out.push({c,side:0});
+        if(has(c,r)) out.push({c,side:1});
+      }
+    }
+    return out;
+  }
+  function finish(s,blocked) {
+    const left=s.hand.map(h=>h.reduce((v,c)=>v+pips(c),0)), sums=left.slice(0,2);
+    if(left.length===4) { sums[0]+=left[2]; sums[1]+=left[3]; }
+    const win=!blocked && left.length===4?s.turn%2:sums[0]===sums[1]?-1:+(sums[1]<sums[0]);
+    const points=win<0?0:sums[1-win]-(left.length===2?sums[win]:0);
+    if(win>=0) s.score[win]+=points;
+    s.result={blocked,left,sums,win,points,over:win>=0 && s.score[win]>=100};
+  }
+  function play(s,a) {
+    if(s.result || !a) return false;
+    const p=s.turn, h=s.hand[p], [l,r]=ends(s);
+    if(a.draw) {
+      if(!draw(s)) return false;
+      h.push(s.stock.pop()); s.missing[p]=0;
+      return true;
+    }
+    const options=moves(s);
+    if(a.pass) {
+      if(draw(s) || options.length) return false;
+      s.missing[p]|=(1<<l)|(1<<r);
+      if(++s.passes===s.hand.length) finish(s,true);
+    } else {
+      const {c,side}=a;
+      if(!options.some(m=>m.c===c && m.side===side)) return false;
+      h.splice(h.indexOf(c),1);
+      if(side) s.line.push(first(c)===r?c:flip(c));
+      else s.line.unshift(l==null || last(c)===l?c:flip(c));
+      s.passes=0;
+      if(!h.length) finish(s,false);
+    }
+    if(!s.result) s.turn=next(s,p);
+    return true;
+  }
+  // Count each double once. A pass rules out both numbers. A voluntary
+  // draw tells us nothing and can put either number back in that hand.
+  function choose(s,level=3,rand=Math.random,weights=level===2?[1,4,2,0,0]:s.o.mode?[1,4,2,8,2]:[1,6,1,12,3]) {
+    const options=moves(s);
+    if(!options.length) return draw(s)?{draw:true}:{pass:true};
+    if(options.length===1 || level===1) return options[Math.floor(rand()*options.length)];
+    const p=s.turn, h=s.hand[p], q=next(s,p), end=ends(s);
+    const own=Array(7).fill(0), unseen=Array(7).fill(7);
+    function count(c,inHand) {
+      for(const n of first(c)===last(c)?[first(c)]:[first(c),last(c)]) {
+        unseen[n]--; if(inHand) own[n]++;
+      }
+    }
+    for(const c of h) count(c,true);
+    for(const c of s.line) count(c,false);
+    const [cost,double,support,block,control]=weights;
+    let high=-Infinity, best;
+    for(const m of options) {
+      const {c,side}=m, a=first(c), b=last(c);
+      const x=end.length?(end[side]===a?b:a):a, y=end.length?end[1-side]:b;
+      const live=n=>s.missing[q]>>n&1?0:unseen[n];
+      const risk=live(x)+(x===y?0:live(y));
+      const count=n=>own[n]-Number(has(c,n));
+      const follow=count(x)+(x===y?0:count(y));
+      let value=cost*pips(c)+double*(a===b)+support*follow-control*risk+block*(!risk);
+      if(level===2) value+=rand()*5;
+      else if(!risk && !follow && s.hand.length===2 && !draw(s)) value-=block+support*h.length;
+      if(level===3 && s.hand.length===4 && s.missing[(p+2)%4]>>x&1) value-=support;
+      if(value>high) { high=value; best=m; }
+    }
+    return best;
+  }
+  return {start,moves,draw,play,choose,ends,tiles,first,last,pips,flip};
+})();
+if(typeof module!=='undefined') module.exports=Domino;
+(() => {
+  const $=id=>document.getElementById(id), cfg=JSON.parse($('cfg').textContent), T=cfg.t, R=Domino;
+  const lang=document.documentElement.lang, key='solicards-domino-'+lang, opt=cfg.options[0], board=$('board');
+  const read=(k,d)=>{ try { return JSON.parse(Soli.store.getItem(k))??d; } catch { return d; } };
+  const write=(k,v)=>{ try { Soli.store.setItem(k,JSON.stringify(v)); } catch {} };
+  const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const look={table:'green',cards:'classic',...read('solicards-look',{})};
+  const paint=()=>{ for(const k in look) document.documentElement.dataset[k]=look[k]; };
+  let mode=read(key+'-mode',opt.def), level=read(key+'-opt',2), s=read(key), picked, timer;
+  const mine=()=>!s.result && !s.turn, pairs=()=>s.o.mode===2;
+  const names=()=>pairs()?T.seats:[T.you,T.cpu], teams=()=>pairs()?T.teams:names();
+  const face=n=>['','4','08','048','0268','02468','023568'][n].split('').map(i=>
+    `<circle cx="${5+i%3*7}" cy="${5+Math.floor(i/3)*7}" r="2.65"/>`).join('');
+  const tile=c=>`<svg viewBox="0 0 24 48" role="img" aria-label="${R.first(c)} · ${R.last(c)}">
+    ${face(R.first(c))}<path d="M2 24H22" stroke="#95866c" stroke-width=".8"/><circle cx="12" cy="24" r="1.25" fill="#b28b4d"/>
+    <g transform="translate(0 24)">${face(R.last(c))}</g></svg>`;
+  board.innerHTML='<div class="players"></div><div class="chain"></div><div class="prompt" aria-live="polite"></div><div class="stones"></div>';
+  const part=k=>board.querySelector('.'+k), chain=part('chain');
+  // Work in half-tile units. Reserve a non-double to bridge each bend.
+  // Search row lengths for the largest scale that fits both dimensions.
+  function layout(limit) {
+    let x=0,y=0,d=1,lo=0,hi=0;
+    const items=[];
+    s.line.forEach((c,i)=>{
+      const w=c%11?2:1, bend=w===2 && i<s.line.length-1 && (d>0?x:limit-x)+w>limit;
+      const cx=x+d*(bend ? .5 : w/2), cy=y+(bend?1.12:0);
+      items.push({c,x:cx,y:cy,angle:bend || w===1?0:-90*d});
+      lo=Math.min(lo,cx-(bend ? .5 : w/2)); hi=Math.max(hi,cx+(bend ? .5 : w/2));
+      if(bend) { d=-d; y+=2.24; } else x+=d*w;
+    });
+    const scale=Math.min((chain.clientWidth-92)/(hi-lo), (chain.clientHeight-6)/(y+2),look.cards==='big'?62:52);
+    return {items,scale,mid:(lo+hi)/2,x,y,d};
+  }
+  function line() {
+    if(!s.line.length) {
+      chain.textContent=s.turn?names()[s.turn]:pairs() && s.round===1?T.six:T.lead;
+      return;
+    }
+    let fit=layout(6);
+    for(let n=7;n<=56;n++) {
+      const t=layout(n);
+      if(t.scale>fit.scale || t.scale===fit.scale && t.y<fit.y) fit=t;
+    }
+    const {items,scale:u,mid,x,y,d}=fit;
+    const at=(a,b)=>`left:calc(50% + ${(a-mid)*u}px);top:calc(50% + ${(b-y/2)*u}px)`;
+    chain.style.setProperty('--unit',u+'px');
+    chain.innerHTML=items.map(t=>`<div style="${at(t.x,t.y)};rotate:${t.angle}deg">${tile(t.c)}</div>`).join('')+
+      R.ends(s).map((v,i)=>`<button data-side="${i}" style="${at(i?x+d*23/u:-23/u,i?y:0)}" ${picked==null?'disabled':''}>${v}</button>`).join('');
+  }
+  function render() {
+    const moves=R.moves(s), can=mine(), h=s.hand[0], size=h.length;
+    const seats=pairs()?[1,2,3]:[1], n=s.hand.length;
+    const passed=p=>((s.turn-p)*(s.o.reverse?-1:1)+n)%n;
+    board.classList.toggle('crowded',size>7);
+    part('players').innerHTML=seats.map(p=>`<div class="${s.turn===p?'on':''}">${names()[p]} · ${s.hand[p].length}
+      <div>${passed(p) && passed(p)<=s.passes?T.passed:'<i></i>'.repeat(s.hand[p].length)}</div></div>`).join('');
+    line();
+    const draw=R.draw(s), pass=!draw && !moves.length;
+    const text=!can?(s.line.length?names()[s.turn]:''):picked!=null?T.pick:moves.length?T.play:draw?T.need:T.stuck;
+    part('prompt').innerHTML=`<span>${text}</span>`+(draw || pass?
+      `<button id="${draw?'draw':'pass'}" ${can?'':'disabled'}>${draw?T.take+' · '+s.stock.length:T.pass}</button>`:'');
+    part('stones').style.setProperty('--cols',Math.max(7,Math.ceil(size/2)));
+    part('stones').innerHTML=h.map(c=>`<button data-c="${c}" aria-pressed="${picked===c}"
+      ${can && moves.some(m=>m.c===c)?'':'disabled'}>${tile(c)}</button>`).join('');
+    $('scoreline').innerHTML=`<span>${opt.names[opt.values.indexOf(s.o.mode)]} · 100</span>`+
+      teams().map((t,i)=>`<span>${t} <b>${s.score[i]}</b></span>`).join('');
+    $('hint').disabled=!can;
+    if(s.result) report();
+  }
+  function report() {
+    const {blocked,left,sums,win,points,over}=s.result;
+    $('endh').textContent=over?(win?T.lost:T.victory):blocked?T.blocked:T.handEnd;
+    $('endb').innerHTML=(over && blocked?'<p>'+T.blocked+'</p>':'')+
+      s.hand.map((h,p)=>`<div class="remain"><span>${names()[p]} · ${left[p]}</span><div>${h.map(tile).join('')}</div></div>`).join('')+
+      `<table><thead><tr><th></th><th>${T.leftover}</th><th>+</th><th>${T.sum}</th></tr></thead><tbody>`+
+      teams().map((t,i)=>`<tr class="${win===i?'winner':''}"><th>${t}</th><td>${sums[i]}</td><td>${win===i?points:0}</td><td>${s.score[i]}</td></tr>`).join('')+
+      '</tbody></table>'+(win<0?'<p>'+T.tie+'</p>':'');
+    $('endgo').textContent=over?T.again:T.next; $('endgo').onclick=()=>deal(over);
+    $('end').hidden=false; board.closest('.desk').inert=true; $('endgo').focus();
+  }
+  function update() {
+    clearTimeout(timer); picked=null; write(key,s); render();
+    if(!s.result && s.turn) timer=setTimeout(()=>move(R.choose(s,level)),quiet?15:650);
+  }
+  function move(a) {
+    const human=mine();
+    if(!R.play(s,a)) return;
+    if(human) Soli.played();
+    update();
+  }
+  function deal(fresh) {
+    $('end').hidden=true; board.closest('.desk').inert=false;
+    s=fresh?R.start({mode,reverse:lang==='es'}):R.start(s.o,s); update();
+  }
+  board.onclick=e=>{
+    const b=e.target.closest('button');
+    if(!mine() || !b || b.disabled) return;
+    if(b.id==='draw' || b.id==='pass') return move({[b.id]:true});
+    if(b.dataset.side!=null) return move({c:picked,side:+b.dataset.side});
+    const c=+b.dataset.c, list=R.moves(s).filter(a=>a.c===c);
+    if(list.length===1) return move(list[0]);
+    picked=picked===c?null:c; render();
+    if(picked!=null) chain.querySelector('button').focus({preventScroll:true});
+  };
+  $('hint').onclick=()=>{
+    if(!mine()) return;
+    const a=R.choose(s);
+    picked=R.moves(s).filter(m=>m.c===a.c).length===2?a.c:null; render();
+    const b=a.draw?$('draw'):a.pass?$('pass'):board.querySelector('[data-c="'+a.c+'"]');
+    b.classList.add('advice');
+    if(picked!=null) chain.querySelector('[data-side="'+a.side+'"]').classList.add('advice');
+  };
+  $('opt').value=level;
+  $('opt').onchange=e=>write(key+'-opt',level=+e.target.value);
+  $('new').onclick=()=>{ if(confirm(T.sure)) deal(true); };
+  const panel=$('rulesBox'), sty=$('sty');
+  panel.innerHTML=`<h2>${T.rules}</h2><label class="opt"><span>${opt.label}</span><select data-o="mode">${opt.values.map((v,i)=>
+    `<option value="${v}" ${mode===v?'selected':''}>${opt.names[i]}</option>`).join('')}</select></label>
+    <p class="note">${T.rulesNote}</p><button class="done">${T.done}</button>`;
+  $('rules').onclick=()=>panel.showModal();
+  panel.onchange=e=>write(key+'-mode',mode=+e.target.value);
+  panel.onclick=e=>{ if(e.target===panel || e.target.closest('.done')) panel.close(); };
+  sty.classList.add('dominoStyle'); $('style').setAttribute('aria-label',T.theme);
+  sty.innerHTML=['table','cards'].map((k,i)=>'<div>'+ (i?['classic','big']:['green','blue','wine','night']).map((v,j)=>
+    `<button class="sw sw-${k}" data-k="${k}" data-v="${v}" aria-label="${T.styles[4*i+j]}">${i?tile(46):''}</button>`).join('')+'</div>').join('');
+  $('style').onclick=()=>sty.showModal();
+  sty.onclick=e=>{
+    const b=e.target.closest('button');
+    if(!b) { if(e.target===sty) sty.close(); return; }
+    look[b.dataset.k]=b.dataset.v; write('solicards-look',look); paint(); render();
+  };
+  $('end').classList.add('dominoEnd'); $('end').querySelector('.fan').remove();
+  paint(); if(s) update(); else deal(true);
+  new ResizeObserver(line).observe(chain);
+})();
