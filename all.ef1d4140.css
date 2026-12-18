@@ -99,7 +99,7 @@ footer summary { list-style: none; pointer-events: none; } footer summary::-webk
 @media (prefers-reduced-motion: reduce) { .card, .card i { transition: none !important; } .hint i, .fan i { animation-duration: .01s; } }
 
 .lang { position: relative; z-index: 30; } .lang summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1.5px solid var(--color-rule); border-radius: var(--radius); list-style: none; color: var(--color-ink); cursor: pointer; } .lang summary::-webkit-details-marker { display: none; } .lang summary:hover, .lang[open] summary { border-color: var(--color-ink); } .lang svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; }
-.langs { position: absolute; inset-inline-end: 0; top: calc(100% + 8px); width: min(560px, calc(100vw - 24px)); max-height: min(72vh, 620px); overflow: auto; overscroll-behavior: contain; columns: 3 130px; column-gap: 4px; padding: 12px; border: 1.5px solid var(--color-ink); border-radius: var(--radius); background: var(--color-paper); box-shadow: 0 24px 40px -18px var(--color-shade); } .langs a { display: block; padding: 8px 12px; border-radius: 4px; color: var(--color-ink); text-decoration: none; white-space: nowrap; break-inside: avoid; } .langs a:hover { background: var(--color-paper-2); } .langs a[aria-current] { background: var(--color-accent); color: var(--color-paper); }
+.langs { position: absolute; inset-inline-end: 0; top: calc(100% + 8px); width: min(560px, calc(100vw - 24px)); max-height: min(72vh, 620px); overflow: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); column-gap: 4px; padding: 12px; border: 1.5px solid var(--color-ink); border-radius: var(--radius); background: var(--color-paper); box-shadow: 0 24px 40px -18px var(--color-shade); } .langs a { display: block; padding: 8px 12px; border-radius: 4px; color: var(--color-ink); text-decoration: none; white-space: nowrap; } .langs a:hover { background: var(--color-paper-2); } .langs a[aria-current] { background: var(--color-accent); color: var(--color-paper); }
 .help { display: grid; place-items: center; width: 46px; height: 46px; border: 1.5px solid var(--color-ink); border-radius: var(--radius); font-weight: 700; text-decoration: none; } .help:hover { background: var(--color-paper-2); }
 .text { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } .text ol { counter-reset: step; display: grid; gap: 16px; margin: 18px 0 0; padding: 0; list-style: none; font-size: 20px; } .text li { counter-increment: step; display: grid; grid-template-columns: 44px minmax(0, 1fr); max-width: 62ch; text-wrap: pretty; } .text li::before { content: counter(step); font: 700 27px/1.15 var(--font-display); color: var(--color-accent); } #how { scroll-margin-top: 20px; }
 .fan i { background-position: calc(var(--r, 0) * 100% / 12) calc(var(--s) * 100% / 3); }
@@ -314,6 +314,14 @@ html:is(:lang(ko), :lang(vi), :lang(th), :lang(ar), :lang(hi), :lang(zh)) :is(.b
 }
 :lang(ja) .text, :lang(ja).text { word-break: auto-phrase; line-break: strict; } .guide h2, .guide h3 { text-wrap: balance; }
 /* The overview of all card games of a language (src/hub.json): each game with a fan of its own cards. */
+.hub section h2 { margin-bottom: 12px; }
+.hub .mini-grid { display: grid; grid-template-columns: repeat(3, 26px); gap: 1px; justify-self: center; padding: 2px; background: var(--color-ink); border-radius: 4px; }
+.hub .mini-grid i { text-align: center; font: 700 19px/26px var(--font-body); background: white; }
+.hub .numbers i:empty { background: #e7f2eb; }
+.hub .field { background: #85938f; }
+.hub .field i { color: #174e9e; background: #e1e6e3; }
+.hub .field i:nth-child(5) { color: #12643b; }
+.hub .field i:nth-child(3n) { color: var(--color-red); background: #c4cfcc; box-shadow: inset 2px 2px white, inset -2px -2px #657672; }
 .hub h2 { margin: 46px 0 0; } .hub ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 0 var(--space-xl); list-style: none; margin: 12px 0 0; padding: 0; } .text.hub li { display: block; max-width: none; border-top: 1.5px solid var(--color-rule); } .text.hub li::before { content: none; }
 .hub li a { --w: 54px; display: grid; grid-template-columns: 118px minmax(0, 1fr); align-items: center; gap: 22px; padding: 16px 0; text-decoration: none; } .hub li b { display: block; font: 700 22px/1.25 var(--font-display); } .hub li small { display: block; margin-top: 3px; font-size: 17px; line-height: 1.45; color: var(--color-ink-2); text-wrap: pretty; } .hub li a:hover b { color: var(--color-accent); text-decoration: underline; }
 @media (max-width: 420px) {

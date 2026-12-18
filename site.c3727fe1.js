@@ -4,6 +4,7 @@ function openFinder(trigger, recent, keyboard) {
   const [search, last, solos, cards, boards, other, empty, close] = JSON.parse(trigger.dataset.words);
   const aliases = {
     klondike:'solitaire|solitario|patience|pasjans|косынка', mines:'minesweeper|buscaminas|campo minato|démineur',
+    jigsaw:'jigsaw puzzles|puzzle|yapboz', lines:'color lines|kulki',
     ludo:'parchís|parcheesi|pachisi|mensch ärgere dich nicht|petits chevaux|chińczyk|kızma birader',
     gomoku:'tic tac toe|five in a row|caro', reversi:'othello', checkers:'draughts|damas',
     xiangqi:'chinese chess', star:'chinese checkers', mill:'nine mens morris', mahjong:'mah jongg',
@@ -12,14 +13,14 @@ function openFinder(trigger, recent, keyboard) {
   const fold = s => s.toLowerCase().normalize('NFKD').replace(/\p{Diacritic}/gu,'')
     .replace(/ł/g,'l').replace(/ı/g,'i').replace(/ß/g,'ss').replace(/[^\p{L}\p{N}\p{M}]/gu,'');
   const board = ['backgammon','checkers','chess','gomoku','ludo','mancala','mill','reversi','snakes','star','xiangqi'];
-  const rest = ['domino','mexicantrain','mines','okey','remiro','sudoku','yatzy'];
+  const rest = ['domino','jigsaw','lines','mexicantrain','mines','okey','remiro','sudoku','yatzy'];
   const games = new Map();
   for (const a of trigger.nextElementSibling.querySelectorAll('a')) {
     const id = a.dataset.game;
     const group = board.includes(id) ? boards : rest.includes(id) ? other : a.dataset.cards ? cards : solos;
     games.set(id, {id, group, url:a.pathname, name:a.textContent, pair:a.dataset.cards});
   }
-  for (const [id,url,name] of JSON.parse(trigger.dataset.variants)) games.set(id,{id,url,name,group:solos});
+  for (const [id,url,name] of JSON.parse(trigger.dataset.variants)) games.set(id,{id,url,name,group:id === 'brain' ? other : solos});
 
   // Tiny card fans use each game's ranks and suits, without fetching deck sheets.
   const pairs = {
@@ -29,7 +30,7 @@ function openFinder(trigger, recent, keyboard) {
     russian:[9,3,8,3], eightoff:[7,1,6,1], clock:[11,2,12,3], doubleklondike:[0,1,0,1],
     spider2:[12,0,11,1], spider4:[12,2,11,3], klondike3:[10,0,9,1], pyramid40:[6,3,5,2], klondike40:[0,3,6,0]
   };
-  const symbols = {mahjong:'中', mines:'⚑', yatzy:'⚄', okey:'12', remiro:'13', koikoi:'花',
+  const symbols = {brain:'?', jigsaw:'🧩', lines:'🔵', mahjong:'中', mines:'⚑', yatzy:'⚄', okey:'12', remiro:'13', koikoi:'花',
     checkers:'⛀', chess:'♞', sudoku:'▦', gomoku:'×○', xiangqi:'帥', reversi:'◐', backgammon:'▼▲', ludo:'⚄',
     mill:'⊞', mancala:'⠿', snakes:'⚂', star:'✡', domino:'⚃', mexicantrain:'⚃'};
   function picture({id,pair}) {
@@ -251,8 +252,9 @@ const Soli = (() => {
         window.history.replaceState(window.history.state, '', url);
       }
       line.hidden = day !== dealDate();
-      totals.hidden = panel.hidden = true;
-      button.hidden = line.hidden || !win;
+      totals.hidden = true;
+      if (panel) panel.hidden = true;
+      if (button) button.hidden = line.hidden || !win;
       if (line.hidden) return;
       const d = new Date(day + 'T12:00:00');
       const short = d.toLocaleDateString(lang,{ month:'2-digit', day:'2-digit' });
@@ -281,7 +283,7 @@ const Soli = (() => {
       report(game, day, seconds).then(stats => {
         if (!stats || version !== current) return;
         const { plays, wins, faster:percent } = stats;
-        const summary = label(played,plays) + ' · ' + label(won,wins);
+        const summary = label(played,plays) + (won ? ' · ' + label(won,wins) : '');
         totals.querySelector('.long').textContent = summary;
         totals.querySelector('.short').setAttribute('aria-label',summary);
         totals.title = summary;
