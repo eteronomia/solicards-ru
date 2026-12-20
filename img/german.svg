@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 24">
+  <title>Leaf, heart, acorn and bell</title>
+  <g stroke="#281e17" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#237548" d="M12 17C1 23 0 12 4 8L5 2L10 5L12 2L14 5L19 2L20 8C24 12 23 23 12 17Z"/>
+    <path fill="#ffd33d" d="M12 17C1 23 0 12 4 8L5 2L10 5L12 2Z"/>
+    <path fill="none" d="M12 4V19L10 22M8 10L12 13L16 10"/>
+    <path fill="#ef3041" d="M36 22C32 18 25.5 13 25.5 8A5.7 5.7 0 0 1 36 5A5.7 5.7 0 0 1 46.5 8C46.5 13 40 18 36 22Z"/>
+    <path fill="#8c1929" stroke="none" d="M36 20Q44 10 40 3Q45 3 45 8Q45 12 36 20"/>
+    <path fill="#e52b26" d="M53 15V8C53-1 67-1 67 8V15Z"/>
+    <path fill="#ffdb42" stroke="none" d="M54 10V8Q54 3 60 2.5V10Z"/>
+    <path fill="#267248" d="M52 13Q60 11 68 13V16Q67 20 60 20Q53 20 52 16Z"/>
+    <path fill="none" d="M53 16L56 15L59 17L62 15L65 17L67 16M60 20L59 23"/>
+    <circle cx="84" cy="11.5" r="9.7" fill="#ffce30"/>
+    <path fill="#358144" d="M75 14H93Q90 21 84 21T75 14Z"/>
+    <path fill="#e7302c" d="M74.5 10Q84 8 93.5 10V14Q84 12 74.5 14Z"/>
+    <path d="M84 2V5M84 21V22" stroke-width="3"/>
+  </g>
+</svg>

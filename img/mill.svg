@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 720">
+  <defs>
+    <linearGradient id="oak" x2=".28" y2="1">
+      <stop stop-color="#f6d69d"/><stop offset=".35" stop-color="#e9b97d"/><stop offset=".62" stop-color="#efc68d"/><stop offset="1" stop-color="#d89c5e"/>
+    </linearGradient>
+    <pattern id="grain" width="720" height="89" patternUnits="userSpaceOnUse">
+      <path d="M0 5Q310 21 720 4M0 11Q260 25 720 9M0 37C230 13 440 51 720 18M0 38C230 14 440 52 720 19M0 43Q540 32 720 23M0 68Q430 54 720 70M0 77C290 55 360 84 720 76M0 84Q140 73 720 87" stroke="#7b3512" opacity=".11" fill="none"/>
+      <path d="M0 8Q360 26 720 5M0 47Q240 33 720 42M0 71Q380 54 720 72" stroke="#fff1cd" opacity=".23" stroke-width="2" fill="none"/>
+    </pattern>
+    <path id="track" d="M60 60h600v600H60zM160 160h400v400H160zM260 260h200v200H260zM360 60v200m0 200v200M60 360h200m200 0h200"/>
+    <g id="side">
+      <circle cx="60" cy="60" r="13"/><circle cx="360" cy="60" r="13"/>
+      <circle cx="160" cy="160" r="13"/><circle cx="360" cy="160" r="13"/>
+      <circle cx="260" cy="260" r="13"/><circle cx="360" cy="260" r="13"/>
+    </g>
+    <g id="disc" stroke="#402211" stroke-width="3"><circle r="39"/><circle r="29" stroke="#a98054" fill="none"/></g>
+  </defs>
+  <rect width="720" height="720" fill="#67391e"/>
+  <rect x="4" y="4" width="712" height="712" fill="url(#oak)"/>
+  <rect width="720" height="720" fill="url(#grain)"/>
+  <rect x="12" y="12" width="696" height="696" stroke="#86572c" stroke-width="3" fill="none"/>
+  <g fill="#402518">
+    <use href="#track" stroke="#ffe0a6" stroke-width="7" y="2" fill="none"/>
+    <use href="#track" stroke="#402518" stroke-width="6" fill="none"/>
+    <use href="#side"/><use href="#side" transform="rotate(90 360 360)"/>
+    <use href="#side" transform="rotate(180 360 360)"/><use href="#side" transform="rotate(270 360 360)"/>
+  </g>
+  <style>#sample{display:none}#sample:target{display:inline}</style>
+  <g id="sample">
+    <g fill="#fff5db"><use href="#disc" x="360" y="60"/><use href="#disc" x="360" y="160"/><use href="#disc" x="360" y="260"/><use href="#disc" x="160" y="360"/><use href="#disc" x="560" y="560"/></g>
+    <g fill="#282320"><use href="#disc" x="60" y="60"/><use href="#disc" x="560" y="160"/><use href="#disc" x="460" y="360"/><use href="#disc" x="360" y="560"/><use href="#disc" x="60" y="660"/></g>
+  </g>
+</svg>

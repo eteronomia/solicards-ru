@@ -1,0 +1,760 @@
+// One outstanding request per table. A move interrupts a search, and only the
+// exact move shown consumes a step of the saved line.
+function hintButtonFor(cfg, request, show, clear, spend) {
+  const hint = document.getElementById('hint'), joker = document.getElementById('use-joker');
+  const message = document.getElementById('hint-message');
+  let worker, line = [];
+  function cancel() {
+    worker?.terminate();
+    worker = null;
+    hint.removeAttribute('aria-busy');
+  }
+  addEventListener('pagehide', cancel);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cancel(); });
+  function display() {
+    if (line.length) return show(line[0]);
+    message.textContent = cfg.noWay + (document.getElementById('undo').disabled ? '' : cfg.retry);
+  }
+  hint.onclick = () => {
+    if (worker || document.hidden) return;
+    const state = request();
+    if (!state) return;
+    message.textContent = '';
+    if (line.length) return display();
+    const ms = matchMedia('(pointer:coarse), (max-width:760px)').matches ? 1400 : 460;
+    hint.setAttribute('aria-busy','true');
+    try {
+      const current = worker = new Worker(cfg.hints);
+      current.onmessage = ({ data }) => {
+        if (worker !== current) return;
+        cancel(); line = data; display();
+      };
+      current.onerror = () => { if (worker === current) { cancel(); display(); } };
+      current.postMessage({ ...state, ms, scripts:cfg.rules, cfg:{ game:cfg.game, seeds:!!cfg.seeds, decks:!!cfg.decks } });
+    } catch { cancel(); display(); }
+  };
+  joker.onclick = spend;
+  return {
+    count(n) {
+      if (joker.dataset.n === String(n || '')) return;
+      joker.hidden = !n;
+      joker.dataset.n = n || '';
+      joker.setAttribute('aria-label',joker.title+' '+n);
+    },
+    changed(move) {
+      cancel(); clear(); message.textContent = '';
+      if (move && line.length && line[0].every((v,i)=>move[i] === v)) line.shift();
+      else line = [];
+    }
+  };
+}
+// SoliCards: Klondike, Spider and FreeCell in one small script. No libraries, no server. A card is a number: id + 1, negative
+// when it lies face down. Every pile is a list of cards, so a saved game or an undo step is just the piles as text.
+function solitaire(cfg, level) {
+  const localStorage = level ? null : Soli.store;
+  const G = cfg.game, T = cfg.t, $ = (id) => document.getElementById(id);
+  const board = !level && $('board'), SUIT = ['♠\uFE0E', '♥\uFE0E', '♣\uFE0E', '♦\uFE0E'], RANK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  if (cfg.letters) { RANK.splice(11, 3, ...cfg.letters.slice(0, 3)); RANK[1] = cfg.letters[3] || 'A'; } // the country's own corner letters
+  const regional = cfg.decks, KING = regional ? 10 : 13, drawSize = () => G === 'pyramid' || opt === 1 || (regional && opt === 2) ? 1 : 3;
+  const extra = cfg.seeds, rules = (level) => extra && solipack(G, level, suited);
+  let more = rules(level || 1);
+  const COLS = more?.cols || { klondike: 7, spider: 10, freecell: 8, yukon: 7, golf: 7, scorpion: 7, tripeaks: 10, pyramid: 7 }[G], FOUND = { spider: 8, golf: 0, tripeaks: 0, pyramid: 0 }[G] ?? 4, RUNS = G === 'spider' || G === 'scorpion', GRID = G === 'tripeaks' || G === 'pyramid', LADDER = G === 'golf' || G === 'tripeaks', N = more?.n || (G === 'spider' ? 104 : 4 * KING);
+  const KEY = `solicards3-${cfg.key || G}`, quiet = !level && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let preferred = level || cfg.opt || Number(localStorage.getItem(`${KEY}-opt`)) || 1;
+  let opt = preferred, P = {}, past = [], moves = 0, sec = 0, won = false, busy = 0, geo = {}, els = [], timer = 0, art = false, day = '', banked = false;
+  const look = { table: 'green', back: 'red', cards: 'classic' }; if (!level) try { Object.assign(look, JSON.parse(localStorage.getItem('solicards-look') || '{}')); } catch { /* private window */ }
+  const id = (c) => Math.abs(c) - 1, up = (c) => c > 0, r = (c) => (id(c) % KING) + 1;
+  const s = (c) => { const d = Math.floor(id(c) / KING); return G === 'spider' ? (opt === 1 ? 0 : opt === 2 ? d % 2 : d % 4) : d % 4; };
+  const top = (p) => P[p][P[p].length - 1], names = (k, n) => Array.from({ length: n }, (_, i) => k + i);
+  const TAB = more?.tab || (GRID ? [] : names('t', COLS)), Q = GRID ? names('q', 28) : [], FND = more?.fnd || names('f', FOUND), CELL = more?.cell || (G === 'freecell' ? names('c', 4) : []);
+  const ALL = more?.all || [...(G === 'freecell' || G === 'yukon' ? [] : ['stock']), ...(G === 'klondike' || GRID || G === 'golf' ? ['waste'] : []), ...(G === 'pyramid' ? ['out'] : []), ...Q, ...FND, ...CELL, ...TAB];
+
+  // Pyramid and TriPeaks: where each of the 28 cards lies (in card widths and rows); a card is free when nothing lies on it.
+  const SPOT = G === 'tripeaks' ? [[1.5, 0], [4.5, 0], [7.5, 0], ...[1, 2, 4, 5, 7, 8].map((x) => [x, 1]), ...Array.from({ length: 9 }, (_, i) => [i + 0.5, 2]), ...Array.from({ length: 10 }, (_, i) => [i, 3])] : Array.from({ length: 7 }, (_, y) => Array.from({ length: y + 1 }, (_, k) => [3 - y / 2 + k, y])).flat();
+  const bare = (p) => { const [x, y] = SPOT[p.slice(1)]; return !SPOT.some(([a, b], i) => b === y + 1 && Math.abs(a - x) === 0.5 && P[`q${i}`].length); };
+  const gone = () => more ? more.won(P) : (GRID ? Q.every((q) => !P[q].length) : G === 'golf' ? TAB.every((t) => !P[t].length) : FND.reduce((n, f) => n + P[f].length, 0) === N);
+  const strict = (a) => a.every((c, k) => up(c) && (!k || (r(c) === r(a[k - 1]) - 1 && s(c) === s(a[k - 1]))));
+  // Points, level and the days won live in this browser, no account needed.
+  const me = (() => { if (level) return {}; try { return JSON.parse(localStorage.getItem('solicards-me')) || {}; } catch { return {}; } })(); me.pts ||= 0; me.days ||= {};
+  const score = () => more ? opt * more.score(P) : opt * (10 * (GRID ? 28 - Q.reduce((n, q) => n + P[q].length, 0) : G === 'golf' ? 35 - TAB.reduce((n, t) => n + P[t].length, 0) : FND.reduce((n, x) => n + P[x].length, 0)) + 5 * (({ klondike: 21, spider: 44, scorpion: 12, yukon: opt === 1 ? 0 : 21 }[G] || 0) - TAB.reduce((n, t) => n + P[t].filter((c) => c < 0).length, 0)));
+  function bank(extra = 0) {
+    if (banked || !moves) return;
+    // Another game may have finished in a different tab since this deal began.
+    try {
+      const latest = JSON.parse(localStorage.getItem('solicards-me'));
+      if (latest) {
+        me.pts = Math.max(me.pts, latest.pts || 0);
+        Object.assign(me.days, latest.days);
+      }
+    } catch {}
+    me.pts += score() + extra; banked = true;
+    try { localStorage.setItem('solicards-me', JSON.stringify(me)); } catch {}
+  }
+  const seeded = (t) => { let h = 1779033703; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 3432918353) >>> 0; return () => { h = (h + 0x6D2B79F5) >>> 0; let x = Math.imul(h ^ (h >>> 15), 1 | h); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return (x ^ (x >>> 14)) >>> 0; }; };
+  function reset() {
+    clearTimeout(busy);
+    hints.changed();
+    document.getElementById('trail')?.remove(); els.forEach((e) => { e.style.visibility = ''; });
+    grab = null; clearTimeout(autoTimer);
+    clearInterval(timer); timer = busy = 0;
+    $('won').hidden = true;
+    els.forEach(e => e.getAnimations().forEach(a => a.cancel()));
+  }
+  function deal(on) {
+    reset();
+    bank();
+    const previous = day;
+    day = typeof on === 'string' ? on : '';
+    games.select(day);
+    // A saved level can change both the shuffle and the rules. Keep today's deal fixed per page.
+    if (day === Soli.dealDate()) opt = cfg.opt || 1;
+    else if (previous && !day) opt = preferred;
+    if (pick) pick.value = String(opt);
+    const rnd = day ? seeded(day + (regional ? cfg.key + opt : G)) : () => crypto.getRandomValues(new Uint32Array(1))[0];
+    let tries = 0, fair = false; const t0 = performance.now();
+    if (extra) {
+      more = rules(opt);
+      const bank = extra[opt - 1];
+      // Fixed effort on daily deals. For a slow search fall back to a shuffle already won by the counter.
+      for (let k = 0; k < 8; k++) {
+        P = more.deal(more.random(rnd()));
+        if (G === 'clock' || (fair = !!more.solve(P))) break;
+        if (k === 7) { P = more.deal(more.random(bank[rnd() % bank.length])); fair = true; }
+      }
+    } else do {
+    const d = Array.from({ length: N }, (_, i) => i + 1);
+    for (let i = d.length - 1; i > 0; i--) { const j = rnd() % (i + 1); [d[i], d[j]] = [d[j], d[i]]; }
+    P = Object.fromEntries(ALL.map((p) => [p, []]));
+    TAB.forEach((p, i) => {
+      const n = { klondike: i + 1, spider: i < 4 ? 6 : 5, freecell: i < 4 ? 7 : 6, yukon: i ? i + 5 : 1, golf: 5, scorpion: 7 }[G], hide = { klondike: n - 1, spider: n - 1, scorpion: i < 4 ? 3 : 0, yukon: opt === 1 ? 0 : i }[G] || 0;
+      P[p] = d.splice(0, n).map((c, k) => (k < hide ? -c : c));
+    });
+    Q.forEach((q) => { P[q] = [d.pop()]; });
+    if (P.stock) P.stock = d.map((c) => -c); if (LADDER) P.waste = [-P.stock.pop()];
+    P.turns = []; P.jok = opt === 3 ? [1, 1, 1] : [];
+    } while (!(fair = solvable(rnd)) && (regional || (++tries < (sure() ? 2000 : day ? 5 : 16) && (sure() || day || performance.now() - t0 < 450))));
+    calendar.show(day); banked = false; board.dataset.fair = fair;
+    past = []; moves = sec = 0; won = false;
+    faces(); layout(); save(); draw(); dealIn();
+  }
+  // Games where every deal can be won: a full search looks for a way to win, and only a deal that has one is kept (15 Dec 2026).
+  const sure = () => GRID || G === 'golf' || G === 'scorpion' || (G === 'yukon' && opt === 3);
+  /** The other games: plays a fresh deal silently a few times, so people get games that can be won. */
+  function solvable(rnd) {
+    if (GRID || G === 'golf') return winnable(regional ? Infinity : 5000) === true;
+    if (regional) return !!classic40(TAB.map((t) => P[t]), P.stock.map(Math.abs).reverse(), opt, 400);
+    if (sure()) return !!suited(TAB.map((t) => P[t]), G === 'yukon' ? [] : P.stock.slice().reverse(), G === 'yukon', 1500);
+    if (G === 'freecell' || G === 'spider') return true; // nearly every FreeCell and Spider deal can be won
+    const start = JSON.stringify(P), D = drawSize(); let ok = false;
+    for (let g = 0; g < 24 && !ok; g++) {
+      P = JSON.parse(start); let idle = 0;
+      for (let n = 0; n < 420; n++) {
+        if (gone() || (G === 'klondike' && !P.stock.length && !P.waste.length && TAB.every((x) => P[x].every(up)))) { ok = true; break; }
+        let m = null, high = 0; for (const x of options()) { const v = x.v + (rnd() % 100) / 40; if (v > high) { high = v; m = x; } }
+        if (m) { put(m.p, m.i, m.to); idle = 0; continue; }
+        if (!P.stock) break;
+        if (G === 'klondike' || G === 'pyramid') {
+          if (P.stock.length) for (let k = 0; k < D && P.stock.length; k++) P.waste.push(-P.stock.pop());
+          else if (P.waste.length && !(opt === 3 && P.turns.length > 1)) { P.turns.push(1); P.stock = P.waste.splice(0).reverse().map((c) => -c); } else break;
+          if (++idle > 60 / D + 4) break;
+        } else if (!P.stock.length) break;
+        else if (LADDER) P.waste.push(-P.stock.pop());
+        else {
+          const gap = TAB.find((x) => !P[x].length), full = TAB.filter((x) => P[x].length > 1);
+          if (gap && full.length) { const x = full[rnd() % full.length]; P[gap].push(P[x].pop()); flip(x); continue; }
+          TAB.forEach((x) => P[x].push(-P.stock.pop())); TAB.forEach(finish);
+        }
+      }
+    }
+    P = JSON.parse(start); return ok;
+  }
+  /** Golf, TriPeaks and Pyramid: is there a way to win? Only the ranks count here, and at the same table an earlier place in the
+   *  pack is never worse. null = gave up after `left` tries. Checked by tools/test-deals.mjs, as is suited() below. */
+  function winnable(left) {
+    const golf = G === 'golf', pyr = G === 'pyramid', bit = (i) => 1 << i, first = (m) => 31 - Math.clz32(m & -m), seen = new Map(), all = Array.from({ length: 14 }, (_, i) => i);
+    const rows = golf ? TAB.map((t) => P[t].map(r)) : (pyr ? [1, 2, 3, 4, 5, 6, 7] : [3, 6, 9, 10]).map(((n) => (k) => Q.slice(n, n += k).map((q) => r(P[q][0])))(0)), cards = rows.flat(), stock = P.stock.map(r).reverse();
+    const covers = rows.flatMap((row, y) => row.map((_, x) => (y === rows.length - 1 ? 0 : 3 << (rows.slice(0, y + 1).flat().length + x + (pyr || y === 2 ? 0 : Math.floor(x / (y + 1)))))));
+    const height = rows.map((c) => c.length), step = height.map((_, i) => 6 ** i), fits = all.map((a) => all.map((b) => !(opt === 3 && a === 13) && (Math.abs(a - b) === 1 || (opt === 1 && Math.abs(a - b) === 12))));
+    const next = all.map(() => [Infinity]), mates = Array(14).fill(0); let passes = false; // next[rank][place]: the first card of the pack it can follow
+    // Golf and TriPeaks: every card still on the table needs a card of its own to follow. `spare` counts, one hex digit a rank (6 =
+    // even), the cards that could be followed minus the cards that need one; a digit under 6 means there is no way to win any more.
+    const EVEN = 0x6666666666666, high = (x) => Math.floor(x / 2 ** 32), need = all.map((a) => (a ? 16 ** (a - 1) : 0)), gives = fits.map((row) => row.reduce((n, ok, c) => n + (ok ? need[c] : 0), 0)), later = [0];
+    const short = (x) => { const d = x - EVEN; return (d & ~x & 0x88888888) || (high(d) & ~high(x) & 0x88888); };
+    for (let j = stock.length - 1; j >= 0; j--) { if (pyr && stock[j] !== KING) mates[KING - stock[j]] |= bit(j); later.unshift(gives[stock[j]] + later[0]); all.forEach((a) => next[a].unshift(fits[stock[j]][a] ? j + 1 : next[a][0])); }
+    const visit = (table, open, at, spare) => { // open: the open card, in Pyramid the cards still in the pack
+      if (--left < 0) return null;
+      if (!table) return true;
+      if (!pyr && short(spare)) return false;
+      const key = table * (pyr ? 2 ** 24 : 16) + open; if (seen.get(key) <= at) return false; seen.set(key, at);
+      let free = golf ? 127 : 0; if (!golf) for (let m = table; m; m &= m - 1) if (!(covers[first(m)] & table)) free |= m & -m;
+      for (let draw = 0; draw < 2; draw++) for (let m = free; m; m &= m - 1) {
+        const i = first(m), c = golf ? rows[i][height[i] - 1] : cards[i], rest = table - (golf ? step[i] : bit(i)); let w;
+        if (!pyr) {
+          if (!c || fits[open][c] === Boolean(draw)) continue;
+          const to = draw ? next[c][at] : at; if (to === Infinity) continue;
+          if (golf) height[i]--; w = visit(rest, c, to, spare + need[c] - gives[open] - later[at] + later[to]); if (golf) height[i]++;
+          if (w !== false) return w;
+        } else if (!draw) {
+          if (c === KING) return visit(rest, open, at);
+          for (let n = m & (m - 1); n; n &= n - 1) if (c + cards[first(n)] === KING && (w = visit(rest ^ (n & -n), open, at)) !== false) return w;
+        } else {
+          const now = at % 24, top = 31 - Math.clz32(open & (bit(now) - 1));
+          for (let n = open & mates[c]; n; n &= n - 1) {
+            const j = first(n), to = passes ? at - now + j + (j < now && j !== top ? 24 : 0) : 0; if (to >= 72) continue;
+            if ((w = visit(rest, open ^ bit(j), to)) !== false) return w;
+            if (!passes) break;
+          }
+        }
+      }
+      return false;
+    };
+    if (!pyr) return visit(golf ? 6 ** 7 - 1 : bit(28) - 1, r(top('waste')), 0, cards.reduce((n, c) => n + gives[c] - need[c], EVEN + gives[r(top('waste'))]) + later[0]);
+    const pack = mates.reduce((a, b) => a | b), yes = visit(bit(28) - 1, pack, 0); if (opt !== 3 || !yes) return yes; // hard: three passes
+    seen.clear(); passes = true; return visit(bit(28) - 1, pack, 0);
+  }
+  /** Scorpion and Russian Solitaire (Yukon on Hard), where a card goes only on its own suit: an ordinary shuffle can be won only one
+   *  time in eight (Scorpion) or fourteen (Russian). Returns the way to win, false (there is none) or null (gave up after `left`
+   *  tables). cols as in P (negative = face down), pack in the order it is dealt. */
+  function suited(cols, pack, russian, left) {
+    const abs = Math.abs, rank = (c) => (abs(c) - 1) % 13, last = (a) => a[a.length - 1], turn = (a) => { if (a.length && last(a) < 0) a.push(-a.pop()); };
+    // First a quick test: cards that lie wrong must all come free some day, even if nothing else were ever in the way.
+    const under = [], open = new Set(pack.map(abs)), todo = new Set();
+    for (const a of cols) a.forEach((c, k) => { under[abs(c)] = k ? abs(a[k - 1]) : 0; if (k === a.length - 1) open.add(abs(c)); if (russian || c < 0 || !k || a[k - 1] !== c + 1 || rank(c) === 12) todo.add(abs(c)); });
+    const down = new Set(cols.flat().filter((c) => c < 0).map(abs));
+    for (let n = -1; n !== todo.size;) { n = todo.size; for (const c of todo) if ((!down.has(c) || open.has(c)) && (rank(c) === 12 || open.has(c + 1) || (russian && open.has(c) && (!rank(c) || !todo.has(c - 1))))) { todo.delete(c); if (under[c]) open.add(under[c]); } }
+    if (todo.size) return false;
+    const seen = new Set();
+    const go = (T, stock, home, way) => {
+      for (let on = true; on;) { // a full run leaves the table (Scorpion); the next card of a suit goes up (Russian)
+        on = false;
+        T.forEach((a, j) => {
+          const c = last(a), n = a.length - 13; if (c === undefined) return;
+          if (russian) { if (home[Math.floor((c - 1) / 13)] === rank(c)) { home[Math.floor((c - 1) / 13)]++; a.pop(); turn(a); way = [...way, ['home', j]]; on = true; } }
+          else if (n >= 0 && rank(a[n]) === 12 && a.slice(n).every((x, k) => x > 0 && x === a[n] - k)) { home[Math.floor((c - 1) / 13)] = 13; a.length = n; turn(a); on = true; }
+        });
+      }
+      if (home.every((n) => n === 13)) return way;
+      if (--left < 0) return null;
+      const text = T.map((a) => a.join()), key = (stock.length ? text : text.sort()).join('|') + stock.length; if (seen.has(key)) return false; seen.add(key);
+      const at = []; T.forEach((a, i) => a.forEach((c, k) => { if (c > 0) at[c] = [i, k]; }));
+      const moves = stock.length ? [[25]] : []; let gap = false;
+      const add = (c, j) => { const [i, k] = at[c] || [j]; if (i === j || (!k && !T[j].length && !(stock.length && (i < 3 || j < 3)))) return; const b = T[i][k - 1]; moves.push([(!k ? 130 : b < 0 ? 200 : 60) + (russian && k && home[Math.floor((abs(b) - 1) / 13)] === rank(b) ? 110 : 0) + (!russian && !rank(last(T[i])) ? 10 : 0), i, k, j]); };
+      T.forEach((a, j) => { if (a.length) { if (rank(last(a))) add(last(a) - 1, j); } else { const early = stock.length && j < 3; if (gap && !early) return; if (!early) gap = true; for (const k of [13, 26, 39, 52]) add(k, j); } });
+      for (const [, i, k, j] of moves.sort((x, y) => y[0] - x[0])) {
+        const N = T.map((a) => a.slice()); let w;
+        if (i === undefined) { stock.forEach((c, n) => N[n].push(abs(c))); w = go(N, [], home.slice(), [...way, ['deck']]); }
+        else { N[j].push(...N[i].splice(k)); turn(N[i]); w = go(N, stock, home.slice(), [...way, ['move', i, k, j]]); }
+        if (w !== false) return w;
+      }
+      return false;
+    };
+    return go(cols.map((a) => a.slice()), pack, [0, 0, 0, 0], []);
+  }
+  /** A proof for the 40-card classic. Try every reachable waste card in one step, recording the clicks to get there.
+   *  On draw one the pack's order never limits the choice. On draw three keep the earliest pass at each position.
+   *  We need only one win: skip moves back from the bases and give up on expensive deals. */
+  function classic40(cols, pack, level, left) {
+    const group = level === 1, three = level === 3, seen = new Map(), way = [];
+    const rank = (c) => (c - 1) % 10 + 1, suit = (c) => Math.floor((c - 1) / 10);
+    const go = (T, stock, at, pass, home) => {
+      if (home.every((n) => n === 10)) return way.slice();
+      if (--left < 0) return null;
+      if (way.length > 220) return false;
+      const key = T.map((a) => a.join()).sort().join('|') + ':' + stock.join() + (three ? ':' + at : '');
+      if (seen.get(key) <= pass) return false;
+      seen.set(key, pass);
+      const moves = [], gap = T.findIndex((a) => !a.length), ready = (c) => home[suit(c)] + 1 === rank(c);
+      const add = (i, k, c, single, draws = 0, turn = pass) => {
+        const waste = i < 0, b = waste ? 0 : T[i][k - 1], reveal = b < 0;
+        const offer = (v, j) => moves.push([v - draws * .25, i, k, j, draws, turn]);
+        if (single && ready(c)) offer(100 + (reveal ? 20 : 0) - rank(c), -1);
+        const value = waste ? 42 : reveal ? 80 + k : !k ? 62 : ready(b) ? 58 : 12;
+        if (gap >= 0 && (waste || k) && (!group || rank(c) === 10)) offer(value - 9, gap);
+        for (let j = 0; j < T.length; j++) {
+          const t = T[j].at(-1);
+          if (j !== i && t && rank(c) + 1 === rank(t) && suit(c) !== suit(t)) offer(value, j);
+        }
+      };
+      T.forEach((a, i) => {
+        for (let k = a.length - 1; k >= 0 && a[k] > 0; k--) {
+          add(i, k, a[k], k === a.length - 1);
+          if (!group) break;
+        }
+      });
+      if (stock.length) {
+        let n = at, turn = pass;
+        for (let d = 0; ; d++) {
+          if (n) add(-1, n - 1, stock[n - 1], true, d, turn);
+          if (n === stock.length) { if (!at || turn > pass || (three && turn === 2)) break; n = 0; turn += 1; }
+          else n = Math.min(stock.length, n + (three ? 3 : 1));
+          if (turn > pass && !three && n >= at) break;
+        }
+      }
+      for (const [, i, k, j, draws, turn] of moves.sort((a, b) => b[0] - a[0])) {
+        const next = T.slice(), rest = i < 0 ? stock.slice() : stock, bases = home.slice(), len = way.length;
+        const a = i < 0 ? rest.splice(k, 1) : (next[i] = T[i].slice()).splice(k);
+        if (i >= 0 && next[i].at(-1) < 0) next[i][k - 1] *= -1;
+        if (j < 0) bases[suit(a[0])]++; else next[j] = T[j].concat(a);
+        for (let d = 0; d < draws; d++) way.push(['deck']);
+        way.push([j < 0 ? 'home' : 'move', i, k, j]);
+        const win = go(next, rest, i < 0 ? k : at, three ? turn : 0, bases);
+        if (win !== false) return win;
+        way.length = len;
+      }
+      return false;
+    };
+    return go(cols, pack, 0, 0, [0, 0, 0, 0]);
+  }
+  function dealIn() { // the cards fly from the pack to their columns
+    if (quiet) return;
+    Q.forEach((q, k) => { const e = els[id(P[q][0])]; e.animate([{ transform: `translate(${geo.at.stock[0]}px,${geo.at.stock[1]}px) rotate(-14deg)` }, { transform: `${e.style.transform} rotate(0deg)` }], { duration: 480, delay: k * 16, easing: 'cubic-bezier(.2,.95,.3,1)', fill: 'backwards' }); });
+    const [sx, sy] = geo.at.stock || [(geo.W - geo.cw) / 2, geo.y1 + geo.ch * 1.8]; let k = 0;
+    for (let row = 0; row < 11; row++) {
+      for (const p of TAB) {
+        if (P[p][row] === undefined) continue;
+        const e = els[id(P[p][row])];
+        e.animate([{ transform: `translate(${sx}px,${sy}px) rotate(-14deg)` }, { transform: `${e.style.transform} rotate(0deg)` }], { duration: 480, delay: k++ * 14, easing: 'cubic-bezier(.2,.95,.3,1)', fill: 'backwards' });
+      }
+    }
+  }
+  const snap = () => { past.push(JSON.stringify(P)); if (past.length > 400) past.shift(); };
+  const save = () => games.save(won ? null : { P, moves, sec, opt, day, past });
+  function tick() { if (!timer) timer = setInterval(() => { if (!document.hidden && !won) { sec++; stats(); if (sec % 5 === 0) save(); } }, 1000); }
+  const clock = () => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  function stats() { const all = me.pts + (banked ? 0 : score()); $('pts').textContent = all.toLocaleString(document.documentElement.lang); $('lvl').textContent = 1 + Math.floor(all / 1000); hints.count(P.jok?.length); $('moves').textContent = moves; $('time').textContent = clock(); $('undo').disabled = !past.length || won; }
+
+  // ---------- rules ----------
+  const run = (p, i) => {
+    if (more) return more.run(P, p, i);
+    const a = P[p].slice(i);
+    if (!a.length || !up(a[0]) || (RUNS && p[0] === 'f')) return null;
+    if (GRID) return a.length === 1 && (p[0] === 'q' ? bare(p) : p === 'waste' && G === 'pyramid') ? a : null;
+    if (G === 'golf') return p[0] === 't' && a.length === 1 ? a : null;
+    if ((G === 'yukon' || G === 'scorpion') && p[0] === 't') return a;
+    if (regional && opt > 1 && a.length > 1) return null;
+    if (p[0] !== 't') return i === P[p].length - 1 ? a : null;
+    for (let k = 1; k < a.length; k++) if (r(a[k]) !== r(a[k - 1]) - 1 || (regional ? s(a[k]) === s(a[k - 1]) : G === 'spider' ? s(a[k]) !== s(a[k - 1]) : s(a[k]) % 2 === s(a[k - 1]) % 2)) return null;
+    return a;
+  };
+  const room = (to) => (CELL.filter((c, i) => i < 5 - opt && !P[c].length).length + 1) * 2 ** TAB.filter((t) => !P[t].length && t !== to).length;
+  function can(a, to, from) {
+    if (more) return more.fits(P, a, to, from);
+    const c = a[0], t = top(to);
+    if (to === from) return false;
+    if (G === 'pyramid') return to === 'out' ? r(c) === KING : (to === 'waste' || (to[0] === 'q' && P[to].length > 0 && bare(to))) && t !== undefined && r(c) + r(t) === KING;
+    if (LADDER) { const x = r(top('waste')), gap = Math.abs(r(c) - x); return to === 'waste' && (from[0] === 't' || from[0] === 'q') && !(opt === 3 && x === 13) && (gap === 1 || (opt === 1 && gap === 12)); }
+    if (to[0] === 'f') return !RUNS && a.length === 1 && (t === undefined ? r(c) === 1 : s(t) === s(c) && r(c) === r(t) + 1);
+    if (to[0] === 'c') return a.length === 1 && t === undefined && Number(to[1]) < 5 - opt;
+    if (to[0] !== 't' || (G === 'freecell' && a.length > room(to))) return false;
+    if (t === undefined) return (regional && opt > 1) || (G !== 'klondike' && G !== 'yukon' && G !== 'scorpion') || r(c) === KING;
+    return up(t) && r(t) === r(c) + 1 && (regional ? s(t) !== s(c) : G === 'spider' || (G === 'scorpion' || (G === 'yukon' && opt === 3) ? s(t) === s(c) : s(t) % 2 !== s(c) % 2));
+  }
+  function flip(p) { const t = top(p); if (p[0] === 't' && t < 0) P[p][P[p].length - 1] = -t; }
+  function finish(p) { // Spider: a full run from king to ace in one suit leaves the table
+    const a = P[p], i = a.length - 13;
+    if (!RUNS || i < 0 || r(a[i]) !== 13 || !strict(a.slice(i))) return;
+    P[FND.find((f) => !P[f].length)].push(...a.splice(i)); flip(p);
+    // Scorpion can uncover another complete suit directly underneath this one.
+    finish(p);
+  }
+  function put(from, i, to) {
+    if (more) return more.put(P, [from, i, to]);
+    if (G === 'pyramid') { const c = P[from].pop(); if (to !== 'out') P.out.push(P[to].pop()); P.out.push(c); return; }
+    P[to].push(...P[from].splice(i)); flip(from); finish(from); finish(to); // in Scorpion a full run can come free under a pile that moves away
+  }
+  function move(from, i, to) {
+    snap(); put(from, i, to); after([from,i,to]);
+  }
+  function after(move) { hints.changed(move); Soli.played(); moves++; tick(); save(); draw(); check(); }
+  let autoTimer;
+  function check() {
+    if (gone()) return win();
+    if (more) {
+      if (more.finish(P)) { busy = true; autoTimer = setTimeout(auto, 260); }
+      if (G === 'clock' && !P.active) { clearInterval(timer); timer = 0; }
+      return;
+    }
+    const open = G === 'klondike' ? !P.stock.length && !P.waste.length && TAB.every((t) => P[t].every(up))
+      : (G === 'freecell' || G === 'yukon') && TAB.every((t) => P[t].every((c, k, a) => up(c) && (!k || r(a[k - 1]) >= r(c))));
+    if (open && !busy) { busy = true; autoTimer = setTimeout(auto, 260); }
+  }
+  function auto() {
+    if (more) {
+      if (!busy) return;
+      const m = more.finish(P);
+      if (m) { more.put(P, m); moves++; draw(); save(); if (gone()) return win(); autoTimer = setTimeout(auto, quiet ? 0 : 70); return; }
+      busy = false; return;
+    }
+    for (const p of [...TAB, ...CELL]) {
+      const t = top(p); if (t === undefined) continue;
+      const f = FND.find((x) => can([t], x, p));
+      if (f) { P[f].push(P[p].pop()); moves++; draw(); if (FND.reduce((n, x) => n + P[x].length, 0) === N) return win(); autoTimer = setTimeout(auto, quiet ? 0 : 70); return; }
+    }
+    busy = 0; save();
+  }
+  function available() {
+    if (more) return more.available(P);
+    if (!P.stock) return false;
+    if (P.stock.length) return G !== 'spider' || TAB.every((t) => P[t].length);
+    return (G === 'klondike' || G === 'pyramid') && P.waste.length && (opt !== 3 || P.turns.length < 2);
+  }
+  function turnStock() {
+    if (more) return more.put(P, ['stock']);
+    if (G === 'klondike' || G === 'pyramid') {
+      if (P.stock.length) for (let k = 0; k < drawSize() && P.stock.length; k++) P.waste.push(-P.stock.pop());
+      else { P.turns.push(1); P.stock = P.waste.splice(0).reverse().map((c) => -c); }
+    } else if (LADDER) P.waste.push(-P.stock.pop());
+    else { TAB.forEach((t) => { if (P.stock.length) P[t].push(-P.stock.pop()); }); TAB.forEach(finish); }
+  }
+  function refuse(p, i, to, blocked = false) {
+    if (!p || p[0] === 'f' || p === 'out') return;
+    const { covered, suited, alternate, king, space, pair, adjacent } = cfg.refusals;
+    const a = P[p].slice(i), c = a[0], column = to?.[0] === 't';
+    let line;
+    if (G === 'clock') line = blocked ? 'Play the face-up card on the active pile.' : 'Move the card to its matching hour.';
+    else if (G === 'addiction') line = r(c) === 2 ? 'Put a two in the first space of a row.' : 'Fill a gap with the next card of the same suit.';
+    else if (LADDER && (!blocked || p === 'waste')) line = opt === 3 && r(top('waste')) === 13 ? cfg.refusals.stop : adjacent;
+    else if (blocked && (GRID || G === 'golf' || c < 0 || p === 'waste' || p === 'reserve')) line = covered;
+    else if (G === 'pyramid') line = pair;
+    else if (G === 'crescent') line = blocked ? 'Move just the top card.' : 'Move up or down one rank in the same suit.';
+    else if (blocked && (G === 'fortythieves' && opt === 3 || regional && opt > 1)) line = cfg.refusals.single;
+    else if (blocked && G === 'canfield' && i) line = 'Move the whole column or just its top card.';
+    else if (G === 'freecell' && !blocked && a.length > (column ? room(to) : room())) line = space;
+    else if (G === 'eightoff' && !blocked && a.length > 1 + CELL.filter((x,k) => !P[x].length && (opt < 3 || k < 7)).length) line = space;
+    else if (column && !P[to].length && r(c) !== KING &&
+      (['klondike','doubleklondike','scorpion','yukon','russian'].includes(G) || G === 'eightoff' && opt > 1)) line = king;
+    else if (G === 'spider') line = blocked && opt > 1 ? cfg.refusals.group : cfg.refusals.lower;
+    else if (!to || column) line = ['scorpion','russian','fortythieves','eightoff'].includes(G) || G === 'yukon' && opt === 3 ? suited : alternate;
+    if (line) $('hint-message').textContent = line;
+  }
+  function stock() {
+    if (won || busy || grab) return;
+    if (available()) { snap(); turnStock(); after(['stock']); }
+    else if (G === 'spider' && P.stock.length) {
+      $('hint-message').textContent = cfg.refusals.fill;
+      flash(TAB.filter((t) => !P[t].length).map((g) => board.querySelector('[data-p="' + g + '"]')));
+    } else if (P.waste?.length && opt === 3 && !P.stock.length) flash([board.querySelector('[data-p="stock"]')]);
+  }
+  /** Where a tapped card would like to go: up to its suit first, then the best column, then a free cell. */
+  function best(a, from, i) {
+    if (more) return more.dest.filter((x) => can(a, x, from)).sort((x, y) => {
+      const rank = (x) => x[0] === 'f' ? 0 : x[0] === 'c' ? 3 : P[x].length ? 1 : 2;
+      return rank(x) - rank(y);
+    })[0];
+    if (G === 'pyramid') return r(a[0]) === KING ? 'out' : [...Q, 'waste'].find((x) => can(a, x, from));
+    if (LADDER) return can(a, 'waste', from) ? 'waste' : undefined;
+    const f = FND.find((x) => can(a, x, from)); if (f) return f;
+    const t = TAB.filter((x) => can(a, x, from) && !(i === 0 && from[0] === 't' && !P[x].length));
+    const rank = (x) => (!P[x].length ? 2 : G === 'spider' && s(top(x)) !== s(a[0]) ? 1 : 0);
+    return t.sort((x, y) => rank(x) - rank(y))[0] || CELL.find((c) => can(a, c, from));
+  }
+  /** Hard games: a joker brings out the card you need most, from wherever it hides. */
+  function joker() {
+    if (won || busy || grab || !P.jok?.length) return;
+    if (more) {
+      snap(); if (!packJoker(G, more, P)) { past.pop(); return; }
+      P.jok.pop();
+    } else {
+    const where = (n) => ALL.find((p) => p[0] !== 'f' && P[p].some((x) => Math.abs(x) === n)); let go = null;
+    if (GRID) { const q = Q.filter((x) => P[x].length && bare(x))[0]; if (q) go = { n: top(q), p: q, to: G === 'pyramid' ? 'out' : 'waste' }; }
+    else if (G === 'golf') { const t = [...TAB].sort((x, y) => P[y].length - P[x].length)[0]; if (P[t].length) go = { n: top(t), p: t, to: 'waste' }; }
+    else if (RUNS) {
+      for (const t of TAB) {
+        const c = top(t); if (c === undefined || r(c) === 1) continue;
+        let i = P[t].length - 1; while (i > 0 && run(t, i - 1)) i--;
+        for (let n = 1; n <= N; n++) { const p = s(n) === s(c) && r(n) === r(c) - 1 && where(n); if (p && p !== t && (!go || P[t].length - i > go.len)) go = { n, p, to: t, len: P[t].length - i }; }
+      }
+    } else {
+      for (let q = 0; q < 4; q++) {
+        const f = FND.find((x) => P[x].length && s(top(x)) === q) || FND.find((x) => !P[x].length), k = P[f].length, p = k < KING && where(q * KING + k + 1);
+        if (p && (!go || k < go.k)) go = { n: q * KING + k + 1, p, to: f, k };
+      }
+    }
+    if (!go) return;
+    snap(); P.jok.pop(); P[go.p].splice(P[go.p].findIndex((x) => Math.abs(x) === go.n), 1); P[go.to].push(go.n); flip(go.p); finish(go.p); finish(go.to);
+    }
+    const j = $('joker'); j.hidden = false; j.animate([{ opacity: 0, transform: 'translate(-50%,-30%) rotate(-14deg) scale(.7)' }, { opacity: 1, transform: 'translate(-50%,-50%) rotate(0deg)', offset: 0.2 }, { opacity: 1, transform: 'translate(-50%,-50%) rotate(2deg)', offset: 0.75 }, { opacity: 0, transform: 'translate(-50%,-80%) rotate(9deg) scale(.9)' }], { duration: quiet ? 700 : 1500, easing: 'ease-out' }).onfinish = () => { j.hidden = true; };
+    after();
+  }
+  const sits = (p, i) => i > 0 && up(P[p][i - 1]) && r(P[p][i - 1]) === r(P[p][i]) + 1 && (G === 'scorpion' ? s(P[p][i - 1]) === s(P[p][i]) : s(P[p][i - 1]) % 2 !== s(P[p][i]) % 2);
+  function options() {
+    const list = [];
+    for (const p of ['waste', ...TAB, ...CELL, ...Q]) {
+      if (!P[p]) continue;
+      for (let i = p[0] === 't' ? 0 : P[p].length - 1; i < P[p].length; i++) {
+        const a = i >= 0 && run(p, i); if (!a) continue;
+        const to = best(a, p, i); if (!to || to[0] === 'c') continue;
+        const opens = p[0] === 't' && i > 0 && !up(P[p][i - 1]);
+        list.push({ a, p, i, to, v: to[0] === 'f' ? 4 : opens ? 5 : p === 'waste' ? 3 : G === 'spider' && top(to) && s(top(to)) === s(a[0]) ? 3 : GRID || G === 'golf' ? 2 : (G === 'yukon' || G === 'scorpion') && i > 0 ? (sits(p, i) ? 0 : 1) : i === 0 ? 2 : 0 });
+      }
+    }
+    return list.filter((x) => x.v);
+  }
+  // The worker plays on private piles using the same rules as a drag on the table.
+  if (level) return {
+    TAB, CELL, FND, Q, KING, SPOT, more, run, can, gone, r, s, available,
+    use(position) { P = position; },
+    play([p, i, to]) { if (p === 'stock') turnStock(); else put(p, i, to); }
+  };
+  let shown, flashTimer, lit = [];
+  function clearHint() {
+    clearTimeout(flashTimer);
+    lit.forEach(e => e.classList.remove('hint'));
+    lit = []; shown = null;
+  }
+  function flash(list) {
+    clearHint();
+    lit = list.filter(Boolean);
+    lit.forEach(e => { void e.offsetWidth; e.classList.add('hint'); });
+    flashTimer = setTimeout(clearHint,1300);
+  }
+  function showMove([p,i,to]) {
+    const target = t => P[t].length ? els[id(top(t))] : board.querySelector('.slot[data-p="' + t + '"]');
+    if (p === 'stock') return flash([P.stock ? target(p) : $('turn')]);
+    flash([...P[p].slice(i).map(c => els[id(c)]), to === 'out' ? null : target(to)]);
+    shown = [p,i,to];
+  }
+  const hints = hintButtonFor(cfg, () => !won && !busy && !grab && { P, past, level:opt }, showMove, clearHint, joker);
+  function undo() { if (!past.length || won || busy || grab) return; hints.changed(); P = JSON.parse(past.pop()); if (more) tick(); moves++; save(); draw(); }
+
+  // ---------- drawing ----------
+  // Distinct silhouettes even in a narrow strip: upright sword, footed cup, knotted club and coin.
+  const signs = regional && [
+    '<path fill="#16559b" d="M12 0l4 5-1 10H9L8 5z"/><path fill="#103862" d="M3 13h18v4h-7v4h1v3H9v-3h1v-4H3z"/>',
+    '<path fill="#b22225" d="M2 2h20c-1 9-3 12-8 13v4l6 2v2H4v-2l6-2v-4C5 14 3 11 2 2"/>',
+    '<path fill="#216526" d="M2 20L12 7l1-4 5-2 4 3-1 6-5 3-4 1-7 10zM8 11Q2 10 3 4q6 0 5 7m5 5q5-2 8 3-6 3-8-3"/>',
+    '<circle cx="12" cy="12" r="10" stroke="#92550b" stroke-width="2.5" fill="#ffca16"/><circle cx="12" cy="12" r="5" fill="#a9630a"/>',
+  ].map((path) => `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`);
+  const deckKey = 'solicards-deck-' + document.documentElement.lang;
+  let pack = regional && (regional.find((d) => d.id === localStorage.getItem(deckKey)) || regional[0]);
+  const number = (n) => pack.id === 'spagnole' && n > 7 ? n + 2 : n;
+  function dress() {
+    root.style.setProperty('--deck', `url(${pack.src})`); root.style.setProperty('--back', `url(${pack.back})`);
+    root.style.setProperty('--ratio', pack.ratio); art = false; deck.src = pack.src;
+    sty.querySelector('[data-v="big"]').innerHTML = number(9) + signs[0];
+    if ($('pack')) $('pack').value = pack.id;
+    document.querySelectorAll('.ex .pile i').forEach((el) => {
+      el.innerHTML = `<b>${number(1 + Number(el.style.getPropertyValue('--r')))}${signs[el.style.getPropertyValue('--s')]}</b>`;
+    });
+  }
+  function faces() {
+    CELL.forEach((c, i) => document.querySelector(`.slot[data-p="${c}"]`).classList.toggle('off', more ? opt === 3 && i === 7 : i >= 5 - opt));
+    for (let i = 0; i < N; i++) {
+      const c = i + 1, e = els[i], red = s(c) % 2, pic = r(c) > 10;
+      if (regional) {
+        const name = [pack.ranks[r(c) - 1], pack.of, pack.suits[s(c)]].join(' ');
+        e.className = 'card'; e.setAttribute('aria-label', name);
+        e.innerHTML = `<i class="face" style="--r:${r(c) - 1};--s:${s(c)}" title="${name}"><b>${number(r(c))}${signs[s(c)]}</b><em>${signs[s(c)]}</em></i><i class="back"></i>`;
+        continue;
+      }
+      e.className = `card${red ? ' red' : ''}${pic ? ' pic' : ''}`;
+      e.setAttribute('aria-label', RANK[r(c)] + SUIT[s(c)]);
+      e.innerHTML = `<i class="face" style="--r:${r(c) - 1};--s:${s(c)}"><b>${RANK[r(c)]}</b><u>${SUIT[s(c)]}</u><em>${pic ? RANK[r(c)] : SUIT[s(c)]}</em></i><i class="back"></i>`;
+    }
+  }
+  function layout() {
+    const cols = G === 'addiction' && board.clientWidth < 590 ? 7 : COLS;
+    // On a phone turned sideways the cards are as large as lets the whole table fit: so many card widths tall.
+    const flat = Soli.sideways(), tallness = flat ? { addiction: 6.4, crescent: 7.5, eightoff: 7 }[G] || 5.5 : 6;
+    const W = board.clientWidth, gap = Math.max(3, Math.min(14, W * 0.012)), room = (Soli.height() - board.getBoundingClientRect().top - scrollY - (flat ? 40 : 92)) / tallness, cw = Math.min((W - gap * (cols - 1)) / cols, G === 'clock' ? Math.max(flat ? 38 : 55, room * .66) : G === 'addiction' ? (cols === 7 ? 37.5 : flat ? Math.min(78, room) : 78) : Math.max(flat ? (G === 'crescent' ? 37 : 46) : regional ? 58 : 84.5, Math.min(128, regional ? room * 1.454 / pack.ratio : room))), ch = cw * (pack?.ratio || 1.454);
+    const x0 = (W - (cw * cols + gap * (cols - 1))) / 2, x = (i) => x0 + i * (cw + gap), y1 = ch + Math.max(14, gap * 1.6) + (regional && G === 'klondike' && drawSize() === 3 ? cw : 0), at = {};
+    if (G === 'klondike' || G === 'golf') { at.stock = [x(0), 0]; at.waste = [x(1), 0]; }
+    if (G === 'klondike' || G === 'yukon') FND.forEach((f, i) => { at[f] = [x(3 + i), 0]; });
+    if (GRID) {
+      const low = G === 'tripeaks' ? ch * 2.38 + gap * 3 : 0; at.stock = [x(G === 'tripeaks' ? 4 : 0), low]; at.waste = [x(G === 'tripeaks' ? 5 : 1), low]; at.out = [x(6), 0];
+      SPOT.forEach(([a, b], i) => { at[`q${i}`] = [x(a), b * ch * 0.46]; });
+    }
+    if (RUNS) { at.stock = [x(COLS - 1), 0]; FND.forEach((f, i) => { at[f] = [x(0) + i * cw * 0.34, 0]; }); }
+    if (G === 'freecell') { CELL.forEach((c, i) => { at[c] = [x(i), 0]; }); FND.forEach((f, i) => { at[f] = [x(4 + i), 0]; }); }
+    TAB.forEach((t, i) => { at[t] = [x(i), y1]; });
+    const bottom = more && packLayout(G, more, at, x, cw, ch, gap, cols);
+    geo = { W, cw, ch, at, y1, bottom }; board.classList.toggle('jumbo', (!regional && (cw < 84 || !art)) || look.cards === 'big');
+    board.style.setProperty('--cw', `${cw}px`); board.style.setProperty('--ch', `${ch}px`);
+    document.querySelectorAll('.slot').forEach((e) => { const [a, b] = at[e.dataset.p]; e.style.transform = `translate(${a}px,${b}px)`; });
+  }
+  function draw() {
+    const { cw, ch, at, y1 } = geo; let low = geo.bottom || (regional && GRID ? at.q27[1] + ch : y1 + ch);
+    const tall = Math.max(ch * 2.1, Soli.height() - board.getBoundingClientRect().top - scrollY - (Soli.sideways() ? 40 + (more ? at.t0[1] : y1) : more ? 70 + at.t0[1] : 100 + y1));
+    const lip = more ? Math.max(18, cw * (board.classList.contains('jumbo') ? .43 : .28)) : regional ? cw * (look.cards === 'big' ? .49 : .38) : 0;
+    for (const p of ALL) {
+      const a = P[p], [x, y] = at[p], isT = p[0] === 't' && !['clock', 'crescent', 'addiction'].includes(G);
+      const want = isT ? a.slice(0, -1).reduce((n, c) => n + ch * (up(c) ? 0.3 : 0.13), ch) : 0, k = isT && want > tall ? (tall - ch) / (want - ch) : 1;
+      // Sideways a long column of these games closes up until it fits, as far as the corners stay readable.
+      const step = more && Soli.sideways() && a.length > 1 ? Math.min(lip, Math.max(15, (tall - ch) / (a.length - 1))) : lip;
+      let dy = 0; const fan = p === 'waste' && (more ? more.draw === 3 : G === 'klondike' && drawSize() === 3) ? Math.max(0, a.length - 3) : -1;
+      a.forEach((c, i) => {
+        const e = els[id(c)], dx = fan >= 0 && i > fan ? (i - fan) * cw * (regional ? .43 : G === 'canfield' ? .5 : G === 'doubleklondike' ? 0 : .24) : p === 'stock' && G === 'spider' ? -Math.floor(i / 10) * cw * 0.12 : 0;
+        const offset = fan >= 0 ? Math.max(0, i - fan) * (regional ? lip : G === 'doubleklondike' ? Math.max(18, cw * .46) : 0) : 0;
+        e.style.transform = `translate(${x + dx}px,${y + dy + offset}px)`; e.style.zIndex = i + 1 + (p[0] === 'q' ? SPOT[p.slice(1)][1] : 0);
+        e.setAttribute('aria-hidden', !up(c)); e.classList.toggle('up', up(c)); e.classList.toggle('deep', !isT && a.length - i > 4);
+        if (G === 'canfield') e.classList.toggle('covered', fan >= 0 && i < a.length - 1);
+        e.dataset.p = p; e.dataset.i = i;
+        if (isT) { low = Math.max(low, y + dy + ch); dy += Math.max(up(c) ? step : 0, ch * (up(c) ? 0.3 : 0.13) * k); }
+      });
+    }
+    if (more) {
+      els.forEach((e, i) => { if (G === 'addiction') e.hidden = P.out.includes(i + 1); });
+      const slot = (p) => board.querySelector('.slot[data-p="' + p + '"]');
+      if (P.stock) slot('stock').classList.toggle('spent', !more.available(P));
+      if (G === 'canfield') FND.forEach((f) => { slot(f).dataset.rank = RANK[r(P.f0[0])]; });
+      if ($('turn')) { $('turn').textContent = T.turn + ' · ' + more.left(P); $('turn').disabled = !more.available(P); }
+      if (G === 'crescent') {
+        TAB.forEach((p) => { slot(p).dataset.rank = P[p].length || ''; });
+        FND.forEach((p, i) => { slot(p).dataset.rank = i < 4 ? '↓' : '↑'; });
+      }
+      if (G === 'clock') {
+        els.forEach((e) => e.classList.remove('active'));
+        TAB.forEach((p, i) => {
+          const e = els[id(top(p))]; e.classList.toggle('active', p === P.active);
+          slot(p).dataset.rank = RANK[i + 1];
+          slot(p).classList.toggle('next', !!P.active && opt === 1 && r(top(P.active)) === i + 1);
+        });
+        $('notice').textContent = P.active ? T.turn + ' · ' + P.t12.filter((c) => c > 0 && r(c) === 13).length + '/4' : gone() ? '' : T.lost;
+      } else if ($('notice')) $('notice').textContent = T.count + ' ' + (P.reserve || P.stock).length;
+    }
+    board.style.height = `${(more ? low : Math.max(low, y1 + Math.min(ch * 3, tall))) + 10}px`; stats();
+  }
+  /** The old Windows ending: the cards jump off their piles, bounce along the bottom and leave a trail. A click skips it. */
+  function cascade(done) {
+    scrollTo({ top: 0, behavior: 'instant' });
+    const cv = document.createElement('canvas'), x = cv.getContext('2d'), b = board.getBoundingClientRect(), H = innerHeight, cw = Math.max(58, geo.cw), ch = cw * (pack?.ratio || 1.454), pw = deck.naturalWidth / KING, ph = deck.naturalHeight / 4, piles = more && !FND.length ? TAB : FND.length ? FND : [G === 'pyramid' ? 'out' : 'waste'];
+    let fly = [], n = 0, tick = 0, nextFrame;
+    function end() {
+      clearTimeout(timeout); cancelAnimationFrame(nextFrame);
+      if (cv.isConnected) { cv.remove(); done(); }
+    }
+    const timeout = setTimeout(end, 12000);
+    cv.id = 'trail'; cv.width = innerWidth; cv.height = H; cv.onclick = end; document.body.append(cv); x.strokeStyle = 'rgba(30,24,18,.55)';
+    (function frame() {
+      if (!cv.isConnected) return end();
+      if (n < KING * 4 && tick++ % 6 === 0) {
+        const q = n % 4, k = KING - 1 - Math.floor(n / 4), at = geo.at[piles[q % piles.length]]; n++; if (els[q * KING + k]) els[q * KING + k].style.visibility = 'hidden';
+        fly.push({ q, k, x: b.left + at[0], y: b.top + at[1], vx: (Math.random() < 0.6 ? -1 : 1) * (2 + Math.random() * 5.5), vy: -Math.random() * 5 });
+      }
+      for (const c of fly) { c.x += c.vx; c.vy += 0.6; c.y += c.vy; if (c.y + ch > H) { c.y = H - ch; c.vy *= -0.86; } x.drawImage(deck, c.k * pw, c.q * ph, pw, ph, c.x, c.y, cw, ch); x.strokeRect(c.x + 0.5, c.y + 0.5, cw - 1, ch - 1); }
+      fly = fly.filter((c) => c.x > -cw && c.x < cv.width);
+      if (n === KING * 4 && !fly.length) return end();
+      nextFrame = requestAnimationFrame(frame);
+    })();
+  }
+  const dailyKey = (date) => regional ? cfg.key + date : extra ? G + date : date;
+  function win() {
+    hints.changed();
+    if (day) me.days[dailyKey(day)] = 1; bank(Math.max(0, 600 - sec) * opt); won = true; busy = 0; clearInterval(timer); timer = 0; save(); stats();
+    $('result').textContent = `${T.time} ${clock()} · ${T.moves} ${moves}`;
+    calendar.show(day, sec, moves);
+    const show = () => { $('won').hidden = false; $('again').focus({ preventScroll: true }); };
+    if (quiet) return show();
+    if (!art) return show();
+    cascade(show);
+  }
+
+  // ---------- hands ----------
+  let grab = null;
+  board.addEventListener('pointerdown', (ev) => {
+    if (won || busy || ev.button || grab) return;
+    const e = ev.target.closest('.card'), slot = ev.target.closest('.slot');
+    if (!e) { if (slot?.dataset.p === 'stock') stock(); return; }
+    const p = e.dataset.p, i = Number(e.dataset.i);
+    if (p === 'stock') return stock();
+    const a = run(p, i); if (!a) return refuse(p, i, null, true);
+    ev.preventDefault();
+    grab = { pointer: ev.pointerId, a, p, i, x: ev.clientX, y: ev.clientY, on: false, at: a.map((c) => new DOMMatrix(getComputedStyle(els[id(c)]).transform)) };
+  });
+  addEventListener('pointermove', (ev) => {
+    if (!grab || grab.pointer !== ev.pointerId) return;
+    const dx = ev.clientX - grab.x, dy = ev.clientY - grab.y;
+    if (!grab.on && Math.hypot(dx, dy) < 7) return;
+    grab.on = true; grab.tilt = quiet ? 0 : Math.max(-9, Math.min(9, (grab.tilt || 0) * 0.82 + (ev.clientX - (grab.px ?? ev.clientX)) * 0.4)); grab.px = ev.clientX;
+    grab.a.forEach((c, k) => { const e = els[id(c)]; e.classList.add('drag'); e.style.zIndex = 500 + k; e.style.transform = `translate(${grab.at[k].e + dx}px,${grab.at[k].f + dy}px) rotate(${grab.tilt}deg)`; });
+  });
+  function drop(ev) {
+    if (!grab || grab.pointer !== ev.pointerId) return;
+    const g = grab; grab = null;
+    g.a.forEach((c) => els[id(c)].classList.remove('drag'));
+    if (!g.on) {
+      const to = shown && shown[0] === g.p && shown[1] === g.i ? shown[2] : best(g.a, g.p, g.i);
+      if (to) move(g.p, g.i, to);
+      else { refuse(g.p,g.i); flash(g.a.map(c => els[id(c)])); }
+      return;
+    }
+    const x = g.at[0].e + ev.clientX - g.x, y = g.at[0].f + ev.clientY - g.y; let to = null, most = geo.cw * geo.ch * 0.08;
+    for (const p of ALL) {
+      if (!can(g.a, p, g.p)) continue;
+      const t = top(p), m = t !== undefined ? new DOMMatrix(getComputedStyle(els[id(t)]).transform) : { e: geo.at[p][0], f: geo.at[p][1] };
+      const over = Math.max(0, geo.cw - Math.abs(m.e - x)) * Math.max(0, geo.ch * 1.3 - Math.abs(m.f - y));
+      if (over > most) { most = over; to = p; }
+    }
+    if (to) move(g.p, g.i, to);
+    else {
+      draw();
+      const target = document.elementsFromPoint(ev.clientX,ev.clientY).find(e => e.dataset.p && e.dataset.p !== g.p);
+      if (target) refuse(g.p,g.i,target.dataset.p);
+    }
+  }
+  addEventListener('pointerup', drop); addEventListener('pointercancel', (ev) => { if (grab?.pointer === ev.pointerId) { grab.a.forEach((c) => els[id(c)].classList.remove('drag')); grab = null; draw(); } });
+
+  // ---------- table and card styles ----------
+  const root = document.documentElement, sty = $('sty'), paint = () => { for (const k in look) root.dataset[k] = look[k]; }; paint();
+  sty.innerHTML = Object.entries({ table: ['green', 'blue', 'wine', 'night'], back: ['red', 'blue', 'green', 'black'], cards: ['classic', 'big'] }).map(([k, v]) => `<div>${v.map((x) => `<button type="button" class="sw sw-${k}" data-k="${k}" data-v="${x}" aria-label="${k}: ${x}"></button>`).join('')}</div>`).join('');
+  sty.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === sty) sty.close(); return; } look[b.dataset.k] = b.dataset.v; try { localStorage.setItem('solicards-look', JSON.stringify(look)); } catch { /* private window */ } paint(); layout(); draw(); };
+  if (regional?.length > 1) sty.insertAdjacentHTML('beforeend', `<select id="pack" aria-label="Mazzo">${regional.map((d) => `<option value="${d.id}">${d.name}</option>`).join('')}</select>`);
+  $('style').onclick = () => sty.showModal();
+
+  const games = Soli.games(KEY, T, openGame);
+  const calendar = Soli.daily(T, me.days, dailyKey, openGame, cfg.key || G, () => !won && moves, games);
+  function openGame(date) {
+    const playing = !!P.turns;
+    if (playing && !won) save();
+    const saved = games.select(date);
+    if (playing && !!date !== !!day) banked = true; // Pausing earns no points.
+    if ((!playing || day !== date) && saved?.P && ALL.every(p => Array.isArray(saved.P[p]))) {
+      reset();
+      try {
+        ({ P, moves, sec, opt, day = '', past = [] } = saved);
+        won = banked = false;
+        calendar.show(day);
+        if (pick) pick.value = String(opt);
+        if (extra) more = rules(opt);
+        layout(); TAB.forEach(finish); faces(); draw(); save();
+        if (moves && (G !== 'clock' || P.active)) { tick(); check(); }
+        return;
+      } catch { moves = 0; }
+    }
+    deal(date);
+  }
+  // ---------- start ----------
+  ALL.forEach((p) => { const e = document.createElement('div'); e.className = `slot slot--${p[0] === 's' ? 'stock' : p[0]}`; e.dataset.p = p; board.append(e); });
+  els = Array.from({ length: N }, () => { const e = document.createElement('div'); board.append(e); return e; });
+  if ($('turn')) $('turn').onclick = stock;
+  const ordinary = () => day ? openGame('') : deal();
+  $('new').onclick = () => calendar.askNew(ordinary); $('again').onclick = ordinary; $('undo').onclick = undo;
+  const pick = $('opt');
+  if (pick) {
+    pick.value = String(opt);
+    if (pick.selectedIndex < 0) { pick.selectedIndex = 0; opt = Number(pick.value); }
+    pick.onchange = () => {
+      const level = Number(pick.value), label = pick.selectedOptions[0].textContent;
+      pick.value = String(opt);
+      calendar.askNew(() => {
+        if (day) { if (!won) save(); banked = true; } else bank();
+        preferred = opt = level;
+        try { localStorage.setItem(`${KEY}-opt`, opt); } catch { /* private window */ }
+        deal();
+      }, label, true);
+    };
+  }
+  addEventListener('keydown', (ev) => { if ((ev.ctrlKey || ev.metaKey) && ev.key === 'z') { ev.preventDefault(); undo(); } });
+  addEventListener('resize', () => { layout(); draw(); });
+  const deck = new Image(); deck.onload = () => { art = true; layout(); draw(); };
+  if (regional) {
+    dress();
+    if ($('pack')) $('pack').onchange = () => {
+      pack = regional.find((d) => d.id === $('pack').value);
+      try { localStorage.setItem(deckKey, pack.id); } catch {} dress(); faces(); layout(); draw();
+    };
+  } else deck.src = getComputedStyle(document.documentElement).getPropertyValue('--deck').replace(/^\s*url\(["']?|["']?\)\s*$/g, '');
+  openGame(games.initial);
+  requestAnimationFrame(() => requestAnimationFrame(() => board.classList.add('ready')));
+}
+if (typeof document !== 'undefined') solitaire(JSON.parse(document.getElementById('cfg').textContent));

@@ -1,0 +1,616 @@
+// Squares count from the top left, row by row. Ways: 0 right, 1 down, 2 left, 3 up, so the opposite way is d ^ 2.
+// Suits as everywhere on the site: 0 spades, 1 hearts, 2 clubs, 3 diamonds.
+const Snake = (() => {
+  const W = 16, SIZE = W * W, GOAL = 30, PIECE = 10, BONUS = 50, LINGER = 40;
+  const SPEEDS = [5, 8, 12]; // squares a second
+  function ahead(i, d, open) {
+    const x = i % W + [1, 0, -1, 0][d], y = Math.floor(i / W) + [0, 1, 0, -1][d];
+    if (open) return (y + W) % W * W + (x + W) % W;
+    return x < 0 || y < 0 || x === W || y === W ? -1 : y * W + x;
+  }
+  // Every piece draws from its own stream, so one player's detour never changes the next piece for anyone else.
+  function stream(seed, n) {
+    let a = (seed ^ Math.imul(n + 1, 0x9E3779B1)) >>> 0;
+    return (max) => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), a | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return Math.floor(((t ^ (t >>> 14)) >>> 0) / 4294967296 * max);
+    };
+  }
+  // Today's board: four cards lie face down, each on 2 by 3 squares. Two free squares around every card leave
+  // no dead end, and the row the snake starts on stays clear.
+  function layout(seed) {
+    const r = stream(seed, 9e5);
+    let cards = [];
+    for (let tries = 0; cards.length < 4; tries++) {
+      if (tries > 200) { cards = []; tries = 0; }
+      const tall = r(2) === 1, w = tall ? 2 : 3, h = 5 - w, x = 2 + r(13 - w), y = 2 + r(13 - h);
+      if (y < 10 && y + h > 7 && x < 12) continue;
+      if (cards.every((c) => x + w + 2 <= c.x || c.x + c.w + 2 <= x || y + h + 2 <= c.y || c.y + c.h + 2 <= y)) cards.push({ x, y, w, h });
+    }
+    return cards;
+  }
+  const under = (cards) => cards.flatMap((c) => Array.from({ length: 6 }, (_, k) => (c.y + Math.floor(k / c.w)) * W + c.x + k % c.w));
+  function body(x, y, dir, back) {
+    const cells = [y * W + x];
+    while (cells.length < 4) cells.push(ahead(cells.at(-1), dir ^ 2));
+    return { cells, dir, back, gone: -1 };
+  }
+  // Four pieces in a row always show all four suits.
+  function suit(seed, n) {
+    const r = stream(seed, 1e5 + (n >> 2)), a = [0, 1, 2, 3];
+    for (let i = 3; i; i--) { const k = r(i + 1); [a[i], a[k]] = [a[k], a[i]]; }
+    return a[n & 3];
+  }
+  const free = (g, i) => !g.block.includes(i) && g.food?.at !== i && g.joker?.at !== i && !g.snakes.some((s) => s.cells.includes(i));
+  function spot(g, r) {
+    for (let k = 0; k < 300; k++) { const i = r(SIZE); if (free(g, i)) return i; }
+    const left = Array.from({ length: SIZE }, (_, i) => i).filter((i) => free(g, i));
+    return left.length ? left[r(left.length)] : -1;
+  }
+  function feed(g) {
+    const r = stream(g.seed, g.n);
+    g.food = null;
+    let at = spot(g, r);
+    if (g.two) {
+      // Both snakes get about the same way to go. The first piece lies in the middle.
+      const way = (s, i) => Math.abs(s.cells[0] % W - i % W) + Math.abs((s.cells[0] >> 4) - (i >> 4));
+      const gap = (i) => Math.abs(way(g.snakes[0], i) - way(g.snakes[1], i));
+      for (let k = 0; k < 6 && at >= 0; k++) { const i = spot(g, r); if (gap(i) < gap(at)) at = i; }
+      if (!g.n) at = 7 * W + 7;
+    }
+    // The last free square may be the joker's.
+    if (at < 0 && g.joker) { at = g.joker.at; g.joker = null; }
+    if (at < 0) { g.over = { won: true }; return; }
+    g.food = { at, suit: suit(g.seed, g.n) };
+    // One joker in every ten pieces, never with the first four.
+    if (!g.two && g.n % 10 === 4 + stream(g.seed, 2e5 + Math.floor(g.n / 10))(6)) {
+      const i = spot(g, r);
+      if (i >= 0) g.joker = { at: i, left: LINGER };
+    }
+  }
+  function start({ seed, day = '', open = false, two = false, speed = 1 }) {
+    const cards = day ? layout(seed) : [];
+    const g = { seed, day, open, two, speed, cards, block: under(cards), n: 0, points: 0, ticks: 0, food: null, joker: null, over: null };
+    g.snakes = two ? [body(3, 11, 3, [0, 2]), body(12, 4, 1, [1, 3])] : [body(4, 8, 0, [0, 1])];
+    feed(g);
+    return g;
+  }
+  const heading = (s, d) => d == null || d === (s.dir ^ 2) ? s.dir : d;
+  // What each snake would run into next, or nothing. A tail leaves its square in the same step unless its snake is eating.
+  function trouble(g, turns = []) {
+    const heads = g.snakes.map((s, k) => ahead(s.cells[0], heading(s, turns[k]), g.open));
+    const bodies = g.snakes.map((s, k) => heads[k] === g.food?.at ? s.cells : s.cells.slice(0, -1));
+    const why = heads.map((h, k) => h < 0 ? 'wall' : g.block.includes(h) ? 'card' : bodies[k].includes(h) ? 'tail' :
+      bodies.some((b, j) => j !== k && b.includes(h)) || heads.some((o, j) => j !== k && o === h) ? 'snake' : '');
+    return { heads, why };
+  }
+  // One step for every snake at once. Returns who ate and who caught the joker.
+  function step(g, turns = []) {
+    const { heads, why } = trouble(g, turns), news = { ate: -1, joker: -1 };
+    g.snakes.forEach((s, k) => { s.dir = heading(s, turns[k]); });
+    if (why.some(Boolean)) { g.over = { why }; return news; }
+    g.ticks++;
+    g.snakes.forEach((s, k) => {
+      s.cells.unshift(heads[k]);
+      if (heads[k] === g.food.at) { news.ate = k; s.back.push(g.food.suit); s.gone = -1; }
+      else s.gone = s.cells.pop();
+      if (g.joker && heads[k] === g.joker.at) news.joker = k;
+    });
+    if (news.joker >= 0) { g.points += BONUS; g.joker = null; }
+    else if (g.joker && !--g.joker.left) g.joker = null;
+    if (news.ate >= 0) { g.n++; g.points += PIECE; feed(g); }
+    return news;
+  }
+  const seconds = (g) => Math.max(1, Math.round(g.ticks / SPEEDS[g.speed]));
+  // The four suits and the jester's cap, each on a field of 20 by 20.
+  const marks = [
+    'M10 .8C12.6 5 18.8 7.9 18.8 12.2c0 2.5-2 4-4 4-1.5 0-2.7-.7-3.5-1.8.2 2.2.9 3.7 2.3 4.8H6.4c1.4-1.1 2.1-2.6 2.3-4.8-.8 1.1-2 1.8-3.5 1.8-2 0-4-1.5-4-4C1.2 7.9 7.4 5 10 .8Z',
+    'M10 18.8C4.2 13.8 1 10.6 1 6.6 1 3.8 3.1 1.8 5.6 1.8c1.9 0 3.5 1.1 4.4 2.9.9-1.8 2.5-2.9 4.4-2.9C16.9 1.8 19 3.8 19 6.6c0 4-3.2 7.2-9 12.2Z',
+    'M10 .9a4.35 4.35 0 0 1 3.3 7.2 4.35 4.35 0 1 1-2.2 6.6c.3 2 1 3.5 2.5 4.5H6.4c1.5-1 2.2-2.5 2.5-4.5a4.35 4.35 0 1 1-2.2-6.6A4.35 4.35 0 0 1 10 .9Z',
+    'M10 .6c2 3.7 4.3 6.8 7.2 9.4-2.9 2.6-5.2 5.7-7.2 9.4C8 15.7 5.7 12.6 2.8 10 5.7 7.4 8 4.3 10 .6Z'
+  ];
+  const cap = 'M4.7 15.2C4.6 13.4 3.4 13 .8 13.4.2 7.8 3.8 4.8 7.3 7.5 7.7 5 8.6 3 10 1.2c1.4 1.8 2.3 3.8 2.7 6.3 3.5-2.7 7.1.3 6.5 5.9-2.6-.4-3.8 0-3.9 1.8Z';
+  return { W, SIZE, GOAL, PIECE, BONUS, LINGER, SPEEDS, ahead, layout, start, trouble, step, seconds, marks, cap };
+})();
+if (typeof module !== 'undefined') module.exports = Snake;
+
+if (typeof document !== 'undefined') (() => {
+  const $ = (id) => document.getElementById(id), t = JSON.parse($('cfg').textContent);
+  const { W, GOAL, LINGER, SPEEDS } = Snake, key = 'solicards-snake';
+  const play = $('play'), felt = play.closest('.felt'), paper = $('paper'), stage = $('stage'), pen = stage.getContext('2d'), panel = $('resultBox');
+  const challenge = Soli.challenge(t, 'snake'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let S;
+  try { S = JSON.parse(Soli.store.getItem(key)); } catch { /* start afresh */ }
+  S = { speed: 1, walls: true, pad: false, log: {}, ...S };
+  const save = () => { try { Soli.store.setItem(key, JSON.stringify(S)); } catch { /* private window */ } };
+  // mode: one snake, two snakes or today's board. phase: ready, count, play, pause, fall, over.
+  let mode, phase, g, turns, was, clock = 0, wait = 0, last = 0, frame = 0, timer, fell, born, cell = 20, tally = [0, 0], fx = [], gulps = [[], []];
+  let opened = 0, ended = 0, warm = false;
+  const pace = () => SPEEDS[g.speed], slot = () => S.speed + (S.walls ? 'w' : 'o'), log = () => S.log[slot()] || { n: 0, sum: 0, top: 0 };
+  const number = (n) => n.toLocaleString(document.documentElement.lang);
+
+  // A game from an earlier visit goes on only if it still fits the rules.
+  function sound(x, day) {
+    const s = x?.snakes?.[0], ok = (i) => Number.isInteger(i) && i >= 0 && i < Snake.SIZE;
+    return !!s && x.snakes.length === 1 && x.day === day && !x.over && !!SPEEDS[x.speed] && ok(x.food?.at) &&
+      s.cells.length > 3 && s.cells.every(ok) && s.back.length === s.cells.length - 2 && Array.isArray(x.block);
+  }
+  function park() {
+    if (g && mode !== 'two' && g.ticks && (phase === 'play' || phase === 'pause')) S[mode] = g;
+    save();
+  }
+  function open(next, anew) {
+    if (g) park();
+    stop(); panel.close();
+    mode = next;
+    const day = mode === 'day' ? Soli.dealDate() : '', old = !anew && S[mode];
+    if (mode !== 'two') { S[mode] = null; S.mode = mode; }
+    if (day && S.today?.day !== day) S.today = { day, top: 0 };
+    const kept = mode !== 'two' && sound(old, day);
+    if (kept) {
+      g = old;
+      if (!day) { S.speed = g.speed; S.walls = !g.open; }
+    } else g = Snake.start(day ? { seed: Number(day.replaceAll('-', '')), day } :
+      { seed: Math.floor(Math.random() * 4294967296), open: !S.walls, speed: S.speed, two: mode === 'two' });
+    turns = g.snakes.map(() => []); was = g.snakes.map((s) => s.dir); gulps = g.snakes.map(() => []); fx = [];
+    clock = 1; born = opened = performance.now(); fell = null;
+    challenge(day);
+    $('opt').value = g.speed;
+    for (const [id, on] of [['walls', !g.open], ['two', g.two], ['day', !!day]]) $(id).setAttribute('aria-pressed', on);
+    play.classList.toggle('open', g.open); play.classList.toggle('pair', g.two);
+    $('gauge').dir = g.two ? 'ltr' : '';
+    set(kept ? 'pause' : 'ready');
+    fit(); save();
+  }
+  function set(next) {
+    phase = next;
+    play.dataset.phase = next;
+    const live = next === 'play' || next === 'count';
+    $('go').textContent = next === 'ready' ? t.start : next === 'over' ? g.two ? t.rematch : t.again : t.keep;
+    $('state').textContent = next === 'pause' ? t.paused : '';
+    $('pause').disabled = next !== 'play' && next !== 'pause';
+    $('pause').setAttribute('aria-pressed', next === 'pause');
+    // Once someone is playing, any swipe starts the next game. Before that an upward swipe still scrolls the page.
+    felt.classList.toggle('live', live || (warm && next === 'ready'));
+    score();
+    if (!frame && next !== 'pause' && next !== 'over') { last = 0; frame = requestAnimationFrame(loop); }
+  }
+  function score() {
+    $('points').textContent = number(g.points);
+    const top = g.day ? S.today.top : log().top;
+    $('best').textContent = top ? number(top) : '···';
+    $('goal').hidden = !g.day;
+    if (g.day) { $('goal').lastElementChild.textContent = number(Math.min(g.n, GOAL)) + ' / ' + number(GOAL); $('goal').classList.toggle('done', g.n >= GOAL); }
+    $('blacks').textContent = number(tally[0]); $('reds').textContent = number(tally[1]);
+    // One line says what matters now: the joker while it is there, else the aim of the day.
+    const line = g.joker ? t.joker : g.done ? t.bravo : g.day ? t.goal : '';
+    if ($('say').textContent !== line) $('say').textContent = line;
+  }
+  function stop() { cancelAnimationFrame(frame); frame = 0; clearTimeout(timer); }
+  // The snake looks around while it waits, but not for hours.
+  const idle = () => phase === 'ready' && !calm.matches && performance.now() - opened < 20000;
+  function loop(now) {
+    frame = 0;
+    const dt = last ? Math.max(0, Math.min(now - last, 100)) : 0;
+    last = now;
+    if (phase === 'play') {
+      clock += dt * pace() / 1000;
+      while (phase === 'play' && clock >= 1) {
+        // One snake gets a moment of grace: on the last square before a crash there is still time to turn.
+        if (!g.two && Snake.trouble(g, [turns[0][0]]).why[0] && (wait += dt) < 90) { clock = 1; break; }
+        wait = 0; clock--; tick(now);
+      }
+    }
+    paint(now);
+    if (phase === 'play' || phase === 'fall' || phase === 'count' || fx.length || idle()) frame ||= requestAnimationFrame(loop);
+  }
+  function tick(now) {
+    was = g.snakes.map((s) => s.dir);
+    const had = g.joker;
+    const news = Snake.step(g, turns.map((q) => q.shift()));
+    if (g.over) {
+      clock = 1;
+      if (g.over.won) finish(); else fall(now);
+      return;
+    }
+    if (news.ate >= 0) {
+      const s = g.snakes[news.ate];
+      fx.push({ kind: 'pop', at: s.cells[0], suit: s.back.at(-1), from: now });
+      gulps[news.ate].push(now); born = now;
+      if (g.day && g.n === GOAL) {
+        g.done = Math.min(Snake.seconds(g), 86399);
+        challenge(g.day, g.done, g.points);
+        fx.push({ kind: 'bravo', at: s.cells[0], from: now });
+      }
+      score();
+    }
+    if (news.joker >= 0) fx.push({ kind: 'bonus', at: g.snakes[news.joker].cells[0], from: now });
+    if (had && !g.joker) score();
+    // For tools/test-snake.mjs, which steers by listening.
+    document.dispatchEvent(new CustomEvent('snake', { detail: g }));
+  }
+
+  // Start, carry on or play again, whatever the big button says.
+  function go() {
+    if (phase === 'over') return again();
+    if (phase === 'play' || phase === 'count' || phase === 'fall') return;
+    if (phase === 'ready') Soli.played();
+    warm = true;
+    paper.focus({ preventScroll: true });
+    // On a phone the whole table has to be in view before the snake moves.
+    const r = play.getBoundingClientRect(), room = document.documentElement.clientHeight;
+    if (r.top < 0 || r.bottom > room) scrollTo({ top: scrollY + r.top - Math.max(0, (room - r.height) / 2), behavior: calm.matches ? 'instant' : 'smooth' });
+    if (g.two) count(3); else { wait = 0; set('play'); }
+  }
+  // Two people need a moment to find their keys.
+  function count(n) {
+    if (!n) return set('play');
+    if (phase !== 'count') set('count');
+    $('state').textContent = number(n);
+    timer = setTimeout(count, 500, n - 1);
+  }
+  function pause() {
+    if (phase !== 'play' && phase !== 'count') return;
+    clearTimeout(timer); set(g.ticks ? 'pause' : 'ready'); paint(last); park();
+  }
+  function steer(k, d) {
+    if (phase === 'over' || phase === 'fall') return;
+    if (phase === 'ready' || phase === 'pause') go();
+    const q = turns[k], s = g.snakes[k];
+    // A turn made during the moment of grace replaces the one that led nowhere.
+    if (wait) q.length = 0;
+    const now = q.length ? q.at(-1) : s.dir;
+    if (d !== now && d !== (now ^ 2) && q.length < 3) q.push(d);
+  }
+
+  function fall(now) {
+    fell = { from: now, parts: [] };
+    g.snakes.forEach((s, k) => {
+      if (!g.over.why[k]) return;
+      const c = curve(s, 1);
+      s.back.forEach((suit, j) => {
+        const [x, y, a] = c.at(j + 1), turn = Math.random() * 6.28;
+        fell.parts.push({ x: (x % W + W) % W, y: (y % W + W) % W, a, suit, k, vx: Math.cos(turn) * 2.4, vy: Math.sin(turn) * 2.4 - 3, spin: Math.random() * 8 - 4 });
+      });
+    });
+    set('fall');
+    timer = setTimeout(finish, calm.matches ? 0 : 850);
+  }
+  function finish() {
+    if (phase === 'over') return;
+    clearTimeout(timer);
+    const { won, why = [] } = g.over; // a full board has no crash
+    if (g.two) {
+      const alive = why.findIndex((w) => !w);
+      if (alive >= 0) tally[alive]++;
+      $('outcome').textContent = alive < 0 ? t.draw : alive ? t.redWins : t.blackWins;
+      $('outcome').className = alive < 0 ? '' : alive ? 'red' : 'black';
+      $('total').innerHTML = side(0) + '<b>' + number(tally[0]) + ' : ' + number(tally[1]) + '</b>' + side(1);
+      $('news').textContent = '';
+    } else {
+      const top = g.day ? S.today.top : log().top, record = g.points > top;
+      if (g.day) S.today.top = Math.max(top, g.points);
+      else S.log[slot()] = { n: log().n + 1, sum: log().sum + g.points, top: Math.max(top, g.points) };
+      $('outcome').className = '';
+      $('outcome').textContent = won ? t.won : g.done ? t.bravo : t[why[0]]; // the good news first
+      $('total').innerHTML = '<b>' + number(g.points) + '</b> <span>' + t.points + '</span>';
+      $('news').textContent = g.day ? g.done ? '' : number(g.n) + ' / ' + number(GOAL) + ' · ' + t.goal : record && top ? t.record : '';
+      const x = g.day ? null : log();
+      $('log').hidden = !x;
+      if (x) ['top', 'mean', 'games'].forEach((id) => { $(id).textContent = number(id === 'top' ? x.top : id === 'games' ? x.n : Math.round(x.sum / x.n)); });
+    }
+    if (g.two) $('log').hidden = true;
+    S[mode] = null;
+    set('over'); save(); paint(last);
+    challenge(g.day, g.done, g.points);
+    $('again').textContent = g.two ? t.rematch : t.again;
+    // Every result can be shared, not only a finished daily board.
+    const share = $('share');
+    share.hidden = g.two;
+    const more = panel.querySelector('.for-two');
+    if (more) more.hidden = !g.two;
+    if (!g.two) {
+      const told = [t.gameName];
+      if (g.day) told.push(t.daily + ' ' + new Date(g.day + 'T12:00:00').toLocaleDateString(document.documentElement.lang, { month: '2-digit', day: '2-digit' }),
+        g.done ? t.within.replace('{}', Math.floor(g.done / 60) + ':' + String(g.done % 60).padStart(2, '0')) : number(g.n) + ' / ' + number(GOAL));
+      told.push(t.points + ' ' + number(g.points));
+      Soli.shareButton(share, t.challenge[4], t.copied, told.join(' · '), location.origin + location.pathname.replace(/^\/embed\//, '/') + (g.day ? '?daily' : ''));
+    }
+    ended = performance.now();
+    panel.showModal();
+  }
+  const side = (k) => '<i class="' + ['black', 'red'][k] + '">' + [t.black, t.red][k] + '</i>';
+
+  // The picture. One square is one unit, so every size below is a share of a square.
+  const pips = Snake.marks.map((d) => new Path2D(d)), cap = new Path2D(Snake.cap);
+  const INK = [35, 27, 22], RED = [178, 32, 43], DUST = [205, 190, 162];
+  const skins = [{ skin: INK, marks: ['#fbf1dc', '#ff8d79', '#fbf1dc', '#ff8d79'] }, { skin: RED, marks: ['#fff3df', '#fff3df', '#fff3df', '#fff3df'] }];
+  const tint = (a, b, q) => 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * q)).join() + ')';
+  const ease = (q) => 1 - (1 - q) ** 3, step = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  const box = (c, x, y, w, h, r) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); };
+  const spring = (q) => Math.max(0, 1 + 2.2 * (Math.min(1, q) - 1) ** 3 + 1.2 * (Math.min(1, q) - 1) ** 2);
+  function mark(c, path, x, y, size, a = 0) {
+    c.save(); c.translate(x, y); c.rotate(a); c.scale(size / 20, size / 20); c.translate(-10, -10); c.fill(path); c.restore();
+  }
+  // The line from the nose to the tip of the tail, f of the way through a step, with every corner rounded.
+  // Beyond an open edge the squares simply count on, so the line never breaks.
+  function curve(s, f) {
+    const p = [];
+    let px, py, x = 0, y = 0;
+    const hop = (v) => v > 1 ? v - W : v < -1 ? v + W : v;
+    for (const i of s.gone < 0 ? s.cells : [...s.cells, s.gone]) {
+      const a = i % W, b = i >> 4;
+      if (p.length) { x += hop(a - px); y += hop(b - py); } else { x = a; y = b; }
+      px = a; py = b; p.push([x + .5, y + .5]);
+    }
+    const mix = (a, b, q) => [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q], end = p.length - 1;
+    const len = p.map(() => 1), way = p.map((a, i) => i ? [a[0] - p[i - 1][0], a[1] - p[i - 1][1]] : [0, 0]);
+    if (s.gone >= 0) { p[end] = mix(p[end], p[end - 1], f); len[end] = 1 - f; }
+    p[0] = mix(p[1], p[0], f); len[1] = f;
+    const path = new Path2D(), bend = [];
+    let long = 0, total = 0;
+    path.moveTo(...p[0]);
+    for (let i = 1; i <= end; i++) {
+      total += len[i]; long += len[i];
+      const r = bend[i] = i < end && way[i][0] !== way[i + 1][0] ? Math.min(.5, len[i], len[i + 1]) : 0;
+      if (r > .01) { path.arcTo(...p[i], ...p[i + 1], r); long -= r * (2 - Math.PI / 2); } else path.lineTo(...p[i]);
+    }
+    // The point d squares behind the nose, and the angle of a suit that looks towards the nose there.
+    function at(d) {
+      let i = 1, rest = d - len[1];
+      while (i < end && rest > len[i + 1] / 2) { rest -= len[i + 1]; i++; }
+      const u = way[i], v = way[Math.min(i + 1, end)], r = bend[i];
+      if (Math.abs(rest) >= r) { const w = rest < 0 ? u : v; return [p[i][0] + w[0] * rest, p[i][1] + w[1] * rest, Math.atan2(-w[1], -w[0]) + Math.PI / 2]; }
+      const q = (rest + r) / r * Math.PI / 4, sin = Math.sin(q) * r, cos = Math.cos(q) * r;
+      return [p[i][0] - u[0] * r + v[0] * (r - cos) + u[0] * sin, p[i][1] - u[1] * r + v[1] * (r - cos) + u[1] * sin,
+        Math.atan2(-(u[1] * cos + v[1] * sin), -(u[0] * cos + v[0] * sin)) + Math.PI / 2];
+    }
+    return { p, path, long, total, at };
+  }
+  function serpent(c, s, k, f, now) {
+    const { p, path, long, total, at } = curve(s, f), look = skins[k], dead = g.over?.why?.[k] && fell;
+    const q = !dead ? 0 : calm.matches || phase === 'over' ? 1 : ease(Math.min(1, (now - fell.from) / 700));
+    const skin = tint(look.skin, DUST, q * .86), wide = .74, thin = Math.min(2.2, total * .6), tiles = new Map();
+    const bump = dead && q < 1 ? Math.sin(Math.min(1, (now - fell.from) / 160) * Math.PI) * .28 : 0;
+    const [dx, dy] = step[s.dir], nose = [p[0][0] + dx * bump, p[0][1] + dy * bump];
+    for (const [x, y] of [...p, [nose[0] + dx * .7, nose[1] + dy * .7]]) { const a = Math.floor(x / W), b = Math.floor(y / W); if (g.open || (!a && !b)) tiles.set(a + ' ' + b, [a, b]); }
+    for (const [a, b] of tiles.values()) {
+      c.save(); c.translate(-a * W, -b * W);
+      c.lineJoin = c.lineCap = 'round';
+      for (const shade of [1, 0]) {
+        c.save();
+        if (shade) c.translate(.06, .1);
+        c.strokeStyle = c.fillStyle = shade ? 'rgba(74,46,20,.2)' : skin;
+        c.lineWidth = wide; c.setLineDash([Math.max(.01, long - thin), 999]); c.stroke(path); c.setLineDash([]);
+        c.beginPath();
+        for (let u = 0; u < thin + .5; u += .05) {
+          const [x, y] = at(Math.max(0, total - u)), r = wide / 2 * (.26 + .74 * Math.sqrt(Math.min(1, u / thin)));
+          c.moveTo(x + r, y); c.arc(x, y, r, 0, 7);
+        }
+        // The neck widens into the head.
+        for (let d = 0; d < .9; d += .05) {
+          const [x, y] = at(d), r = wide / 2 + .04 * (1 + Math.cos(d / .9 * Math.PI));
+          c.moveTo(x + r, y); c.arc(x, y, r, 0, 7);
+        }
+        // A piece on its way down.
+        if (!dead) for (const from of gulps[k]) {
+          const d = (now - from) / 1000 * Math.max(16, total * 1.4);
+          if (d < total - 1) { const [x, y] = at(d); c.moveTo(x + .47, y); c.arc(x, y, .47 - .06 * d / total, 0, 7); }
+        }
+        c.fill(); c.restore();
+      }
+      // Red wears thin bands between the suits, so nobody has to tell the two snakes apart by colour.
+      if (k && q < 1) {
+        c.globalAlpha = 1 - q; c.strokeStyle = look.marks[0]; c.lineWidth = .075; c.lineCap = 'butt'; c.beginPath();
+        for (let d = 1.5; d < total - .6; d++) {
+          const [x, y, angle] = at(d), r = wide / 2 * (.26 + .74 * Math.sqrt(Math.min(1, (total - d) / thin))), u = Math.cos(angle) * r, v = Math.sin(angle) * r;
+          c.moveTo(x - u, y - v); c.lineTo(x + u, y + v);
+        }
+        c.stroke(); c.globalAlpha = 1;
+      }
+      if (!dead) s.back.forEach((suit, j) => {
+        const [x, y, angle] = at(j + 1), room = Math.min(1, (total - j - 1) / thin);
+        if (x < a * W - 1 || x > a * W + W + 1 || y < b * W - 1 || y > b * W + W + 1 || room < .12) return;
+        c.fillStyle = look.marks[suit]; mark(c, pips[suit], x, y, .46 * (.4 + .6 * Math.sqrt(room)), angle);
+      });
+      face(c, nose[0], nose[1], s, k, f, now, skin, q);
+      c.restore();
+    }
+    gulps[k] = gulps[k].filter((from) => (now - from) / 1000 * Math.max(16, total * 1.4) < total);
+  }
+  function face(c, x, y, s, k, f, now, skin, q) {
+    const turn = ((s.dir - was[k] + 5) % 4 - 1) * Math.PI / 2, angle = s.dir * Math.PI / 2 - turn * (1 - ease(Math.min(1, f / .7)));
+    const at = g.food?.at ?? 0, fx = at % W + .5 - x, fy = (at >> 4) + .5 - y, far = Math.hypot(fx, fy);
+    c.save(); c.translate(x, y); c.rotate(angle);
+    // The tongue comes out now and then, and faster when something tasty is near.
+    const beat = now % (far < 4 ? 700 : 2400), out = q || calm.matches ? 0 : beat < 260 ? Math.sin(beat / 260 * Math.PI) : 0;
+    if (out) {
+      c.strokeStyle = k ? '#5c1018' : '#b2202b'; c.lineWidth = .06; c.lineCap = 'round'; c.beginPath();
+      c.moveTo(.4, 0); c.lineTo(.46 + .22 * out, 0); c.lineTo(.46 + .36 * out, -.1 * out); c.moveTo(.46 + .22 * out, 0); c.lineTo(.46 + .36 * out, .1 * out); c.stroke();
+    }
+    // Round at the back too, so no corner sticks out of the neck in a turn.
+    c.fillStyle = skin; c.beginPath(); c.moveTo(-.36, 0);
+    c.bezierCurveTo(-.36, -.3, -.16, -.45, .08, -.45); c.bezierCurveTo(.34, -.45, .5, -.22, .5, 0);
+    c.bezierCurveTo(.5, .22, .34, .45, .08, .45); c.bezierCurveTo(-.16, .45, -.36, .3, -.36, 0); c.fill();
+    const look = Math.atan2(fy, fx) - angle, shut = phase === 'play' && now % 3700 < 130 ? .12 : 1;
+    for (const e of [-1, 1]) {
+      c.save(); c.translate(.1, e * .23);
+      if (q) {
+        c.strokeStyle = '#4b3a2c'; c.lineWidth = .06; c.lineCap = 'round'; c.beginPath();
+        c.moveTo(-.07, -.07); c.lineTo(.07, .07); c.moveTo(-.07, .07); c.lineTo(.07, -.07); c.stroke();
+      } else {
+        c.scale(1, shut); c.fillStyle = '#fffaf0'; c.beginPath(); c.arc(0, 0, .13, 0, 7); c.fill();
+        c.fillStyle = k ? '#2a0b0e' : '#140e0a'; c.beginPath(); c.arc(Math.cos(look) * .05, Math.sin(look) * .05, .066, 0, 7); c.fill();
+      }
+      c.restore();
+    }
+    c.restore();
+  }
+  const middle = (i) => [i % W + .5, (i >> 4) + .5];
+  function paint(now) {
+    const c = pen, f = phase === 'ready' || phase === 'fall' || phase === 'over' || !g.ticks ? 1 : Math.min(1, clock);
+    c.setTransform(cell, 0, 0, cell, 0, 0); c.clearRect(0, 0, W, W);
+    const still = calm.matches || phase === 'pause' || phase === 'over';
+    if (g.food) {
+      const [x, y] = middle(g.food.at), pop = still ? 1 : spring(Math.min(1, (now - born) / 240)), size = .86 * pop * (still ? 1 : 1 + .045 * Math.sin(now / 190));
+      c.fillStyle = 'rgba(74,46,20,.16)'; c.beginPath(); c.ellipse(x + .03, y + .42, .28 * pop, .07 * pop, 0, 0, 7); c.fill();
+      c.fillStyle = g.food.suit % 2 ? '#b2202b' : '#231b16'; mark(c, pips[g.food.suit], x, y, size);
+    }
+    if (g.joker) {
+      const [x, y] = middle(g.joker.at), left = Math.max(0, g.joker.left - (phase === 'play' ? f : 0)) / LINGER;
+      c.fillStyle = '#f3cf7a'; c.beginPath(); c.arc(x, y, .56, 0, 7); c.fill();
+      c.strokeStyle = '#7a4a16'; c.lineWidth = .1; c.lineCap = 'butt'; c.beginPath(); c.arc(x, y, .58, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2); c.stroke();
+      c.fillStyle = '#b2202b'; mark(c, cap, x, y - .01, .78 * (still ? 1 : 1 + .05 * Math.sin(now / 150)));
+      c.fillStyle = '#3d2208'; box(c, x - .25, y + .2, .5, .11, .04);
+      for (const [a, b] of [[-.36, .15], [0, -.35], [.36, .15]]) { c.moveTo(x + a + .07, y + b); c.arc(x + a, y + b, .07, 0, 7); }
+      c.fill();
+    }
+    g.snakes.forEach((s, k) => serpent(c, s, k, f, now));
+    if (phase === 'fall' && !calm.matches) {
+      const q = (now - fell.from) / 1000;
+      c.globalAlpha = Math.max(0, 1 - q * 1.15);
+      for (const a of fell.parts) {
+        c.fillStyle = a.suit % 2 || a.k ? '#b2202b' : '#231b16';
+        mark(c, pips[a.suit], a.x + a.vx * q, a.y + a.vy * q + 7 * q * q, .52, a.a + a.spin * q);
+      }
+      c.globalAlpha = 1;
+    }
+    fx = calm.matches ? [] : fx.filter((e) => {
+      const q = (now - e.from) / (e.kind === 'pop' ? 330 : 900), [x, y] = middle(e.at);
+      if (q >= 1 || q < 0) return q < 0;
+      c.globalAlpha = 1 - q;
+      if (e.kind === 'pop') {
+        c.strokeStyle = e.suit % 2 ? '#b2202b' : '#231b16'; c.lineWidth = .09 * (1 - q);
+        c.beginPath(); c.arc(x, y, .45 + .6 * ease(q), 0, 7); c.stroke();
+      } else if (e.kind === 'bonus') {
+        c.font = '700 .95px ' + getComputedStyle(paper).fontFamily; c.textAlign = 'center'; c.fillStyle = '#8a4b00'; c.lineWidth = .2; c.strokeStyle = '#fbf6ea'; c.lineJoin = 'round';
+        const a = Math.max(1.2, Math.min(W - 1.2, x)), b = Math.max(1.4, y - .6 - ease(q)), text = '+' + number(Snake.BONUS);
+        c.strokeText(text, a, b); c.fillText(text, a, b);
+      } else for (let k = 0; k < 12; k++) {
+        const a = k / 12 * Math.PI * 2, d = .6 + 3.2 * ease(q);
+        c.fillStyle = k % 2 ? '#b2202b' : '#231b16'; mark(c, pips[k % 4], x + Math.cos(a) * d, y + Math.sin(a) * d, .7, a + q * 2);
+      }
+      c.globalAlpha = 1;
+      return true;
+    });
+  }
+  const back = new Image();
+  back.onload = () => g && sheet();
+  // The sheet of paper lies still, so it is drawn once. Today's cards lie on it, face down.
+  function sheet() {
+    const c = $('ground').getContext('2d');
+    c.setTransform(cell, 0, 0, cell, 0, 0);
+    c.fillStyle = '#fcf7ec'; c.fillRect(0, 0, W, W);
+    c.fillStyle = '#f3ead6';
+    for (let i = 0; i < Snake.SIZE; i++) if ((i + (i >> 4)) % 2) c.fillRect(i % W, i >> 4, 1, 1);
+    const light = c.createRadialGradient(W * .45, W * .4, W * .2, W / 2, W / 2, W * .78);
+    light.addColorStop(0, 'rgba(150,100,40,0)'); light.addColorStop(1, 'rgba(150,100,40,.15)');
+    c.fillStyle = light; c.fillRect(0, 0, W, W);
+    if (g.open) {
+      c.strokeStyle = '#8a5a34'; c.lineWidth = .09; c.setLineDash([.3, .2]); c.strokeRect(.08, .08, W - .16, W - .16); c.setLineDash([]);
+    }
+    if (g.cards.length && !back.src) back.src = '/img/back.svg';
+    for (const { x, y, w, h } of g.cards) {
+      c.save(); c.translate(x + w / 2, y + h / 2); if (w > h) c.rotate(Math.PI / 2);
+      c.shadowColor = 'rgba(60,34,12,.45)'; c.shadowBlur = cell * .16; c.shadowOffsetY = cell * .07;
+      c.fillStyle = '#fdfcf8'; box(c, -.95, -1.45, 1.9, 2.9, .16); c.fill();
+      c.shadowColor = 'transparent'; c.clip();
+      if (back.complete && back.naturalWidth) c.drawImage(back, -.95, -1.45, 1.9, 2.9);
+      c.restore();
+    }
+  }
+  // Whole device pixels for every square, so the grid stays sharp on any screen.
+  function fit() {
+    const wood = 2 * parseFloat(getComputedStyle(paper.parentNode).paddingLeft);
+    const dpr = Math.min(3, devicePixelRatio || 1), room = $('room').clientWidth - wood;
+    if (room < 1 || !g) return;
+    cell = Math.max(8, Math.floor(room * dpr / W));
+    for (const c of [$('ground'), stage]) c.width = c.height = cell * W;
+    play.style.setProperty('--paper', cell * W / dpr + 'px');
+    sheet(); paint(last);
+  }
+  new ResizeObserver(fit).observe($('room'));
+
+  // Buttons
+  const losing = () => (phase === 'play' || phase === 'pause') && !g.two && g.n >= 15;
+  const sure = () => { pause(); return !losing() || confirm(t.sure); };
+  $('opt').onchange = () => { if (sure()) { S.speed = +$('opt').value; open(g.two ? 'two' : 'one', true); } else $('opt').value = g.speed; paper.focus({ preventScroll: true }); };
+  $('walls').onclick = () => { if (sure()) { S.walls = g.day ? S.walls : !S.walls; open(g.two ? 'two' : 'one', true); } };
+  $('two').onclick = () => { pause(); tally = [0, 0]; open(g.two ? 'one' : 'two'); };
+  $('day').onclick = () => { pause(); open(mode === 'day' ? 'one' : 'day'); };
+  $('new').onclick = () => { if (sure()) { if (g.two) tally = [0, 0]; open(mode, true); paper.focus({ preventScroll: true }); } };
+  $('go').onclick = go;
+  $('pause').onclick = () => phase === 'play' ? pause() : go();
+  function again() {
+    open(mode, true); paper.focus({ preventScroll: true });
+    if (g.two) go(); // both are sitting there already
+  }
+  // Someone may still be steering when the panel opens.
+  $('again').onclick = () => { if (performance.now() - ended > 300) again(); };
+  panel.onkeydown = (e) => { if (e.code === 'KeyR' && !e.metaKey && !e.ctrlKey) again(); };
+  panel.oncancel = () => paper.focus({ preventScroll: true });
+  function pads() { $('pad').setAttribute('aria-pressed', S.pad); play.classList.toggle('keys', S.pad); }
+  $('pad').onclick = () => { S.pad = !S.pad; pads(); save(); };
+  for (const b of play.querySelectorAll('.pad button')) {
+    const press = () => steer(g.two ? +b.parentNode.dataset.k : 0, +b.dataset.d);
+    b.onpointerdown = (e) => { e.preventDefault(); press(); };
+    b.onclick = (e) => { if (!e.detail) press(); };
+  }
+
+  // Keys by their place on the keyboard, so the left hand finds them on any layout.
+  const keys = { ArrowRight: 0, ArrowDown: 1, ArrowLeft: 2, ArrowUp: 3, KeyD: 4, KeyS: 5, KeyA: 6, KeyW: 7 };
+  addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+    const target = e.target.closest?.('input,select,textarea,button,a,summary'), r = paper.getBoundingClientRect();
+    if (target?.matches('input,select,textarea') || r.bottom < r.height / 2 || r.top > innerHeight - r.height / 2) return;
+    const way = keys[e.code];
+    if (way != null) {
+      e.preventDefault();
+      if (e.repeat) return;
+      steer(g.two ? way < 4 ? 1 : 0 : 0, way % 4);
+    } else if (e.code === 'Space' || e.code === 'KeyP' || e.code === 'Enter' || e.code === 'Escape') {
+      if (target && (e.code === 'Space' || e.code === 'Enter')) return;
+      if (phase === 'play' || phase === 'count') { if (e.code !== 'Enter') { e.preventDefault(); pause(); } }
+      else if (e.code !== 'Escape' && !e.repeat) { e.preventDefault(); go(); }
+    } else if (e.code === 'KeyR' && (phase === 'pause' || phase === 'over')) again();
+    else if (e.code === 'Tab') pause();
+  });
+  // A finger may start anywhere on the table. With two players the left half steers black, the right half red.
+  const fingers = new Map();
+  felt.onpointerdown = (e) => {
+    document.body.classList.toggle('touch', e.pointerType !== 'mouse');
+    if (e.target.closest('a, button:not(#go)')) return; // a swipe may well begin on the big button
+    const r = felt.getBoundingClientRect();
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, k: g.two && e.clientX > r.left + r.width / 2 ? 1 : 0 });
+  };
+  addEventListener('pointermove', (e) => {
+    const a = fingers.get(e.pointerId);
+    if (!a || e.pointerType === 'mouse') return;
+    const x = e.clientX - a.x, y = e.clientY - a.y;
+    const along = Math.abs(x) > Math.abs(y);
+    // While nothing moves, an upward or downward swipe belongs to the page.
+    if (Math.max(Math.abs(x), Math.abs(y)) < 14 || (!along && !felt.matches('.live'))) return;
+    steer(a.k, along ? x > 0 ? 0 : 2 : y > 0 ? 1 : 3);
+    a.x = e.clientX; a.y = e.clientY; a.moved = true;
+  });
+  addEventListener('pointercancel', (e) => fingers.delete(e.pointerId));
+  addEventListener('pointerup', (e) => {
+    const a = fingers.get(e.pointerId);
+    fingers.delete(e.pointerId);
+    if (!a || a.moved || !paper.contains(e.target) || e.target.closest('button')) return;
+    if (phase === 'fall') { if (last - fell.from > 200) finish(); }
+    else if (phase === 'ready' || phase === 'pause') go();
+  });
+  addEventListener('keydown', (e) => { if (phase === 'fall' && !e.repeat && last - fell.from > 250) finish(); }, true);
+  // Anything else on the page stops the snake first.
+  document.addEventListener('pointerdown', (e) => { if (!felt.contains(e.target)) pause(); }, true);
+  addEventListener('blur', pause);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  addEventListener('pagehide', () => { pause(); park(); });
+  pads();
+  document.body.classList.toggle('touch', matchMedia('(pointer: coarse)').matches);
+  const asked = new URLSearchParams(location.search);
+  open(asked.has('daily') ? 'day' : asked.has('friend') ? 'two' : S.mode === 'day' && sound(S.day, Soli.dealDate()) ? 'day' : 'one');
+})();

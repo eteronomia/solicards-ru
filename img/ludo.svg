@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 150">
+ <defs>
+  <g id="arm">
+   <path fill="currentColor" d="M1 1h59v59H1zM70 10h10v50l10 0-15 15-15-15h10zM80 10h10v10H80z"/>
+   <rect x="10" y="10" width="41" height="41" rx="8" fill="#fff5df"/>
+   <g fill="currentColor"><circle cx="21" cy="21" r="7"/><circle cx="21" cy="40" r="7"/><circle cx="40" cy="21" r="7"/><circle cx="40" cy="40" r="7"/></g>
+   <path stroke="#513725" stroke-width=".8" d="M60 0v60M70 0v60M80 0v60M90 0v60M60 10h30M60 20h30M60 30h30M60 40h30M60 50h30M60 60h30"/>
+  </g>
+ </defs>
+ <path fill="#fff5df" d="M0 0h150v150H0z"/>
+ <use href="#arm" color="#138353"/><use href="#arm" transform="rotate(90 75 75)" color="#f0b52d"/>
+ <use href="#arm" transform="rotate(180 75 75)" color="#176bc1"/><use href="#arm" transform="rotate(270 75 75)" color="#ce3734"/>
+ <rect width="148" height="148" x="1" y="1" stroke="#996633" stroke-width="2" fill="none"/>
+</svg>

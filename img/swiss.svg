@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="96" viewBox="0 0 96 24">
+  <title>Schellen, Schilten, Rosen, Eicheln</title>
+  <g stroke="#31251b" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+    <circle cx="5" cy="5" r="3" fill="#c94c2e"/>
+    <circle cx="12" cy="12" r="10" fill="#f3bd31"/>
+    <path d="M3 16Q13 13 16 3L19 5Q15 16 5 19Z" fill="#d5512b"/>
+    <path d="M19 19Q20 14 17 16" fill="none"/><circle cx="17" cy="16" r="1"/>
+    <path d="M27 2H45V14L36 22L27 14Z" fill="#ffda74"/>
+    <path d="M27 2H32L45 13L41 17L27 6Z" fill="#255291"/>
+    <path d="M27 6L41 17L38 19L27 10Z" fill="#be3926"/>
+    <path d="M40 3L41 5H43L42 7L43 9L40 8L38 9V7L37 5H39Z" stroke="none" fill="#31251b"/>
+    <path transform="translate(6 1.2) scale(.9)" d="M55 6C55 0 65 0 65 6C72 4 74 14 68 15C71 22 62 25 60 19C56 25 49 21 52 15C45 13 49 4 55 6Z" fill="#df382d"/>
+    <circle cx="60" cy="12" r="4.5" fill="#ffd45c"/>
+    <path d="M79 13Q75 3 84 1Q93 3 89 13Z" fill="#95603d"/>
+    <path d="M77 11Q84 7 91 11Q93 17 84 18Q75 17 77 11Z" fill="#448343"/>
+    <path d="M84 18Q85 22 81 22M81 12L84 15L87 12" fill="none"/>
+  </g>
+</svg>

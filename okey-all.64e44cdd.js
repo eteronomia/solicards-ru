@@ -1,0 +1,510 @@
+// Turkish Okey and 101. Physical stones 0..103, two printed false jokers 104,105.
+// A meld stores the faces its stones stand for, including any wild stones.
+var Okey = (() => {
+  let rand = Math.random;
+  const range = n => Array.from({length:n}, (_,i) => i), seats = range(4);
+  const next = p => (p+1)%4, prev = p => (p+3)%4, rank = f => f%13+1, color = f => Math.floor(f/13);
+  const joker = c => c%52 + (rank(c) === 13 ? -12 : 1);
+  const wild = (S,c) => c < 104 && c%52 === S.j;
+  const face = (S,c) => c >= 104 ? S.j : c%52;
+  const total = a => a.reduce((s,x) => s+x,0), stones = groups => groups.flatMap(g => g.tiles);
+  const index = bit => 31-Math.clz32(bit);
+  const patterns = [];
+  function pattern(faces,set=false,high=false) {
+    patterns.push({faces,set,high,points:total(faces.map(rank))});
+  }
+  for (let r=0;r<13;r++) {
+    const all = seats.map(s => s*13+r);
+    pattern(all,true);
+    for (const f of all) pattern(all.filter(x => x!==f),true);
+    for (const s of seats) for (let n=3;n<=Math.min(13,14-r);n++)
+      pattern(range(n).map(k => s*13+(r+k)%13),false,r+n>13);
+  }
+
+  // Exact disjoint cover on positions in a rack. Keep the highest scoring interpretation
+  // of each mask. The extra bit of state reserves a last discard, even with a full cover.
+  function best(S,h,pairs=false,must=-1,reserve=false) {
+    // On a dense rack visit each face in order, copies adjacent, jokers last.
+    // Taking the first available copy is equivalent to taking the second. Put
+    // the compulsory discard first among equals so it cannot be left behind.
+    const dense=h.length>=14 && !pairs && (S.o.mode || h.filter(c=>wild(S,c)).length===2);
+    const keyOf=c=>wild(S,c)?52:face(S,c);
+    if (dense) h=h.slice().sort((a,b)=>keyOf(a)-keyOf(b) || (b===must)-(a===must));
+    const n=h.length, at=new Int32Array(52), options=range(n).map(()=>[]), seen=new Map();
+    let js=0;
+    h.forEach((c,i) => { if (wild(S,c)) js |= 1<<i; else at[face(S,c)] |= 1<<i; });
+    function add(mask,tiles,g) {
+      const old=seen.get(mask);
+      if (old && old.points>=g.points) return;
+      const m={...g,tiles:tiles.slice(),mask};
+      seen.set(mask,m);
+    }
+    if (pairs) {
+      for (let i=0;i<n;i++) for (let k=0;k<i;k++) {
+        const f=face(S,wild(S,h[i]) ? h[k] : h[i]);
+        if (wild(S,h[i]) || wild(S,h[k]) || face(S,h[k])===f)
+          add((1<<i)|(1<<k),[h[i],h[k]],{faces:[f,f],pair:true,points:2*rank(f)});
+      }
+    } else {
+      const tiles=[], count=js ? (js&(js-1) ? 2 : 1) : 0;
+      function visit(g,i,mask) {
+        if (i===g.faces.length) return add(mask,tiles,g);
+        for (let b=(at[g.faces[i]]|js)&~mask;b;b&=b-1) {
+          tiles[i]=h[index(b&-b)]; visit(g,i+1,mask|(b&-b));
+        }
+      }
+      outer: for (const g of patterns) {
+        // Runs of six or more split into threes, fours and fives without loss.
+        if (g.high && S.o.mode || g.faces.length>n || dense && g.faces.length>5) continue;
+        let left=count;
+        for (const f of g.faces) if (!at[f] && --left<0) continue outer;
+        tiles.length=g.faces.length; visit(g,0,0);
+      }
+    }
+    let seconds=0;
+    if (dense) for (let i=1;i<n;i++) if (keyOf(h[i])===keyOf(h[i-1])) seconds|=1<<i;
+    for (const m of seen.values()) {
+      m.skip=(m.mask&seconds)>>1&~m.mask;
+      options[index(m.mask&-m.mask)].push(m);
+    }
+    const required=must<0 ? 0 : 1<<h.indexOf(must), memo=new Map();
+    const empty={score:0}, fail={score:-Infinity};
+    function solve(mask,keep) {
+      if (!mask) return keep ? fail : empty;
+      const key=mask*2+Number(keep);
+      if (memo.has(key)) return memo.get(key);
+      const bit=mask&-mask;
+      let top=required&bit ? fail : solve(mask^bit,false);
+      for (const m of options[index(bit)]) if (!(mask&m.skip) && (m.mask&mask)===m.mask) {
+        const rest=solve(mask^m.mask,keep);
+        const score=rest.score+(S.o.mode && !pairs ? m.points*100+m.tiles.length : m.tiles.length*1000+m.points);
+        if (score>top.score) top={score,m,rest};
+      }
+      memo.set(key,top); return top;
+    }
+    const groups=[];
+    for (let a=solve((1<<n)-1,reserve);a.m;a=a.rest) groups.push(a.m);
+    return groups;
+  }
+  function win(S,h) {
+    if (h.length!==14) return;
+    for (const pairs of [true,false]) {
+      const groups=best(S,h,pairs);
+      if (stones(groups).length===14) return {groups,pairs};
+    }
+  }
+  function attach(S,g,c) {
+    if (!g || g.pair) return;
+    const a=g.faces, f=face(S,c), j=wild(S,c);
+    if (g.set) {
+      const x=j ? seats.map(s=>s*13+a[0]%13).find(v=>!a.includes(v)) : f;
+      if (x==null || rank(x)!==rank(a[0]) || a.includes(x)) return;
+      return {...g,tiles:[...g.tiles,c],faces:[...a,x],points:g.points+rank(x)};
+    }
+    for (const left of [false,true]) {
+      const x=left ? a[0]-1 : a.at(-1)+1;
+      if (color(x)===color(a[0]) && (j || x===f))
+        return {...g,tiles:left?[c,...g.tiles]:[...g.tiles,c],faces:left?[x,...a]:[...a,x],points:g.points+rank(x)};
+    }
+  }
+  function start(o={},old) {
+    const stock=range(106);
+    for (let i=105;i>0;i--) { const k=Math.floor(rand()*(i+1)); [stock[i],stock[k]]=[stock[k],stock[i]]; }
+    const indicator=stock.splice(stock.findIndex(c=>c<104),1)[0];
+    const first=old ? old.result.cancel ? old.first : next(old.first) : Math.floor(rand()*4);
+    const hand=seats.map(p=>stock.splice(0,(o.mode?21:14)+Number(p===first)));
+    return {o:{mode:0,length:0,show:true,...o},first,turn:first,hand,stock,indicator,j:joker(indicator),
+      round:old ? old.round+Number(!old.result.cancel) : 1, totals:old ? old.totals.slice() : seats.map(()=>o.mode?0:20),
+      turns:0,phase:'play',must:-1,table:[],pile:seats.map(()=>[]),taken:seats.map(()=>[]),
+      shown:-1,open:[0,0,0,0],fine:[0,0,0,0],history:[],result:null};
+  }
+  const last = S => S.pile[prev(S.turn)].at(-1);
+  const canShow = (S,p) => !S.result && S.o.show && !S.o.mode && S.shown<0 &&
+    S.turns<4 && (p-S.first+4)%4>=S.turns && S.hand[p].some(c=>c<104 && c%52===S.indicator%52);
+  function finish(S,p=-1,c=-1,w) {
+    const cancel=S.open.every(x=>x===2), thrown=c>=0 && wild(S,c), pairs=w?.pairs || S.open[p]===2;
+    const instant=p>=0 && S.openedNow && S.open.filter(Boolean).length===1;
+    const factor=(thrown?2:1)*(pairs?2:1)*(instant?2:1);
+    const pts=S.hand.map((h,i)=>{
+      if (!S.o.mode) return 0-(i!==p && p>=0 ? thrown || pairs ? 4 : 2 : 0)-(S.shown>=0 && i!==S.shown ? 1 : 0);
+      if (cancel) return 0;
+      const left=total(h.map(t=>wild(S,t)?0:rank(face(S,t))));
+      const extra=S.open[i] && h.some(t=>wild(S,t)) ? 101 : 0;
+      return S.fine[i]+extra+factor*(i===p ? -101 : !S.open[i] ? 202 : left*S.open[i]);
+    });
+    S.totals=S.totals.map((v,i)=>v+pts[i]);
+    const end=!cancel && (S.o.mode ? S.round>=(S.o.length||5) : Math.min(...S.totals)<=0 || S.o.length && S.round>=S.o.length);
+    const order=seats.slice().sort((a,b)=>(S.totals[a]-S.totals[b])*(S.o.mode?1:-1));
+    const winners=end ? seats.filter(i=>S.o.mode ? S.totals[i]===S.totals[order[0]] : S.totals[i]>=S.totals[order[1]]) : [];
+    S.result={p,c,pts,cancel,thrown,pairs,instant,groups:w?.groups,winners};
+  }
+  const costly = (S,c) => wild(S,c) || S.table.some(g=>attach(S,g,c));
+  function plan(S,h,pairs,must=S.must,selected) {
+    const open=S.open[S.turn];
+    if (open && open!==(pairs?2:1)) return;
+    const groups=best(S,selected||h,pairs,must,!selected), used=stones(groups);
+    if (!used.length || used.length>=h.length || selected && used.length!==selected.length ||
+      must>=0 && !used.includes(must)) return;
+    if (!open && (pairs ? groups.length<5 : total(groups.map(g=>g.points))<101)) return;
+    return groups;
+  }
+  function play(S,a) {
+    const p=S.turn,h=S.hand[p], {type,c,i,pairs,selected}=a;
+    if (S.result) return false;
+    if (type==='show' && canShow(S,p)) { S.shown=p; return true; }
+    if (S.phase==='draw') {
+      if (type==='take' && last(S)!=null) {
+        const x=S.pile[prev(p)].pop(); h.push(x); S.taken[p].push(x);
+        if (S.o.mode) S.must=x;
+      } else if (type==='draw') {
+        if (!S.stock.length) { finish(S); return true; }
+        h.push(S.stock.pop());
+      } else return false;
+      S.phase='play'; return true;
+    }
+    if (type==='discard' && h.includes(c) && S.must<0 && (h.length>1 || S.o.mode && S.open[p])) {
+      const rest=h.filter(x=>x!==c), w=!S.o.mode && win(S,rest);
+      if (S.o.mode && rest.length && costly(S,c)) S.fine[p]+=101;
+      S.hand[p]=rest; S.pile[p].push(c); S.history=[]; S.turns++;
+      if (w && !a.wait || !rest.length) finish(S,p,c,w);
+      else {
+        S.turn=next(p); S.phase='draw'; S.openedNow=false;
+        if (!S.stock.length && (S.o.mode || winningDiscard(S,[...S.hand[S.turn],c])==null)) finish(S);
+      }
+      return true;
+    }
+    if (!S.o.mode || !S.turns) return false;
+    if (type==='return' && S.must>=0 && !S.history.length) {
+      h.splice(h.indexOf(S.must),1); S.pile[prev(p)].push(S.must); S.taken[p].pop();
+      S.must=-1; S.phase='draw'; return true;
+    }
+    if (type==='undo' && S.history.length) {
+      const b=S.history.pop();
+      if (b.count>1 || S.undone) S.fine[p]+=101;
+      S.undone=true; S.hand[p]=b.h; S.table=b.table; S.must=b.must; S.open[p]=b.open; S.openedNow=b.now;
+      return true;
+    }
+    function remember(count) {
+      S.history.push({h,table:S.table,must:S.must,open:S.open[p],now:!!S.openedNow,count}); S.undone=false;
+    }
+    if (type==='add' && S.open[p] && h.length>1 && h.includes(c) && (S.must<0 || c===S.must)) {
+      const g=attach(S,S.table[i],c); if (!g) return false;
+      remember(1); S.table=S.table.slice(); S.table[i]=g; S.hand[p]=h.filter(x=>x!==c); S.must=-1;
+      return true;
+    }
+    if (type==='lay') {
+      if (selected && (new Set(selected).size!==selected.length || !selected.every(x=>h.includes(x)))) return false;
+      const groups=plan(S,h,pairs,S.must,selected);
+      if (!groups) {
+        if (!S.open[p] && selected?.length && S.must<0) { S.fine[p]+=101; return true; }
+        return false;
+      }
+      const used=stones(groups); remember(used.length);
+      S.hand[p]=h.filter(x=>!used.includes(x)); S.must=-1;
+      S.table=S.table.concat(groups.map(g=>({...g,p})));
+      if (!S.open[p]) { S.open[p]=pairs?2:1; S.openedNow=true; }
+      if (S.open.every(x=>x===2)) finish(S);
+      return true;
+    }
+    return false;
+  }
+  function winningDiscard(S,h,sets=best(S,h,false,-1,true),twins=best(S,h,true,-1,true)) {
+    for (const groups of [twins,sets]) {
+      const used=stones(groups);
+      if (used.length===14) {
+        const c=h.find(t=>!used.includes(t));
+        const j=h.find(t=>wild(S,t));
+        return j!=null && win(S,h.filter(t=>t!==j)) ? j : c;
+      }
+    }
+  }
+  // All ways two faces can be completed in one draw. Count physical copies still out.
+  const links=[false,true].map(mode=>{
+    const a=range(52).map(()=>range(52).map(()=>[]));
+    for (const g of patterns) if (g.faces.length===3 && !(mode && g.high))
+      for (const x of g.faces) for (const y of g.faces) if (x!==y) a[x][y].push(g.faces.find(f=>f!==x && f!==y));
+    return a;
+  });
+  function keep(S,h,level,defense,groups,twins) {
+    const hard=level===3, mode=S.o.mode, p=S.turn, seen=new Set([S.indicator,...h,...S.pile.flat(),...stones(S.table)]);
+    const live=new Int8Array(52).fill(2), link=links[+!!mode];
+    for (const t of seen) if (!wild(S,t)) live[face(S,t)]--;
+    const used=stones(groups);
+    const doubles=hard && !S.open[p] ? stones(twins) : [];
+    const pairs=S.open[p]===2 || !S.open[p] && doubles.length>=(mode?8:10) && doubles.length>=used.length;
+    const made=pairs?doubles:used, danger=S.taken[next(p)].filter(t=>!seen.has(t));
+    const safe=S.pile[next(p)].slice(-4);
+    let low=Infinity, discard;
+    for (const t of h) {
+      const f=face(S,t);
+      let score=wild(S,t)?500 : made.includes(t)?100:0;
+      if (mode && costly(S,t) && (hard || level===2 && wild(S,t))) score+=300;
+      if (level===1) score=score*.04+rand()*12;
+      else if (!hard) {
+        if (mode) score+=S.open[p] ? -rank(f) : rank(f)*.2;
+        for (const x of h) if (link[f][face(S,x)].length) score++;
+        score+=rand()*4;
+      } else {
+        if (pairs) score+=live[f]*4;
+        else for (const x of h) {
+          const outs=link[f][face(S,x)];
+          for (const v of outs) score+=live[v]*(used.includes(x)?.22:1)*(mode && !S.open[p]?rank(v)/7:1);
+        }
+        if (mode) score+=S.open[p] ? -rank(f)*.65 : rank(f)*.15;
+        // Avoid feeding a known pickup. Never pass a known completion if a
+        // safe loose stone is available, even when it also helps our rack.
+        if (danger.some(x=>link[f][face(S,x)].length)) score+=defense;
+        if (danger.some(x=>danger.some(y=>link[face(S,x)][face(S,y)].includes(f)))) score+=80;
+        if (safe.some(x=>face(S,x)===f)) score-=defense*.35;
+        score+=live[f]*.12;
+      }
+      if (score<low) { low=score; discard=t; }
+    }
+    return {discard,made,pairs};
+  }
+  function choose(S,level=3,defense=8) {
+    const p=S.turn, hand=S.hand[p], draw=S.phase==='draw', t=last(S);
+    if (canShow(S,p)) return {type:'show'};
+    if (draw && t==null) return {type:'draw'};
+    const h=draw ? [...hand,t] : hand;
+    let groups,twins;
+    if (!S.o.mode) {
+      groups=best(S,h,false,-1,true); twins=best(S,h,true,-1,true);
+      const c=winningDiscard(S,h,groups,twins);
+      if (c!=null) return draw ? {type:'take'} : {type:'discard',c};
+      if (draw && !S.stock.length) return {type:'draw'};
+    } else {
+      const must=draw?t:S.must;
+      const active=S.turns>0 && (must>=0 && !draw || level===3 || (level===2 ? !draw || rand()<.6 : rand()<.23));
+      if (active) for (const pairs of [false,true]) if (plan(S,h,pairs,must))
+        return draw ? {type:'take'} : {type:'lay',pairs};
+      if (active && S.open[p] && h.length>1) for (const c of h) if (must<0 || c===must) {
+        const i=S.table.findIndex(g=>attach(S,g,c));
+        if (i>=0) return draw ? {type:'take'} : {type:'add',c,i};
+      }
+      if (draw) return {type:'draw'};
+      if (S.must>=0) return {type:'return'};
+      groups=best(S,h,false,-1,true); twins=best(S,h,true,-1,true);
+    }
+    const {discard,made,pairs}=keep(S,h,level,defense,groups,twins);
+    if (!draw) return {type:'discard',c:discard};
+    const take=wild(S,t) || made.includes(t) && made.length>stones(best(S,hand,pairs)).length;
+    return {type:take && (level!==1 || rand()<.4) ? 'take':'draw'};
+  }
+  return {start,play,choose,best,plan,stones,win,attach,last,face,wild,rank,color,joker,canShow,costly,random:f=>rand=f};
+})();
+if (typeof module!=='undefined') module.exports=Okey;
+// Turkish Okey. The slots are the player's layout, separate from the hand in the rules.
+(() => {
+  const $ = id=>document.getElementById(id), cfg=JSON.parse($('cfg').textContent), T=cfg.t, R=Okey;
+  const board=$('board'), KEY='solicards-okey', RKEY=KEY+'-rules', OPTS=cfg.options, pack=cfg.decks[0];
+  const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const read = (key, def) => { try { return JSON.parse(Soli.store.getItem(key)) ?? def; } catch { return def; } };
+  const write = (key, v) => { try { Soli.store.setItem(key, JSON.stringify(v)); } catch { /* private window */ } };
+  const rules = { ...Object.fromEntries(OPTS.map((o) => [o.id, o.def])), ...read(RKEY, {}) };
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  let S, slots=[], picked=[], drawn=-1, drag, timer, level=read(KEY+'-opt',2);
+  const mine=()=>!S.result && S.turn===0, playing=()=>mine() && S.phase==='play';
+  const save=()=>write(KEY,{S,slots,drawn});
+  const label=c=>c>=104?'Sahte okey':pack.suits[R.color(c%52)]+' '+R.rank(c);
+  const tile=(c,extra='')=>c==null?'<i class="stone empty"></i>':
+    `<i class="stone ${extra}" role="img" aria-label="${label(c)}" style="--r:${c>=104?13:c%13};--s:${c>=104?0:R.color(c%52)}"></i>`;
+  const group=g=>g.tiles.map((c,k)=>tile(R.wild(S,c)?g.faces[k]:c,R.wild(S,c)?'sub':'')).join('');
+  const cols=()=>S.o.mode?11:8;
+  function arrange(pairs) {
+    const h=S.hand[0], used=R.stones(R.best(S,h,pairs));
+    const rest=h.filter(c=>!used.includes(c)).sort((a,b)=>R.face(S,a)-R.face(S,b));
+    slots=[...used,...rest]; picked=[]; sync();
+  }
+  function sync() {
+    const h=S.hand[0];
+    slots=Array.from({length:cols()*2},(_,i)=>h.includes(slots[i])?slots[i]:null);
+    for (const c of h) if (!slots.includes(c)) slots[slots.indexOf(null)]=c;
+    save();
+  }
+  function push(from,to) {
+    const c=slots[from]; slots[from]=null;
+    let hole=from;
+    slots.forEach((v,i)=>{ if (v==null && Math.abs(i-to)<Math.abs(hole-to)) hole=i; });
+    const step=Math.sign(to-hole);
+    for (let i=hole;i!==to;i+=step) slots[i]=slots[i+step];
+    slots[to]=c; save(); render();
+  }
+  board.innerHTML='<div id="rivals"></div><div id="middle"></div><div id="sets"></div><div id="message" aria-live="polite"></div><div id="rack"></div><div id="actions"></div>';
+  $('end').classList.add('okeyEnd'); $('end').querySelector('.fan').remove();
+  const slot=(id,title,content,enabled=false)=>`<button id="${id}" ${enabled?'':'disabled'}>${content}<span>${title}</span></button>`;
+  function render(note) {
+    $('hint').disabled=!mine();
+    board.dataset.turn = mine() ? 'me' : '';
+    const mode=S.o.mode, draw=mine()&&!playing(), hand=S.hand[0], c=picked[0], one=picked.length===1;
+    const show=R.canShow(S,0), open=S.open[0], can=playing() && S.must<0;
+    board.classList.toggle('long',!!mode); board.style.setProperty('--cols',cols());
+    board.classList.toggle('large',look.cards==='big');
+    $('rivals').innerHTML=[3,2,1].map(p=>`<div class="${S.turn===p?'on':''}">
+      <b>${T.names[p]} · ${S.totals[p]}</b>
+      <span class="rail" aria-label="${S.hand[p].length} taş">${S.hand[p].map(()=>'<i></i>').join('')}</span>
+      <small>${S.open[p]===2?'Çift · ':S.open[p]?'Seri · ':''}${S.hand[p].length} taş</small></div>`).join('');
+    const stock=S.stock.length?'<i class="stone reverse"></i>':tile();
+    $('middle').innerHTML=`<div class="far">${[2,1].map(p=>slot('out'+p,T.names[p],tile(S.pile[p].at(-1)))).join('')}</div>
+      <div class="near">${slot('take','Soldan al',tile(S.pile[3].at(-1)),draw && R.last(S)!=null)}
+      ${slot('indicator','Gösterge',tile(S.indicator))}${slot('wildStone','Okey',tile(S.j))}
+      ${slot('draw',S.stock.length?'Çek · '+S.stock.length:'Eli kapat',stock,draw)}
+      ${slot('discard','Taş at',tile(S.pile[0].at(-1)),can && one)}</div>`;
+    const scroll=$('sets').scrollTop;
+    $('sets').innerHTML=S.table.map((g,i)=>`<button data-i="${i}" ${playing() && open && one && R.attach(S,g,c)?'':'disabled'} title="${T.names[g.p]}">${group(g)}</button>`).join('');
+    $('sets').scrollTop=scroll;
+    $('rack').innerHTML=[0,1].map(row=>'<div>'+slots.map((t,i)=>Math.floor(i/cols())!==row?'':`<button data-slot="${i}" ${t==null?'aria-label="Boş yer"':`data-c="${t}" aria-pressed="${picked.includes(t)}" aria-label="${label(t)}${R.wild(S,t)?', okey':''}"`}>${t==null?'':tile(t,t===drawn?'fresh':'')}</button>`).join('')+'</div>').join('');
+    const action=(id,text,enabled=true)=>`<button id="${id}" ${enabled?'':'disabled'}>${text}</button>`;
+    let actions=action('runs','Seri diz')+action('pairs','Çift diz');
+    if (show) actions+=action('show','Göster',mine());
+    if (mode && playing() && S.turns) {
+      if (open!==2) actions+=action('lay',open?'Per koy':'Aç');
+      if (open!==1) actions+=action('double',open?'Çift koy':'Çift aç');
+      if (S.must>=0) actions+=action('return','Geri ver');
+      if (S.history.length) actions+=action('undo','Geri al');
+    }
+    const finish=can && one && (mode?hand.length===1:R.win(S,hand.filter(x=>x!==c)));
+    if (finish && !mode) actions+=action('wait','Devam et');
+    $('actions').innerHTML=actions+action('throw',finish?'Bitir':'Taş at',can && one);
+    const warning=mode && one && can && !finish && R.costly(S,c);
+    const fits=warning && open && S.table.some(g=>R.attach(S,g,c));
+    const instruction=!mine()?T.names[S.turn]+' oynuyor.':show?'Göstergen var. Göstermek ister misin?':
+      draw?(S.stock.length?'Soldan al ya da ortadan çek.':'Soldan al ya da eli kapat.'):S.must>=0?'Aldığın taşı kullan ya da geri ver.':
+      fits?'Pere dokun. Atarsan 101 ceza.':warning?'Atarsan 101 ceza puanı alırsın.':finish?'Seçtiğin taşı atıp bitir.':
+      picked.length>1?picked.length+' taş seçtin.':one?label(c)+' seçili.':
+      mode && S.turns && !open?'El açabilir ya da bir taş atabilirsin.':'Atacağın taşı seç.';
+    $('message').textContent=S.result?'':note||instruction;
+    $('scoreline').innerHTML=`<span>${mode?'101 Okey':'Okey'} · ${S.round}. el</span><span>Sen <b>${S.totals[0]}</b></span>`+
+      (S.shown>=0?'<span>Gösterge · '+T.names[S.shown]+'</span>':'')+(S.fine[0]?'<span>Ceza +'+S.fine[0]+'</span>':'')+
+      '<button id="past">Atılanlar</button>';
+    $('past').onclick=historyBox;
+    if (S.result) report();
+  }
+  function historyBox() {
+    const d=document.createElement('dialog'); d.className='okeyPast';
+    d.innerHTML=[3,0].map(p=>'<b>'+T.names[p]+'</b><div>'+S.pile[p].map(t=>tile(t)).join('')+'</div>').join('')+'<button>Tamam</button>';
+    document.body.append(d); d.querySelector('button').onclick=()=>d.close(); d.onclose=()=>d.remove(); d.showModal();
+  }
+  function next() {
+    clearTimeout(timer);
+    if (!S.result && S.turn) timer=Computer.schedule(()=>drag?next():move(R.choose(S,level)),quiet?18:420);
+  }
+  function move(a) {
+    const p=S.turn, fine=S.fine[p], size=S.table.length;
+    if (!R.play(S,a)) { $('message').textContent='Bu taşlarla oynayamazsın.'; return; }
+    let note;
+    if (!p) {
+      Soli.played();
+      picked=[];
+      if (['draw','take'].includes(a.type)) drawn=S.hand[0].at(-1);
+      if (S.must>=0) picked=[S.must];
+      if (!S.hand[0].includes(drawn)) drawn=-1;
+      if (a.type==='discard') drawn=-1;
+      if (S.fine[p]>fine) note='101 ceza aldın.';
+    }
+    sync(); render(note);
+    if (S.table.length>size) $('sets').scrollTop=$('sets').scrollHeight;
+    next();
+  }
+  function deal(fresh) {
+    Computer.reset();
+    S=fresh?R.start(rules):R.start(S.o,S); drawn=-1; drag=null;
+    $('end').hidden=true; board.closest('.desk').inert=false;
+    arrange(false); render(); next();
+  }
+  function report() {
+    const {winners,p,pts,pairs,instant,thrown,cancel,groups}=S.result;
+    const over=winners.length>0;
+    $('endh').textContent=over?'Oyun bitti':T.handEnd;
+    const line=cancel?'Herkes çift açtı. El tekrarlanacak.':p<0?'Ortada taş kalmadı.':
+      p===0 && !instant && !pairs && !thrown?'Eli aldın.':
+      T.names[p]+(instant?' elden':'')+(pairs?' çifte':'')+(thrown?' okey atarak':'')+(p?' bitti.':' bittin.');
+    const reveal=groups||S.table.filter(g=>g.p===p);
+    $('endb').innerHTML='<p>'+line+'</p><div class="reveal">'+reveal.map(g=>'<span>'+group(g)+'</span>').join('')+'</div>'+
+      '<table><thead><tr><th></th><th>'+S.round+'. el</th><th>Toplam</th></tr></thead><tbody>'+
+      T.names.map((name,i)=>`<tr class="${winners.includes(i)?'victor':''}"><th>${name}</th><td>${pts[i]}</td><td>${S.totals[i]}</td></tr>`).join('')+
+      '</tbody></table>'+(over?'<p>'+(S.totals.every(v=>v===S.totals[0])?T.draw:(winners.length>1?'Kazananlar':'Kazanan')+' · '+winners.map(i=>T.names[i]).join(', '))+'</p>':'');
+    $('endgo').textContent=over?T.again:T.next; $('endgo').onclick=()=>deal(over);
+    $('end').hidden=false; board.closest('.desk').inert=true; $('endgo').focus();
+  }
+  function select(c) {
+    if (picked.includes(c)) picked=picked.filter(x=>x!==c);
+    else picked=S.o.mode && playing()?[...picked,c]:[c];
+    render();
+  }
+  board.onclick=e=>{
+    const b=e.target.closest('button');
+    if (!b || b.disabled) return;
+    const id=b.id, c=picked[0];
+    if (b.dataset.slot!=null) {
+      if (b.dataset.c!=null) select(+b.dataset.c);
+      else if (picked.length===1) push(slots.indexOf(c),+b.dataset.slot);
+    } else if (id==='runs' || id==='pairs') { arrange(id==='pairs'); render(); }
+    else if (!mine()) return;
+    else if (b.dataset.i!=null) move({type:'add',c,i:+b.dataset.i});
+    else if (['throw','discard','wait'].includes(id)) move({type:'discard',c,wait:id==='wait'});
+    else if (id==='lay' || id==='double') {
+      const pairs=id==='double', selected=picked.length && !(picked.length===1 && S.must>=0)?picked:undefined;
+      if (selected && !S.open[0] && S.must<0 && !R.plan(S,S.hand[0],pairs,-1,selected) &&
+        !confirm('Bu taşlarla el açamazsın. 101 ceza puanını kabul ediyor musun?')) return;
+      move({type:'lay',pairs,selected});
+    } else if (['show','draw','take','return','undo'].includes(id)) {
+      if (id==='undo' && (S.history.at(-1).count>1 || S.undone) && !confirm('Geri alırsan 101 ceza puanı alırsın. Emin misin?')) return;
+      move({type:id});
+    }
+  };
+  const rack=$('rack');
+  rack.onpointerdown=e=>{
+    const b=e.target.closest('[data-c]');
+    if (!b || e.button || drag) return;
+    drag={from:+b.dataset.slot,x:e.clientX,y:e.clientY,id:e.pointerId,b};
+    b.setPointerCapture(e.pointerId);
+  };
+  rack.onpointermove=e=>{
+    if (!drag || drag.id!==e.pointerId) return;
+    const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+    if (!drag.moved && Math.hypot(dx,dy)<6) return;
+    drag.moved=true; drag.b.classList.add('moving'); drag.b.style.translate=dx+'px '+dy+'px';
+  };
+  rack.onpointercancel=()=>{ drag=null; render(); };
+  rack.onpointerup=e=>{
+    if (!drag || drag.id!==e.pointerId) return;
+    const {from,moved,b}=drag; drag=null;
+    if (!moved) return;
+    b.style.pointerEvents='none';
+    const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('button');
+    if (target?.dataset.slot!=null) push(from,+target.dataset.slot);
+    else if (playing() && S.must<0 && ['discard','throw'].includes(target?.id)) move({type:'discard',c:slots[from]});
+    else render();
+  };
+  $('hint').onclick=()=>{
+    if (!mine()) return;
+    const a=R.choose(S,3);
+    picked=a.c==null?[]:[a.c]; render();
+    const id=a.type==='discard'?'throw':a.pairs?'double':a.type;
+    const b=a.type==='add'?board.querySelector('[data-i="'+a.i+'"]'):$(id);
+    b?.classList.add('suggest');
+    if (a.type==='add') b?.scrollIntoView({block:'nearest'});
+  };
+  $('new').onclick=()=>{ if (confirm(T.sure)) deal(true); };
+  document.documentElement.style.setProperty('--back','url('+pack.back+')');
+  const pickLevel = $('opt'); pickLevel.value = String(level); if (pickLevel.selectedIndex < 0) { pickLevel.value = '2'; level = 2; }
+  pickLevel.onchange = () => { level = Number(pickLevel.value); try { Soli.store.setItem(`${KEY}-opt`, level); } catch { /* private window */ } };
+  const panel = $('rulesBox');
+  if (panel) {
+    const fill = () => { panel.innerHTML = `<h2>${esc(T.rules)}</h2>${OPTS.map((o) => (o.values ? `<label class="opt"><span>${esc(o.label)}${o.note ? `<small>${esc(o.note)}</small>` : ''}</span><select data-o="${o.id}">${o.values.map((v, i) => `<option value="${v}"${String(rules[o.id]) === String(v) ? ' selected' : ''}>${esc(o.names?.[i] ?? v)}</option>`).join('')}</select></label>` : `<label class="opt"><input type="checkbox" data-o="${o.id}"${rules[o.id] ? ' checked' : ''}> <span>${esc(o.label)}${o.note ? `<small>${esc(o.note)}</small>` : ''}</span></label>`)).join('')}<p class="note">${esc(T.rulesNote)}</p><button type="button" class="done">${esc(T.done)}</button>`; };
+    $('rules').onclick = () => { fill(); panel.showModal(); };
+    panel.addEventListener('click', (ev) => { if (ev.target === panel || ev.target.closest('.done')) panel.close(); });
+    panel.addEventListener('change', (ev) => { const o = ev.target.dataset.o; if (!o) return; rules[o] = ev.target.type === 'checkbox' ? ev.target.checked : Number(ev.target.value); try { Soli.store.setItem(RKEY, JSON.stringify(rules)); } catch { /* private window */ } });
+  }
+  const root = document.documentElement, look = { table: 'green', back: 'red', cards: 'classic' }; try { Object.assign(look, JSON.parse(Soli.store.getItem('solicards-look') || '{}')); } catch { /* private window */ }
+  const paint = () => { for (const k in look) root.dataset[k] = look[k]; }; paint();
+  const sty = $('sty'); sty.classList.add('okeyStyle');
+  $('style').setAttribute('aria-label','Tema');
+  const styles={green:'Yeşil masa',blue:'Mavi masa',wine:'Bordo masa',night:'Koyu masa',classic:'Normal taş',big:'İri taş'};
+  sty.innerHTML = Object.entries({ table: ['green', 'blue', 'wine', 'night'], cards: ['classic', 'big'] }).map(([k, v]) => `<div data-row="${k}">${v.map((x) => `<button type="button" class="sw sw-${k}" data-k="${k}" data-v="${x}" aria-label="${styles[x]}"></button>`).join('')}</div>`).join('');
+  sty.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === sty) sty.close(); return; } look[b.dataset.k] = b.dataset.v; try { Soli.store.setItem('solicards-look', JSON.stringify(look)); } catch { /* private window */ } paint(); render(); };
+  $('style').onclick = () => sty.showModal();
+  const saved=read(KEY);
+  if (saved?.S) { ({S,slots,drawn}=saved); render(); next(); } else deal(true);
+})();

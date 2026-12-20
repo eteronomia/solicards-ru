@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 373.33">
+<defs><pattern id="field" patternUnits="userSpaceOnUse" x="108" y="174.67" width="24" height="24">
+<rect width="24" height="24" fill="#8c1d2c"/><path d="M-1 13L12 0L25 13M-1 11L12 24L25 11M0 0L24 24M24 0L0 24" fill="none" stroke="#fdfcf8" stroke-width="1.2"/>
+<circle cx="12" cy="12" r="7" fill="#8c1d2c"/>
+<g fill="#fdfcf8"><ellipse cx="12" cy="8" rx="1.1" ry="2.2" transform="rotate(0 12 12)"/><ellipse cx="12" cy="8" rx="1.1" ry="2.2" transform="rotate(45 12 12)"/><ellipse cx="12" cy="8" rx="1.1" ry="2.2" transform="rotate(90 12 12)"/><ellipse cx="12" cy="8" rx="1.1" ry="2.2" transform="rotate(135 12 12)"/><ellipse cx="12" cy="8" rx="1.1" ry="2.2" transform="rotate(180 12 12)"/><ellipse cx="12" cy="8" rx="1.1" ry="2.2" transform="rotate(225 12 12)"/><ellipse cx="12" cy="8" rx="1.1" ry="2.2" transform="rotate(270 12 12)"/><ellipse cx="12" cy="8" rx="1.1" ry="2.2" transform="rotate(315 12 12)"/><circle cx="12" cy="12" r="1.4"/></g>
+</pattern></defs>
+<rect width="240" height="373.33" fill="#fdfcf8"/>
+<rect x="8" y="8" width="224" height="357.33" rx="9" fill="none" stroke="#8c1d2c" stroke-width="2.4"/><rect x="12" y="12" width="216" height="349.33" rx="5" fill="url(#field)" stroke="#8c1d2c" stroke-width="1.3"/></svg>
