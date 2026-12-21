@@ -1,3 +1,141 @@
+// The game owns the final position and the score. Only this button opens the score.
+const EndShow = (() => {
+  const get = id => document.getElementById(id);
+  let current;
+  function reset() {
+    if (!current) return;
+    const {board, panel, see, back} = current;
+    board.classList.remove('finished');
+    board.closest('.desk').inert = false;
+    panel.hidden = true;
+    see.closest('.soloFinish')?.remove(); see.remove(); back.remove(); get('trail')?.remove();
+    current = null;
+  }
+
+  function gather(label, done) {
+    const layer = document.createElement('button');
+    layer.id = 'trail';
+    layer.setAttribute('aria-label', label);
+    layer.innerHTML = [-1.5,-.5,.5,1.5].map(i => '<i style="--offset:'+i+'"></i>').join('');
+    document.body.append(layer);
+    const finish = () => {
+      if (!layer.isConnected) return;
+      layer.remove(); done();
+    };
+    layer.onclick = finish;
+    layer.onkeydown = e => { if (e.key === 'Escape') finish(); };
+    layer.focus({preventScroll:true});
+    setTimeout(finish, 950);
+  }
+
+  function present(words, line, won, solo = false) {
+    const board = get('board'), panel = get(solo ? 'won' : 'end');
+    const actions = solo ? null : get('actions');
+    if (!current) {
+      const see = document.createElement('button'), back = document.createElement('button');
+      current = {board, panel, see, back};
+      board.classList.add('finished');
+      see.id = 'seeResult'; see.textContent = words.see;
+      back.id = 'seeTable'; back.textContent = words.back;
+      panel.querySelector(solo ? '#again' : '#endgo').after(back);
+      // A tall table can grow as the last melds turn up. Keep the explanation
+      // and its button on screen together, without hiding any part of the table.
+      const reveal = () => requestAnimationFrame(() => {
+        if (!see.isConnected || !panel.hidden) return;
+        const top = board.getBoundingClientRect().top;
+        const bottom = see.getBoundingClientRect().bottom;
+        if (bottom > innerHeight || top < 0 && bottom-top < innerHeight)
+          scrollBy({top:Math.max(top-6,bottom-innerHeight+12),behavior:'instant'});
+      });
+      if (!solo) {
+        // A restored hand can render before Chrome restores the scroll position.
+        if (document.readyState === 'complete') reveal();
+        else addEventListener('pageshow',() => document.fonts.ready.then(() => requestAnimationFrame(reveal)),{once:true});
+      }
+      let first = true;
+      function open() {
+        panel.hidden = false;
+        board.closest('.desk').inert = true;
+        back.focus({preventScroll:true}); panel.scrollTop = 0;
+      }
+      back.onclick = () => {
+        panel.hidden = true;
+        board.closest('.desk').inert = false;
+        see.focus({preventScroll:!solo});
+        if (!solo) reveal();
+      };
+      see.onclick = () => {
+        if (first && won && !matchMedia('(prefers-reduced-motion: reduce)').matches) gather(words.see,open);
+        else open();
+        first = false;
+      };
+      if (solo) {
+        const bar = document.createElement('div');
+        bar.className = 'soloFinish'; bar.setAttribute('role','status');
+        bar.append(line,see); board.before(bar);
+        bar.scrollIntoView({block:'nearest'});
+      }
+    }
+    if (actions) {
+      get('message').textContent = line;
+      if (!actions.contains(current.see)) actions.append(current.see);
+    }
+  }
+
+  function hands(sets, names, points, face) {
+    return '<div class="endHands">' + sets.map((hand,i) =>
+      '<section><header>'+names[i]+' · '+points[i]+'</header><div>'+hand.map(c=>face(c)).join('')+'</div></section>'
+    ).join('')+'</div>';
+  }
+  // The saved deal contains seat numbers only. Never copy a name into game state.
+  function seats(T, key, read, write, refresh) {
+    const defaults = T.names.slice(), saved = read(key, []);
+    const custom = Array.isArray(saved) ? saved : [];
+    // These labels also appear in HTML attributes and move announcements.
+    const clean = text => typeof text === 'string' ? text.replace(/[<>&"$]/g,'').trim().slice(0,20) : '';
+    function labels(n) {
+      if (n === 2) return defaults.slice(0,2);
+      const full = [defaults[0],T.firstSeat,defaults[2],defaults[3]];
+      if (n === 3) full.splice(2,1);
+      return full;
+    }
+    function apply(n) {
+      T.seatLabels = labels(n);
+      T.names = T.seatLabels.map((name,i) => clean(custom[i]) || name);
+      T.tags = T.names.map((name,i) => {
+        if (innerWidth > 760 || !i || n === 2 || clean(custom[i]) || i === 2 && T.partner) return name;
+        return T.shortSeats[n === 3 && i === 2 ? 2 : i-1];
+      });
+    }
+    function edit(panel, n) {
+      const field = document.createElement('details'), title = document.createElement('summary');
+      field.className = 'seatNames'; title.textContent = T.playerNames; field.append(title);
+      labels(n).forEach((name,i) => {
+        const label = document.createElement('label'), input = document.createElement('input');
+        input.maxLength = 20; input.autocomplete = 'off'; input.value = clean(custom[i]);
+        input.oninput = () => { custom[i] = clean(input.value); write(key,custom); refresh(); };
+        label.append(name,input); field.append(label);
+      });
+      panel.querySelector('.seatNames')?.remove();
+      panel.querySelector('.done').before(field);
+    }
+    return {apply,edit};
+  }
+  function tiles(S,T,line,tile,group,label,discard,c=S.result.c) {
+    const {winners,p,pts,groups}=S.result;
+    get('endb').insertAdjacentHTML('beforeend',hands(S.hand,T.names,pts,tile));
+    const why=c>=0 ? line+' '+T.ending.last.replace('{}',label(c)) : line;
+    present(T.ending,why,winners.length ? winners.length===1 && winners[0]===0 : p===0);
+    get('rack').inert=true;
+    get('sets').innerHTML=(groups || S.table).map(g=>{
+      const closing=p>=0 && (groups || g.p===p || g.tiles.some(t=>S.fresh?.includes(t)));
+      return '<button disabled class="'+(closing?'closing':'')+'">'+group(g)+'</button>';
+    }).join('');
+    if (c>=0) get(discard).classList.add('closing');
+    get('sets').querySelector('.closing')?.scrollIntoView({block:'nearest'});
+  }
+  return {present, hands, reset, seats, tiles};
+})();
 // Turkish Okey and 101. Physical stones 0..103, two printed false jokers 104,105.
 // A meld stores the faces its stones stand for, including any wild stones.
 var Okey = (() => {
@@ -301,6 +439,7 @@ if (typeof module!=='undefined') module.exports=Okey;
   const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const read = (key, def) => { try { return JSON.parse(Soli.store.getItem(key)) ?? def; } catch { return def; } };
   const write = (key, v) => { try { Soli.store.setItem(key, JSON.stringify(v)); } catch { /* private window */ } };
+  const seats = EndShow.seats(T,KEY+'-names',read,write,render);
   const rules = { ...Object.fromEntries(OPTS.map((o) => [o.id, o.def])), ...read(RKEY, {}) };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   let S, slots=[], picked=[], drawn=-1, drag, timer, level=read(KEY+'-opt',2);
@@ -331,9 +470,45 @@ if (typeof module!=='undefined') module.exports=Okey;
     slots[to]=c; save(); render();
   }
   board.innerHTML='<div id="rivals"></div><div id="middle"></div><div id="sets"></div><div id="message" aria-live="polite"></div><div id="rack"></div><div id="actions"></div>';
-  $('end').classList.add('okeyEnd'); $('end').querySelector('.fan').remove();
+  $('end').classList.add('okeyEnd');
   const slot=(id,title,content,enabled=false)=>`<button id="${id}" ${enabled?'':'disabled'}>${content}<span>${title}</span></button>`;
+  function pickups() {
+    const c=R.last(S), h=[...S.hand[0],c], options=[];
+    if (c==null || !S.turns) return options;
+    if (S.open[0]) S.table.forEach((g,i)=>{
+      const group=R.attach(S,g,c);
+      if (group) options.push({action:{type:'add',i,c},groups:[group]});
+    });
+    for (const pairs of [false,true]) {
+      const groups=R.plan(S,h,pairs,c);
+      if (groups) options.push({action:{type:'lay',pairs},groups});
+    }
+    return options;
+  }
+  function take101() {
+    const options=pickups();
+    if (!options.length) {
+      $('message').textContent=S.open[0]?'Bu taşı hemen kullanamazsın.':'Bu taşla el açamazsın.';
+      return;
+    }
+    const commit=option=>{ move({type:'take'}); move(option.action); };
+    if (options.length===1) return commit(options[0]);
+    const box=document.createElement('dialog');
+    box.className='rules declare takeOptions';
+    box.innerHTML='<p>Taşı nereye koymak istersin?</p>'+options.map(({groups},i)=>
+      '<button data-n="'+i+'">'+groups.map(g=>'<span>'+group(g)+'</span>').join('')+'</button>'
+    ).join('')+'<button>Vazgeç</button>';
+    board.append(box); box.showModal();
+    box.onclose=()=>box.remove();
+    box.onclick=e=>{
+      const button=e.target.closest('button');
+      if (!button) return;
+      e.stopPropagation(); box.close();
+      if (button.dataset.n!=null) commit(options[button.dataset.n]);
+    };
+  }
   function render(note) {
+    seats.apply(S.hand.length);
     $('hint').disabled=!mine();
     board.dataset.turn = mine() ? 'me' : '';
     const mode=S.o.mode, draw=mine()&&!playing(), hand=S.hand[0], c=picked[0], one=picked.length===1;
@@ -341,18 +516,21 @@ if (typeof module!=='undefined') module.exports=Okey;
     board.classList.toggle('long',!!mode); board.style.setProperty('--cols',cols());
     board.classList.toggle('large',look.cards==='big');
     $('rivals').innerHTML=[3,2,1].map(p=>`<div class="${S.turn===p?'on':''}">
-      <b>${T.names[p]} · ${S.totals[p]}</b>
+      <b>${T.tags[p]} · ${S.totals[p]}</b>
       <span class="rail" aria-label="${S.hand[p].length} taş">${S.hand[p].map(()=>'<i></i>').join('')}</span>
       <small>${S.open[p]===2?'Çift · ':S.open[p]?'Seri · ':''}${S.hand[p].length} taş</small></div>`).join('');
     const stock=S.stock.length?'<i class="stone reverse"></i>':tile();
-    $('middle').innerHTML=`<div class="far">${[2,1].map(p=>slot('out'+p,T.names[p],tile(S.pile[p].at(-1)))).join('')}</div>
+    $('middle').innerHTML=`<div class="far">${[2,1].map(p=>slot('out'+p,T.tags[p],tile(S.pile[p].at(-1)))).join('')}</div>
       <div class="near">${slot('take','Soldan al',tile(S.pile[3].at(-1)),draw && R.last(S)!=null)}
       ${slot('indicator','Gösterge',tile(S.indicator))}${slot('wildStone','Okey',tile(S.j))}
       ${slot('draw',S.stock.length?'Çek · '+S.stock.length:'Eli kapat',stock,draw)}
       ${slot('discard','Taş at',tile(S.pile[0].at(-1)),can && one)}</div>`;
+    const unavailable=mode && draw && !pickups().length;
+    if (unavailable) $('take').classList.add('unavailable');
     const scroll=$('sets').scrollTop;
     $('sets').innerHTML=S.table.map((g,i)=>`<button data-i="${i}" ${playing() && open && one && R.attach(S,g,c)?'':'disabled'} title="${T.names[g.p]}">${group(g)}</button>`).join('');
     $('sets').scrollTop=scroll;
+    $('rack').inert=!!S.result;
     $('rack').innerHTML=[0,1].map(row=>'<div>'+slots.map((t,i)=>Math.floor(i/cols())!==row?'':`<button data-slot="${i}" ${t==null?'aria-label="Boş yer"':`data-c="${t}" aria-pressed="${picked.includes(t)}" aria-label="${label(t)}${R.wild(S,t)?', okey':''}"`}>${t==null?'':tile(t,t===drawn?'fresh':'')}</button>`).join('')+'</div>').join('');
     const action=(id,text,enabled=true)=>`<button id="${id}" ${enabled?'':'disabled'}>${text}</button>`;
     let actions=action('runs','Seri diz')+action('pairs','Çift diz');
@@ -369,12 +547,12 @@ if (typeof module!=='undefined') module.exports=Okey;
     const warning=mode && one && can && !finish && R.costly(S,c);
     const fits=warning && open && S.table.some(g=>R.attach(S,g,c));
     const instruction=!mine()?T.names[S.turn]+' oynuyor.':show?'Göstergen var. Göstermek ister misin?':
-      draw?(S.stock.length?'Soldan al ya da ortadan çek.':'Soldan al ya da eli kapat.'):S.must>=0?'Aldığın taşı kullan ya da geri ver.':
+      draw && unavailable?'Ortadan çek.':draw?(S.stock.length?'Soldan al ya da ortadan çek.':'Soldan al ya da eli kapat.'):S.must>=0?'Aldığın taşı kullan ya da geri ver.':
       fits?'Pere dokun. Atarsan 101 ceza.':warning?'Atarsan 101 ceza puanı alırsın.':finish?'Seçtiğin taşı atıp bitir.':
       picked.length>1?picked.length+' taş seçtin.':one?label(c)+' seçili.':
       mode && S.turns && !open?'El açabilir ya da bir taş atabilirsin.':'Atacağın taşı seç.';
     $('message').textContent=S.result?'':note||instruction;
-    $('scoreline').innerHTML=`<span>${mode?'101 Okey':'Okey'} · ${S.round}. el</span><span>Sen <b>${S.totals[0]}</b></span>`+
+    $('scoreline').innerHTML=`<span>${mode?'101 Okey':'Okey'} · ${S.round}. el</span><span>${T.names[0]} <b>${S.totals[0]}</b></span>`+
       (S.shown>=0?'<span>Gösterge · '+T.names[S.shown]+'</span>':'')+(S.fine[0]?'<span>Ceza +'+S.fine[0]+'</span>':'')+
       '<button id="past">Atılanlar</button>';
     $('past').onclick=historyBox;
@@ -391,7 +569,10 @@ if (typeof module!=='undefined') module.exports=Okey;
   }
   function move(a) {
     const p=S.turn, fine=S.fine[p], size=S.table.length;
+    const before=S.table.flatMap(g=>g.tiles);
     if (!R.play(S,a)) { $('message').textContent='Bu taşlarla oynayamazsın.'; return; }
+    if (a.type==='draw' || a.type==='take') S.fresh=[];
+    (S.fresh ||= []).push(...S.table.flatMap(g=>g.tiles).filter(c=>!before.includes(c)));
     let note;
     if (!p) {
       Soli.played();
@@ -403,11 +584,11 @@ if (typeof module!=='undefined') module.exports=Okey;
       if (S.fine[p]>fine) note='101 ceza aldın.';
     }
     sync(); render(note);
-    if (S.table.length>size) $('sets').scrollTop=$('sets').scrollHeight;
+    if (!S.result && S.table.length>size) $('sets').scrollTop=$('sets').scrollHeight;
     next();
   }
   function deal(fresh) {
-    Computer.reset();
+    EndShow.reset(); Computer.reset();
     S=fresh?R.start(rules):R.start(S.o,S); drawn=-1; drag=null;
     $('end').hidden=true; board.closest('.desk').inert=false;
     arrange(false); render(); next();
@@ -416,16 +597,23 @@ if (typeof module!=='undefined') module.exports=Okey;
     const {winners,p,pts,pairs,instant,thrown,cancel,groups}=S.result;
     const over=winners.length>0;
     $('endh').textContent=over?'Oyun bitti':T.handEnd;
-    const line=cancel?'Herkes çift açtı. El tekrarlanacak.':p<0?'Ortada taş kalmadı.':
-      p===0 && !instant && !pairs && !thrown?'Eli aldın.':
-      T.names[p]+(instant?' elden':'')+(pairs?' çifte':'')+(thrown?' okey atarak':'')+(p?' bitti.':' bittin.');
+    const how=groups ? pairs?'7 çiftle':groups.length+' perle' : pairs?'çift açıp':'';
+    const summary=cancel?'Herkes çift açtı. El tekrarlanacak.':p<0?'Ortada taş kalmadı.':
+      [p?T.names[p]:'',how,instant?'elden':'',thrown?'okey atarak':'',p?'bitirdi.':'bitirdin.']
+        .filter(Boolean).join(' ');
+    const line=p===0 ? summary.replace(/^./,c=>c.toLocaleUpperCase('tr')) : summary;
+    const indicator=S.shown<0?'':'<p>'+(S.shown?T.names[S.shown]+' gösterge puanını aldı.':'Gösterge puanını aldın.')+
+      ' Diğer oyunculardan birer puan düştü.</p>';
     const reveal=groups||S.table.filter(g=>g.p===p);
-    $('endb').innerHTML='<p>'+line+'</p><div class="reveal">'+reveal.map(g=>'<span>'+group(g)+'</span>').join('')+'</div>'+
+    $('endb').innerHTML='<p>'+line+'</p><div class="reveal">'+reveal.map(g=>'<span>'+group(g)+'</span>').join('')+'</div>'+indicator+
       '<table><thead><tr><th></th><th>'+S.round+'. el</th><th>Toplam</th></tr></thead><tbody>'+
       T.names.map((name,i)=>`<tr class="${winners.includes(i)?'victor':''}"><th>${name}</th><td>${pts[i]}</td><td>${S.totals[i]}</td></tr>`).join('')+
       '</tbody></table>'+(over?'<p>'+(S.totals.every(v=>v===S.totals[0])?T.draw:(winners.length>1?'Kazananlar':'Kazanan')+' · '+winners.map(i=>T.names[i]).join(', '))+'</p>':'');
     $('endgo').textContent=over?T.again:T.next; $('endgo').onclick=()=>deal(over);
-    $('end').hidden=false; board.closest('.desk').inert=true; $('endgo').focus();
+    // On an empty stock the turn has already passed to the next seat.
+    const discarder=p<0 && !cancel ? (S.turn+3)%4 : p;
+    EndShow.tiles(S,T,line,tile,group,label,['discard','out1','out2','take'][discarder],
+      discarder<0 ? -1 : S.pile[discarder].at(-1));
   }
   function select(c) {
     if (picked.includes(c)) picked=picked.filter(x=>x!==c);
@@ -441,6 +629,7 @@ if (typeof module!=='undefined') module.exports=Okey;
       else if (picked.length===1) push(slots.indexOf(c),+b.dataset.slot);
     } else if (id==='runs' || id==='pairs') { arrange(id==='pairs'); render(); }
     else if (!mine()) return;
+    else if (id==='take' && S.o.mode) take101();
     else if (b.dataset.i!=null) move({type:'add',c,i:+b.dataset.i});
     else if (['throw','discard','wait'].includes(id)) move({type:'discard',c,wait:id==='wait'});
     else if (id==='lay' || id==='double') {
@@ -493,9 +682,9 @@ if (typeof module!=='undefined') module.exports=Okey;
   const panel = $('rulesBox');
   if (panel) {
     const fill = () => { panel.innerHTML = `<h2>${esc(T.rules)}</h2>${OPTS.map((o) => (o.values ? `<label class="opt"><span>${esc(o.label)}${o.note ? `<small>${esc(o.note)}</small>` : ''}</span><select data-o="${o.id}">${o.values.map((v, i) => `<option value="${v}"${String(rules[o.id]) === String(v) ? ' selected' : ''}>${esc(o.names?.[i] ?? v)}</option>`).join('')}</select></label>` : `<label class="opt"><input type="checkbox" data-o="${o.id}"${rules[o.id] ? ' checked' : ''}> <span>${esc(o.label)}${o.note ? `<small>${esc(o.note)}</small>` : ''}</span></label>`)).join('')}<p class="note">${esc(T.rulesNote)}</p><button type="button" class="done">${esc(T.done)}</button>`; };
-    $('rules').onclick = () => { fill(); panel.showModal(); };
+    $('rules').onclick = () => { fill(); seats.edit(panel,rules.players || S.hand.length); panel.showModal(); };
     panel.addEventListener('click', (ev) => { if (ev.target === panel || ev.target.closest('.done')) panel.close(); });
-    panel.addEventListener('change', (ev) => { const o = ev.target.dataset.o; if (!o) return; rules[o] = ev.target.type === 'checkbox' ? ev.target.checked : Number(ev.target.value); try { Soli.store.setItem(RKEY, JSON.stringify(rules)); } catch { /* private window */ } });
+    panel.addEventListener('change', (ev) => { const o = ev.target.dataset.o; if (!o) return; rules[o] = ev.target.type === 'checkbox' ? ev.target.checked : Number(ev.target.value); if (o === 'players') seats.edit(panel,rules.players); try { Soli.store.setItem(RKEY, JSON.stringify(rules)); } catch { /* private window */ } });
   }
   const root = document.documentElement, look = { table: 'green', back: 'red', cards: 'classic' }; try { Object.assign(look, JSON.parse(Soli.store.getItem('solicards-look') || '{}')); } catch { /* private window */ }
   const paint = () => { for (const k in look) root.dataset[k] = look[k]; }; paint();

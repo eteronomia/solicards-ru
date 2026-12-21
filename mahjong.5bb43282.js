@@ -1,3 +1,141 @@
+// The game owns the final position and the score. Only this button opens the score.
+const EndShow = (() => {
+  const get = id => document.getElementById(id);
+  let current;
+  function reset() {
+    if (!current) return;
+    const {board, panel, see, back} = current;
+    board.classList.remove('finished');
+    board.closest('.desk').inert = false;
+    panel.hidden = true;
+    see.closest('.soloFinish')?.remove(); see.remove(); back.remove(); get('trail')?.remove();
+    current = null;
+  }
+
+  function gather(label, done) {
+    const layer = document.createElement('button');
+    layer.id = 'trail';
+    layer.setAttribute('aria-label', label);
+    layer.innerHTML = [-1.5,-.5,.5,1.5].map(i => '<i style="--offset:'+i+'"></i>').join('');
+    document.body.append(layer);
+    const finish = () => {
+      if (!layer.isConnected) return;
+      layer.remove(); done();
+    };
+    layer.onclick = finish;
+    layer.onkeydown = e => { if (e.key === 'Escape') finish(); };
+    layer.focus({preventScroll:true});
+    setTimeout(finish, 950);
+  }
+
+  function present(words, line, won, solo = false) {
+    const board = get('board'), panel = get(solo ? 'won' : 'end');
+    const actions = solo ? null : get('actions');
+    if (!current) {
+      const see = document.createElement('button'), back = document.createElement('button');
+      current = {board, panel, see, back};
+      board.classList.add('finished');
+      see.id = 'seeResult'; see.textContent = words.see;
+      back.id = 'seeTable'; back.textContent = words.back;
+      panel.querySelector(solo ? '#again' : '#endgo').after(back);
+      // A tall table can grow as the last melds turn up. Keep the explanation
+      // and its button on screen together, without hiding any part of the table.
+      const reveal = () => requestAnimationFrame(() => {
+        if (!see.isConnected || !panel.hidden) return;
+        const top = board.getBoundingClientRect().top;
+        const bottom = see.getBoundingClientRect().bottom;
+        if (bottom > innerHeight || top < 0 && bottom-top < innerHeight)
+          scrollBy({top:Math.max(top-6,bottom-innerHeight+12),behavior:'instant'});
+      });
+      if (!solo) {
+        // A restored hand can render before Chrome restores the scroll position.
+        if (document.readyState === 'complete') reveal();
+        else addEventListener('pageshow',() => document.fonts.ready.then(() => requestAnimationFrame(reveal)),{once:true});
+      }
+      let first = true;
+      function open() {
+        panel.hidden = false;
+        board.closest('.desk').inert = true;
+        back.focus({preventScroll:true}); panel.scrollTop = 0;
+      }
+      back.onclick = () => {
+        panel.hidden = true;
+        board.closest('.desk').inert = false;
+        see.focus({preventScroll:!solo});
+        if (!solo) reveal();
+      };
+      see.onclick = () => {
+        if (first && won && !matchMedia('(prefers-reduced-motion: reduce)').matches) gather(words.see,open);
+        else open();
+        first = false;
+      };
+      if (solo) {
+        const bar = document.createElement('div');
+        bar.className = 'soloFinish'; bar.setAttribute('role','status');
+        bar.append(line,see); board.before(bar);
+        bar.scrollIntoView({block:'nearest'});
+      }
+    }
+    if (actions) {
+      get('message').textContent = line;
+      if (!actions.contains(current.see)) actions.append(current.see);
+    }
+  }
+
+  function hands(sets, names, points, face) {
+    return '<div class="endHands">' + sets.map((hand,i) =>
+      '<section><header>'+names[i]+' · '+points[i]+'</header><div>'+hand.map(c=>face(c)).join('')+'</div></section>'
+    ).join('')+'</div>';
+  }
+  // The saved deal contains seat numbers only. Never copy a name into game state.
+  function seats(T, key, read, write, refresh) {
+    const defaults = T.names.slice(), saved = read(key, []);
+    const custom = Array.isArray(saved) ? saved : [];
+    // These labels also appear in HTML attributes and move announcements.
+    const clean = text => typeof text === 'string' ? text.replace(/[<>&"$]/g,'').trim().slice(0,20) : '';
+    function labels(n) {
+      if (n === 2) return defaults.slice(0,2);
+      const full = [defaults[0],T.firstSeat,defaults[2],defaults[3]];
+      if (n === 3) full.splice(2,1);
+      return full;
+    }
+    function apply(n) {
+      T.seatLabels = labels(n);
+      T.names = T.seatLabels.map((name,i) => clean(custom[i]) || name);
+      T.tags = T.names.map((name,i) => {
+        if (innerWidth > 760 || !i || n === 2 || clean(custom[i]) || i === 2 && T.partner) return name;
+        return T.shortSeats[n === 3 && i === 2 ? 2 : i-1];
+      });
+    }
+    function edit(panel, n) {
+      const field = document.createElement('details'), title = document.createElement('summary');
+      field.className = 'seatNames'; title.textContent = T.playerNames; field.append(title);
+      labels(n).forEach((name,i) => {
+        const label = document.createElement('label'), input = document.createElement('input');
+        input.maxLength = 20; input.autocomplete = 'off'; input.value = clean(custom[i]);
+        input.oninput = () => { custom[i] = clean(input.value); write(key,custom); refresh(); };
+        label.append(name,input); field.append(label);
+      });
+      panel.querySelector('.seatNames')?.remove();
+      panel.querySelector('.done').before(field);
+    }
+    return {apply,edit};
+  }
+  function tiles(S,T,line,tile,group,label,discard,c=S.result.c) {
+    const {winners,p,pts,groups}=S.result;
+    get('endb').insertAdjacentHTML('beforeend',hands(S.hand,T.names,pts,tile));
+    const why=c>=0 ? line+' '+T.ending.last.replace('{}',label(c)) : line;
+    present(T.ending,why,winners.length ? winners.length===1 && winners[0]===0 : p===0);
+    get('rack').inert=true;
+    get('sets').innerHTML=(groups || S.table).map(g=>{
+      const closing=p>=0 && (groups || g.p===p || g.tiles.some(t=>S.fresh?.includes(t)));
+      return '<button disabled class="'+(closing?'closing':'')+'">'+group(g)+'</button>';
+    }).join('');
+    if (c>=0) get(discard).classList.add('closing');
+    get('sets').querySelector('.closing')?.scrollIntoView({block:'nearest'});
+  }
+  return {present, hands, reset, seats, tiles};
+})();
 // One outstanding request per table. A move interrupts a search, and only the
 // exact move shown consumes a step of the saved line.
 function hintButtonFor(cfg, request, show, clear, spend) {
@@ -65,7 +203,6 @@ function hintButtonFor(cfg, request, show, clear, spend) {
   const save = () => games.save(won ? null : { P, past, day, moves, sec, opt, layout });
   const count = () => P.tiles.filter(Boolean).length;
   const daily = (date) => M.seed(date + 'mahjong');
-  const deck = new Image(); deck.src = '/img/mahjong.webp';
   function bank(extra = 0) {
     if (banked || !moves) return;
     const latest = read('solicards-me');
@@ -78,7 +215,7 @@ function hintButtonFor(cfg, request, show, clear, spend) {
   function stats() { const all = me.pts + (banked ? 0 : score()); $('pts').textContent = all.toLocaleString(document.documentElement.lang); $('lvl').textContent = 1 + Math.floor(all / 1000); $('moves').textContent = moves; $('time').textContent = clock(); $('undo').disabled = !past.length || won; }
   function deal(date = '', level = opt, index = layout) {
     if (day && !date && !won && !banked) { save(); banked = true; }
-    games.select(date); bank(); clearInterval(timer); timer = 0; $('trail')?.remove(); $('won').hidden = true; stuck.close();
+    games.select(date); bank(); clearInterval(timer); timer = 0; EndShow.reset(); $('won').hidden = true; stuck.close();
     opt = level; layout = index; day = date; moves = sec = 0; past = []; won = banked = false;
     if (!day) write(KEY + '-options', { opt, layout });
     const tall = narrow(); g = M.layout(M.layouts[layout], tall);
@@ -195,28 +332,7 @@ function hintButtonFor(cfg, request, show, clear, spend) {
     if (day) me.days[dailyKey(day)] = 1; bank(Math.max(0,600-sec)*opt); won = true; clearInterval(timer); save(); stats();
     $('result').textContent = T.time+' '+clock()+' · '+T.moves+' '+moves;
     calendar.show(day, sec, moves);
-    const show = () => { $('won').hidden = false; $('again').focus({ preventScroll: true }); };
-    if (quiet || !deck.naturalWidth) return show();
-    scrollTo({top:0,behavior:'instant'});
-    const cv = document.createElement('canvas'), x = cv.getContext('2d'), w = Math.max(58,width), h = w*4/3;
-    cv.id = 'trail'; cv.width = innerWidth; cv.height = innerHeight; document.body.append(cv);
-    let fly = [], n = 0, nextFrame;
-    function end() {
-      clearTimeout(timeout); cancelAnimationFrame(nextFrame);
-      if (cv.isConnected) { cv.remove(); show(); }
-    }
-    const timeout = setTimeout(end, 5000);
-    cv.onclick = end;
-    (function frame() {
-      if (!cv.isConnected) return end();
-      if (n++ % 6 === 0) fly.push({ t: Math.floor(Math.random()*42), x: innerWidth/2, y: innerHeight*.25, vx: (Math.random()-.5)*16, vy: -Math.random()*6 });
-      for (const c of fly) {
-        c.x += c.vx; c.y += c.vy += .6;
-        if (c.y+h > cv.height) { c.y = cv.height-h; c.vy *= -.86; }
-        x.drawImage(deck,c.t%9*216,Math.floor(c.t/9)*288,216,288,c.x,c.y,w,h);
-      }
-      fly = fly.filter((c) => c.x > -w && c.x < cv.width); nextFrame = requestAnimationFrame(frame);
-    })();
+    EndShow.present(T.ending, $('wonh').textContent, true, true);
   }
   const paint = () => {
     document.documentElement.dataset.table = look.table; board.dataset.tiles = look.tiles;
@@ -242,7 +358,7 @@ function hintButtonFor(cfg, request, show, clear, spend) {
     const s = games.select(date);
     if (P && !!day !== !!date) banked = true;
     if (s?.P && (!P || day !== date)) {
-      clearInterval(timer); timer = 0; $('trail')?.remove(); $('won').hidden = true; stuck.close();
+      clearInterval(timer); timer = 0; EndShow.reset(); $('won').hidden = true; stuck.close();
       ({ P, past = [], day = '', moves, sec, opt, layout } = s);
       won = banked = false;
       calendar.show(day); mount(); save(); if (moves) tick(); check();

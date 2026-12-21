@@ -45,10 +45,11 @@
     for (const card of cards) {
       const id = card.dataset.id, line = card.querySelector('small');
       line.hidden = true;
+      if (id === 'wordsearch' || id === 'shogi') continue; // Untimed puzzles only record completion locally.
       Soli.counts(id,day).then(stats => {
         if (current !== version || !stats) return;
-        // Color Lines keeps scores and has no win condition.
-        line.textContent = Soli.summary(id === 'lines' ? [labels[0]] : labels,stats);
+        // These games count plays only.
+        line.textContent = Soli.summary(id === 'lines' || id === 'logic' ? [labels[0]] : labels,stats);
         line.hidden = false;
       }).catch(() => {});
     }

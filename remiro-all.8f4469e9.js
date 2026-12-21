@@ -1,3 +1,141 @@
+// The game owns the final position and the score. Only this button opens the score.
+const EndShow = (() => {
+  const get = id => document.getElementById(id);
+  let current;
+  function reset() {
+    if (!current) return;
+    const {board, panel, see, back} = current;
+    board.classList.remove('finished');
+    board.closest('.desk').inert = false;
+    panel.hidden = true;
+    see.closest('.soloFinish')?.remove(); see.remove(); back.remove(); get('trail')?.remove();
+    current = null;
+  }
+
+  function gather(label, done) {
+    const layer = document.createElement('button');
+    layer.id = 'trail';
+    layer.setAttribute('aria-label', label);
+    layer.innerHTML = [-1.5,-.5,.5,1.5].map(i => '<i style="--offset:'+i+'"></i>').join('');
+    document.body.append(layer);
+    const finish = () => {
+      if (!layer.isConnected) return;
+      layer.remove(); done();
+    };
+    layer.onclick = finish;
+    layer.onkeydown = e => { if (e.key === 'Escape') finish(); };
+    layer.focus({preventScroll:true});
+    setTimeout(finish, 950);
+  }
+
+  function present(words, line, won, solo = false) {
+    const board = get('board'), panel = get(solo ? 'won' : 'end');
+    const actions = solo ? null : get('actions');
+    if (!current) {
+      const see = document.createElement('button'), back = document.createElement('button');
+      current = {board, panel, see, back};
+      board.classList.add('finished');
+      see.id = 'seeResult'; see.textContent = words.see;
+      back.id = 'seeTable'; back.textContent = words.back;
+      panel.querySelector(solo ? '#again' : '#endgo').after(back);
+      // A tall table can grow as the last melds turn up. Keep the explanation
+      // and its button on screen together, without hiding any part of the table.
+      const reveal = () => requestAnimationFrame(() => {
+        if (!see.isConnected || !panel.hidden) return;
+        const top = board.getBoundingClientRect().top;
+        const bottom = see.getBoundingClientRect().bottom;
+        if (bottom > innerHeight || top < 0 && bottom-top < innerHeight)
+          scrollBy({top:Math.max(top-6,bottom-innerHeight+12),behavior:'instant'});
+      });
+      if (!solo) {
+        // A restored hand can render before Chrome restores the scroll position.
+        if (document.readyState === 'complete') reveal();
+        else addEventListener('pageshow',() => document.fonts.ready.then(() => requestAnimationFrame(reveal)),{once:true});
+      }
+      let first = true;
+      function open() {
+        panel.hidden = false;
+        board.closest('.desk').inert = true;
+        back.focus({preventScroll:true}); panel.scrollTop = 0;
+      }
+      back.onclick = () => {
+        panel.hidden = true;
+        board.closest('.desk').inert = false;
+        see.focus({preventScroll:!solo});
+        if (!solo) reveal();
+      };
+      see.onclick = () => {
+        if (first && won && !matchMedia('(prefers-reduced-motion: reduce)').matches) gather(words.see,open);
+        else open();
+        first = false;
+      };
+      if (solo) {
+        const bar = document.createElement('div');
+        bar.className = 'soloFinish'; bar.setAttribute('role','status');
+        bar.append(line,see); board.before(bar);
+        bar.scrollIntoView({block:'nearest'});
+      }
+    }
+    if (actions) {
+      get('message').textContent = line;
+      if (!actions.contains(current.see)) actions.append(current.see);
+    }
+  }
+
+  function hands(sets, names, points, face) {
+    return '<div class="endHands">' + sets.map((hand,i) =>
+      '<section><header>'+names[i]+' · '+points[i]+'</header><div>'+hand.map(c=>face(c)).join('')+'</div></section>'
+    ).join('')+'</div>';
+  }
+  // The saved deal contains seat numbers only. Never copy a name into game state.
+  function seats(T, key, read, write, refresh) {
+    const defaults = T.names.slice(), saved = read(key, []);
+    const custom = Array.isArray(saved) ? saved : [];
+    // These labels also appear in HTML attributes and move announcements.
+    const clean = text => typeof text === 'string' ? text.replace(/[<>&"$]/g,'').trim().slice(0,20) : '';
+    function labels(n) {
+      if (n === 2) return defaults.slice(0,2);
+      const full = [defaults[0],T.firstSeat,defaults[2],defaults[3]];
+      if (n === 3) full.splice(2,1);
+      return full;
+    }
+    function apply(n) {
+      T.seatLabels = labels(n);
+      T.names = T.seatLabels.map((name,i) => clean(custom[i]) || name);
+      T.tags = T.names.map((name,i) => {
+        if (innerWidth > 760 || !i || n === 2 || clean(custom[i]) || i === 2 && T.partner) return name;
+        return T.shortSeats[n === 3 && i === 2 ? 2 : i-1];
+      });
+    }
+    function edit(panel, n) {
+      const field = document.createElement('details'), title = document.createElement('summary');
+      field.className = 'seatNames'; title.textContent = T.playerNames; field.append(title);
+      labels(n).forEach((name,i) => {
+        const label = document.createElement('label'), input = document.createElement('input');
+        input.maxLength = 20; input.autocomplete = 'off'; input.value = clean(custom[i]);
+        input.oninput = () => { custom[i] = clean(input.value); write(key,custom); refresh(); };
+        label.append(name,input); field.append(label);
+      });
+      panel.querySelector('.seatNames')?.remove();
+      panel.querySelector('.done').before(field);
+    }
+    return {apply,edit};
+  }
+  function tiles(S,T,line,tile,group,label,discard,c=S.result.c) {
+    const {winners,p,pts,groups}=S.result;
+    get('endb').insertAdjacentHTML('beforeend',hands(S.hand,T.names,pts,tile));
+    const why=c>=0 ? line+' '+T.ending.last.replace('{}',label(c)) : line;
+    present(T.ending,why,winners.length ? winners.length===1 && winners[0]===0 : p===0);
+    get('rack').inert=true;
+    get('sets').innerHTML=(groups || S.table).map(g=>{
+      const closing=p>=0 && (groups || g.p===p || g.tiles.some(t=>S.fresh?.includes(t)));
+      return '<button disabled class="'+(closing?'closing':'')+'">'+group(g)+'</button>';
+    }).join('');
+    if (c>=0) get(discard).classList.add('closing');
+    get('sets').querySelector('.closing')?.scrollIntoView({block:'nearest'});
+  }
+  return {present, hands, reset, seats, tiles};
+})();
 // Romanian tile rummy (Pagat, romtile). Physical tiles 0..103, joly 104 and 105.
 var Remi=(()=>{
   let rand=Math.random;
@@ -360,6 +498,7 @@ if(typeof module!=='undefined') module.exports=Remi;
   const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const read = (key, def) => { try { return JSON.parse(localStorage.getItem(key)) ?? def; } catch { return def; } };
   const write = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private window */ } };
+  const seats = EndShow.seats(T,KEY+'-names',read,write,render);
   const rules = { ...Object.fromEntries(OPTS.map((o) => [o.id, o.def])), ...read(RKEY, {}) };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   let S, slots=[], picked=[], drawn=-1, drag, timer, level=read(KEY+'-opt',2);
@@ -394,7 +533,7 @@ if(typeof module!=='undefined') module.exports=Remi;
   }
   board.classList.add('okey'); board.style.setProperty('--cols',8);
   board.innerHTML='<div id="rivals"></div><div id="sets"></div><div id="middle"></div><div id="message" aria-live="polite"></div><div id="rack"></div><div id="actions"></div><dialog id="choice"></dialog>';
-  $('end').classList.add('okeyEnd','remiroEnd'); $('end').querySelector('.fan').remove();
+  $('end').classList.add('okeyEnd','remiroEnd');
   const box=$('choice');
   const canDiscard=c=>playing() && !offer() && (!S.before || S.hand[0].length===1 && c!==S.atu);
   const canTake=()=>mine() && !playing() && S.open[0] && S.hand[0].length>2;
@@ -415,12 +554,13 @@ if(typeof module!=='undefined') module.exports=Remi;
     return `<button data-i="${i}" ${target(i)?'':'disabled'} title="${T.names[g.p]}">${group(g)}</button>`;
   }
   function render(note) {
+    seats.apply(S.hand.length);
     $('hint').disabled=!mine() || offer();
     board.dataset.turn = mine() || offer() ? 'me' : '';
     const draw=mine()&&!playing(), hand=S.hand[0], c=picked[0], one=picked.length===1, open=S.open[0];
     board.classList.toggle('large',look.cards==='big');
     $('rivals').innerHTML=S.hand.map((h,p)=>!p?'':`<div class="${S.turn===p?'on':''}">
-      <b>${T.names[p]} · ${S.totals[p]}</b>
+      <b>${T.tags[p]} · ${S.totals[p]}</b>
       <span class="rail">${h.map(()=>'<i></i>').join('')}</span>
       <small>${S.open[p]?'S-a etalat · '+h.length:h.length+' '+(h.length===1?'piatră':'pietre')}</small></div>`).reverse().join('');
     const stock=S.stock.length?'Trage · '+S.stock.length:S.rebuilt || S.pile.length<2?'Punctaj':'Amestecă';
@@ -437,7 +577,12 @@ if(typeof module!=='undefined') module.exports=Remi;
       if(show.length && len>room) continue;
       show.unshift(i); room-=len+.5;
     }
+    if (draw && !canTake()) {
+      $('take').disabled=false;
+      $('take').classList.add('unavailable');
+    }
     $('sets').innerHTML=show.map(meld).join('')+(show.length<S.table.length?button('all','Toate · '+S.table.length):'');
+    $('rack').inert=!!S.result;
     $('rack').innerHTML=Array.from({length:rows()},(_,r)=>'<div>'+slots.map((t,i)=>Math.floor(i/8)!==r?'':`<button data-slot="${i}" ${t==null?'aria-label="Loc liber"':`data-c="${t}" aria-pressed="${picked.includes(t)}" aria-label="${label(t)}"`}>${t==null?'':tile(t,t===drawn?'fresh':'')}</button>`).join('')+'</div>').join('');
     const last=playing() && hand.length===1, end=last && canDiscard(hand[0]);
     $('actions').innerHTML=button('runs','Formații')+button('pairs','Numere')+
@@ -457,7 +602,7 @@ if(typeof module!=='undefined') module.exports=Remi;
       show.some(i=>target(i))?'Apasă pe formație ca să lipești piatra.':
       !S.turns?'Alege o piatră de aruncat.':picked.length>1?picked.length+' pietre alese.':
       open?'Pune jos sau aruncă o piatră.':'Etalează cel puțin '+S.o.min+' de puncte sau aruncă o piatră.');
-    $('scoreline').innerHTML=`<span>Mâna ${S.round} din ${S.o.players}</span><span>Tu <b>${S.totals[0]}</b></span>`+
+    $('scoreline').innerHTML=`<span>Mâna ${S.round} din ${S.o.players}</span><span>${T.names[0]} <b>${S.totals[0]}</b></span>`+
       (S.bonus>=0?'<span>Atu · '+T.names[S.bonus]+' +25</span>':'');
     if(S.result) report();
   }
@@ -467,10 +612,13 @@ if(typeof module!=='undefined') module.exports=Remi;
   }
   function move(a) {
     const p=S.turn;
+    const before=S.table.flatMap(g=>g.tiles);
     if(!R.play(S,a)) {
       $('message').textContent=a.type==='lay' && !S.open[0]?'O suită și cel puțin '+S.o.min+' de puncte.':'Verifică formația și lasă o piatră de aruncat.';
       return;
     }
+    if (a.type==='draw' || a.type==='take') S.fresh=[];
+    (S.fresh ||= []).push(...S.table.flatMap(g=>g.tiles).filter(c=>!before.includes(c)));
     if (!p) Soli.played();
     if(!p || a.type==='exchange') {
       picked=[];
@@ -480,7 +628,7 @@ if(typeof module!=='undefined') module.exports=Remi;
     sync(); render(); next();
   }
   function deal(fresh) {
-    Computer.reset();
+    EndShow.reset(); Computer.reset();
     S=fresh?R.start(rules):R.start(S.o,S); drawn=-1; drag=null;
     $('end').hidden=true; board.closest('.desk').inert=false;
     arrange(false); render(); next();
@@ -495,7 +643,7 @@ if(typeof module!=='undefined') module.exports=Remi;
       pts.map((v,i)=>`<tr class="${winners.includes(i)?'victor':''}"><th>${T.names[i]}</th><td>${v}</td><td>${S.totals[i]}</td></tr>`).join('')+
       '</tbody></table>'+(over?'<p>'+(winners.length>1?'Egalitate · '+winners.map(i=>T.names[i]).join(', '):winners[0]?T.names[winners[0]]+' a câștigat partida.':'Ai câștigat partida!')+'</p>':'');
     $('endgo').textContent=over?T.again:T.next; $('endgo').onclick=()=>deal(over);
-    $('end').hidden=false; board.closest('.desk').inert=true; $('endgo').focus();
+    EndShow.tiles(S,T,line,tile,group,label,'take');
   }
   function dialog(title,html) {
     box.innerHTML='<b>'+title+'</b><div>'+html+'</div>'+button('closeBox','Înapoi');
@@ -537,6 +685,7 @@ if(typeof module!=='undefined') module.exports=Remi;
     else if(id.startsWith('pair')) move({type:'exchange',i:S.offers.findIndex((x,i)=>i && x>=0),c:+id.slice(4)});
     else if(id==='skip') { S.offers.fill(-1); sync(); render(); next(); }
     else if(!mine()) return;
+    else if(id==='take' && !canTake()) $('message').textContent=!S.open[0]?'Etalează înainte să iei din șir.':'Ai nevoie de cel puțin trei pietre pe tablă.';
     else if(b.dataset.i!=null) {
       const a=target(+b.dataset.i);
       if(a.type==='swap') preview({...a,selected:picked},R.best([...a.pair,a.j]));
@@ -604,9 +753,9 @@ if(typeof module!=='undefined') module.exports=Remi;
   const panel = $('rulesBox');
   if (panel) {
     const fill = () => { panel.innerHTML = `<h2>${esc(T.rules)}</h2>${OPTS.map((o) => (o.values ? `<label class="opt"><span>${esc(o.label)}${o.note ? `<small>${esc(o.note)}</small>` : ''}</span><select data-o="${o.id}">${o.values.map((v, i) => `<option value="${v}"${String(rules[o.id]) === String(v) ? ' selected' : ''}>${esc(o.names?.[i] ?? v)}</option>`).join('')}</select></label>` : `<label class="opt"><input type="checkbox" data-o="${o.id}"${rules[o.id] ? ' checked' : ''}> <span>${esc(o.label)}${o.note ? `<small>${esc(o.note)}</small>` : ''}</span></label>`)).join('')}<p class="note">${esc(T.rulesNote)}</p><button type="button" class="done">${esc(T.done)}</button>`; };
-    $('rules').onclick = () => { fill(); panel.showModal(); };
+    $('rules').onclick = () => { fill(); seats.edit(panel,rules.players || S.hand.length); panel.showModal(); };
     panel.addEventListener('click', (ev) => { if (ev.target === panel || ev.target.closest('.done')) panel.close(); });
-    panel.addEventListener('change', (ev) => { const o = ev.target.dataset.o; if (!o) return; rules[o] = ev.target.type === 'checkbox' ? ev.target.checked : Number(ev.target.value); try { localStorage.setItem(RKEY, JSON.stringify(rules)); } catch { /* private window */ } });
+    panel.addEventListener('change', (ev) => { const o = ev.target.dataset.o; if (!o) return; rules[o] = ev.target.type === 'checkbox' ? ev.target.checked : Number(ev.target.value); if (o === 'players') seats.edit(panel,rules.players); try { localStorage.setItem(RKEY, JSON.stringify(rules)); } catch { /* private window */ } });
   }
   const root = document.documentElement, look = { table: 'green', back: 'red', cards: 'classic' }; try { Object.assign(look, JSON.parse(localStorage.getItem('solicards-look') || '{}')); } catch { /* private window */ }
   const paint = () => { for (const k in look) root.dataset[k] = look[k]; }; paint();

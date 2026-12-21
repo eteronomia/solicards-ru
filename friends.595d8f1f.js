@@ -27,7 +27,7 @@ const FriendRules = (() => {
       case 'dots': options={size:[3,4,6].includes(o.size)?o.size:5,edge:!!o.edge}; break;
       case 'sos': options={size:[6,10].includes(o.size)?o.size:8}; break;
       case 'seabattle': options={fleet:[1,2].includes(o.fleet)?o.fleet:0,again:!!o.again}; break;
-      case 'chess': case 'xiangqi': case 'star': break;
+      case 'chess': case 'shogi': case 'xiangqi': case 'star': break;
       default: throw Error();
     }
     if (!/^[a-z]{2}(-TW)?$/.test(lang) || typeof lang!=='string' || !Number.isInteger(host) || host<0 ||
@@ -205,7 +205,7 @@ const FriendRules = (() => {
     let s, sides, winner, reason, history=[];
     switch(game) {
       case 'chess': s=C.parse(); sides=[1,-1]; break;
-      case 'xiangqi': s=C.start(); sides=[1,-1]; break;
+      case 'shogi': case 'xiangqi': s=C.start(); sides=[1,-1]; break;
       case 'checkers': s=C.start(o.big?'nl':lang); sides=[s.turn,-s.turn]; break;
       case 'star': s=C.start(2); sides=s.order; break;
       case 'mill': s=C.start(o); sides=[0,1]; break;
@@ -224,7 +224,7 @@ const FriendRules = (() => {
           reason=C.end(s,history);
           if (reason) w=reason==='mate'?p:0;
           break;
-        case 'xiangqi':
+        case 'shogi': case 'xiangqi':
           if (!C.play(s,m)) return false;
           w=s.result?.winner; reason=s.result?.why;
           break;
@@ -360,6 +360,10 @@ const FriendRules = (() => {
       } else if (k==='draw' && !G && r.game!=='star' && !paper.includes(r.game)) {
         if (r.minutes) r.left[turn]=deadline(r,turn)-now;
         r.end=-1;
+        if (r.game==='shogi') {
+          const result=C.impasse(replay(C,r).s);
+          if (result) { r.end=[1,-1].indexOf(result.winner); r.reason=result.why; }
+        }
       } else if (k==='rematch') {
         // Host, guest, draws. The seats change over, the people don't.
         if (r.score) r.score[r.end<0?2:r.end===r.host?0:1]++;
@@ -669,6 +673,7 @@ const Friends = (() => {
     const headline=heading?.(r,{seat,local,done,can})??(done?won(end):between?won(between.p):dice && !r.since?n>2?table():waiting:turnOf.replace('{}',labels[on]));
     const loser=crew?crew.findIndex((c,p)=>c!==1 && p!==end):1-end;
     const points=r.options.target>1 && (between || done && view.s.result)?.points;
+    if (game==='shogi') names.draw=C.impasse(s)?T.count:draw;
     const reason=done && r.reason==='resign'?labels[loser]+' · '+resigned:points?'+'+points:done?T[r.reason]:'';
     const lastMove=dice?moveLabel(s):r.moves.length?moveLabel(view.s,r.moves.at(-1)):'';
     put(status,'<strong>'+headline+'</strong>'+(reason?'<span>'+reason+'</span>':'')+
@@ -683,9 +688,9 @@ const Friends = (() => {
       (!can?n>2 && canStart()?btn('start',start)+'<small>'+fill+'</small>':'':confirming?
       question(resign)+' '+btn('confirm',yes)+btn('cancel',no):offer?
       (asked?names[offer.kind]+'… '+btn('no',cancel):
-        question(offer.kind==='draw'?T.draw:names[offer.kind])+' '+btn('yes')+btn('no')):
+        question(offer.kind==='draw' && game!=='shogi'?T.draw:names[offer.kind])+' '+btn('yes')+btn('no')):
       done?btn('rematch'):(between?btn('next',T.nextGame):'')+(absent?btn('stand',stand):'')+
-        (!dice && !sea && r.moves.length?btn('undo',T.cancel):'')+(!local&&!dice&&!paper&&game!=='star'?btn('draw'):'')+
+        (!dice && !sea && r.moves.length?btn('undo',T.cancel):'')+((!local||game==='shogi'&&C.impasse(s))&&!dice&&!paper&&game!=='star'?btn('draw'):'')+
         (crew && (crew[seat]===1 || local && n>2)?'':btn('resign'))));
     lobby();
   }
@@ -694,6 +699,10 @@ const Friends = (() => {
     if (!k) return;
     if (k==='retry') { attempts=0; connect(); refresh(); return; }
     if (k==='link') return invitation();
+    if (game==='shogi' && local && k==='draw') {
+      const count=C.impasse(view.s);
+      if (!count || !confirm(question(T.count+' '+count.totals.join(' / ')))) return;
+    }
     confirming=k==='resign';
     if (confirming || k==='cancel') return refresh();
     send(k==='confirm'?'resign':k,k==='stand'?r.turn:undefined);
@@ -717,7 +726,8 @@ const Friends = (() => {
       start.id='friend-start'; start.onclick=open;
       $('last-move').before(start);
     }
-    if (chess) {
+    if (game==='shogi') $('sg-controls').append(entry);
+    else if (chess) {
       $('ch-options').after(entry);
       const dialog=document.querySelector('.chess-options');
       new MutationObserver(()=>{

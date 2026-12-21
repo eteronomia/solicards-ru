@@ -1,3 +1,141 @@
+// The game owns the final position and the score. Only this button opens the score.
+const EndShow = (() => {
+  const get = id => document.getElementById(id);
+  let current;
+  function reset() {
+    if (!current) return;
+    const {board, panel, see, back} = current;
+    board.classList.remove('finished');
+    board.closest('.desk').inert = false;
+    panel.hidden = true;
+    see.closest('.soloFinish')?.remove(); see.remove(); back.remove(); get('trail')?.remove();
+    current = null;
+  }
+
+  function gather(label, done) {
+    const layer = document.createElement('button');
+    layer.id = 'trail';
+    layer.setAttribute('aria-label', label);
+    layer.innerHTML = [-1.5,-.5,.5,1.5].map(i => '<i style="--offset:'+i+'"></i>').join('');
+    document.body.append(layer);
+    const finish = () => {
+      if (!layer.isConnected) return;
+      layer.remove(); done();
+    };
+    layer.onclick = finish;
+    layer.onkeydown = e => { if (e.key === 'Escape') finish(); };
+    layer.focus({preventScroll:true});
+    setTimeout(finish, 950);
+  }
+
+  function present(words, line, won, solo = false) {
+    const board = get('board'), panel = get(solo ? 'won' : 'end');
+    const actions = solo ? null : get('actions');
+    if (!current) {
+      const see = document.createElement('button'), back = document.createElement('button');
+      current = {board, panel, see, back};
+      board.classList.add('finished');
+      see.id = 'seeResult'; see.textContent = words.see;
+      back.id = 'seeTable'; back.textContent = words.back;
+      panel.querySelector(solo ? '#again' : '#endgo').after(back);
+      // A tall table can grow as the last melds turn up. Keep the explanation
+      // and its button on screen together, without hiding any part of the table.
+      const reveal = () => requestAnimationFrame(() => {
+        if (!see.isConnected || !panel.hidden) return;
+        const top = board.getBoundingClientRect().top;
+        const bottom = see.getBoundingClientRect().bottom;
+        if (bottom > innerHeight || top < 0 && bottom-top < innerHeight)
+          scrollBy({top:Math.max(top-6,bottom-innerHeight+12),behavior:'instant'});
+      });
+      if (!solo) {
+        // A restored hand can render before Chrome restores the scroll position.
+        if (document.readyState === 'complete') reveal();
+        else addEventListener('pageshow',() => document.fonts.ready.then(() => requestAnimationFrame(reveal)),{once:true});
+      }
+      let first = true;
+      function open() {
+        panel.hidden = false;
+        board.closest('.desk').inert = true;
+        back.focus({preventScroll:true}); panel.scrollTop = 0;
+      }
+      back.onclick = () => {
+        panel.hidden = true;
+        board.closest('.desk').inert = false;
+        see.focus({preventScroll:!solo});
+        if (!solo) reveal();
+      };
+      see.onclick = () => {
+        if (first && won && !matchMedia('(prefers-reduced-motion: reduce)').matches) gather(words.see,open);
+        else open();
+        first = false;
+      };
+      if (solo) {
+        const bar = document.createElement('div');
+        bar.className = 'soloFinish'; bar.setAttribute('role','status');
+        bar.append(line,see); board.before(bar);
+        bar.scrollIntoView({block:'nearest'});
+      }
+    }
+    if (actions) {
+      get('message').textContent = line;
+      if (!actions.contains(current.see)) actions.append(current.see);
+    }
+  }
+
+  function hands(sets, names, points, face) {
+    return '<div class="endHands">' + sets.map((hand,i) =>
+      '<section><header>'+names[i]+' · '+points[i]+'</header><div>'+hand.map(c=>face(c)).join('')+'</div></section>'
+    ).join('')+'</div>';
+  }
+  // The saved deal contains seat numbers only. Never copy a name into game state.
+  function seats(T, key, read, write, refresh) {
+    const defaults = T.names.slice(), saved = read(key, []);
+    const custom = Array.isArray(saved) ? saved : [];
+    // These labels also appear in HTML attributes and move announcements.
+    const clean = text => typeof text === 'string' ? text.replace(/[<>&"$]/g,'').trim().slice(0,20) : '';
+    function labels(n) {
+      if (n === 2) return defaults.slice(0,2);
+      const full = [defaults[0],T.firstSeat,defaults[2],defaults[3]];
+      if (n === 3) full.splice(2,1);
+      return full;
+    }
+    function apply(n) {
+      T.seatLabels = labels(n);
+      T.names = T.seatLabels.map((name,i) => clean(custom[i]) || name);
+      T.tags = T.names.map((name,i) => {
+        if (innerWidth > 760 || !i || n === 2 || clean(custom[i]) || i === 2 && T.partner) return name;
+        return T.shortSeats[n === 3 && i === 2 ? 2 : i-1];
+      });
+    }
+    function edit(panel, n) {
+      const field = document.createElement('details'), title = document.createElement('summary');
+      field.className = 'seatNames'; title.textContent = T.playerNames; field.append(title);
+      labels(n).forEach((name,i) => {
+        const label = document.createElement('label'), input = document.createElement('input');
+        input.maxLength = 20; input.autocomplete = 'off'; input.value = clean(custom[i]);
+        input.oninput = () => { custom[i] = clean(input.value); write(key,custom); refresh(); };
+        label.append(name,input); field.append(label);
+      });
+      panel.querySelector('.seatNames')?.remove();
+      panel.querySelector('.done').before(field);
+    }
+    return {apply,edit};
+  }
+  function tiles(S,T,line,tile,group,label,discard,c=S.result.c) {
+    const {winners,p,pts,groups}=S.result;
+    get('endb').insertAdjacentHTML('beforeend',hands(S.hand,T.names,pts,tile));
+    const why=c>=0 ? line+' '+T.ending.last.replace('{}',label(c)) : line;
+    present(T.ending,why,winners.length ? winners.length===1 && winners[0]===0 : p===0);
+    get('rack').inert=true;
+    get('sets').innerHTML=(groups || S.table).map(g=>{
+      const closing=p>=0 && (groups || g.p===p || g.tiles.some(t=>S.fresh?.includes(t)));
+      return '<button disabled class="'+(closing?'closing':'')+'">'+group(g)+'</button>';
+    }).join('');
+    if (c>=0) get(discard).classList.add('closing');
+    get('sets').querySelector('.closing')?.scrollIntoView({block:'nearest'});
+  }
+  return {present, hands, reset, seats, tiles};
+})();
 // One outstanding request per table. A move interrupts a search, and only the
 // exact move shown consumes a step of the saved line.
 function hintButtonFor(cfg, request, show, clear, spend) {
@@ -94,7 +232,7 @@ function solitaire(cfg, level) {
   function reset() {
     clearTimeout(busy);
     hints.changed();
-    document.getElementById('trail')?.remove(); els.forEach((e) => { e.style.visibility = ''; });
+    EndShow.reset();
     grab = null; clearTimeout(autoTimer);
     clearInterval(timer); timer = busy = 0;
     $('won').hidden = true;
@@ -614,39 +752,13 @@ function solitaire(cfg, level) {
     }
     board.style.height = `${(more ? low : Math.max(low, y1 + Math.min(ch * 3, tall))) + 10}px`; stats();
   }
-  /** The old Windows ending: the cards jump off their piles, bounce along the bottom and leave a trail. A click skips it. */
-  function cascade(done) {
-    scrollTo({ top: 0, behavior: 'instant' });
-    const cv = document.createElement('canvas'), x = cv.getContext('2d'), b = board.getBoundingClientRect(), H = innerHeight, cw = Math.max(58, geo.cw), ch = cw * (pack?.ratio || 1.454), pw = deck.naturalWidth / KING, ph = deck.naturalHeight / 4, piles = more && !FND.length ? TAB : FND.length ? FND : [G === 'pyramid' ? 'out' : 'waste'];
-    let fly = [], n = 0, tick = 0, nextFrame;
-    function end() {
-      clearTimeout(timeout); cancelAnimationFrame(nextFrame);
-      if (cv.isConnected) { cv.remove(); done(); }
-    }
-    const timeout = setTimeout(end, 12000);
-    cv.id = 'trail'; cv.width = innerWidth; cv.height = H; cv.onclick = end; document.body.append(cv); x.strokeStyle = 'rgba(30,24,18,.55)';
-    (function frame() {
-      if (!cv.isConnected) return end();
-      if (n < KING * 4 && tick++ % 6 === 0) {
-        const q = n % 4, k = KING - 1 - Math.floor(n / 4), at = geo.at[piles[q % piles.length]]; n++; if (els[q * KING + k]) els[q * KING + k].style.visibility = 'hidden';
-        fly.push({ q, k, x: b.left + at[0], y: b.top + at[1], vx: (Math.random() < 0.6 ? -1 : 1) * (2 + Math.random() * 5.5), vy: -Math.random() * 5 });
-      }
-      for (const c of fly) { c.x += c.vx; c.vy += 0.6; c.y += c.vy; if (c.y + ch > H) { c.y = H - ch; c.vy *= -0.86; } x.drawImage(deck, c.k * pw, c.q * ph, pw, ph, c.x, c.y, cw, ch); x.strokeRect(c.x + 0.5, c.y + 0.5, cw - 1, ch - 1); }
-      fly = fly.filter((c) => c.x > -cw && c.x < cv.width);
-      if (n === KING * 4 && !fly.length) return end();
-      nextFrame = requestAnimationFrame(frame);
-    })();
-  }
   const dailyKey = (date) => regional ? cfg.key + date : extra ? G + date : date;
   function win() {
     hints.changed();
     if (day) me.days[dailyKey(day)] = 1; bank(Math.max(0, 600 - sec) * opt); won = true; busy = 0; clearInterval(timer); timer = 0; save(); stats();
     $('result').textContent = `${T.time} ${clock()} · ${T.moves} ${moves}`;
     calendar.show(day, sec, moves);
-    const show = () => { $('won').hidden = false; $('again').focus({ preventScroll: true }); };
-    if (quiet) return show();
-    if (!art) return show();
-    cascade(show);
+    EndShow.present(T.ending, $('wonh').textContent, true, true);
   }
 
   // ---------- hands ----------

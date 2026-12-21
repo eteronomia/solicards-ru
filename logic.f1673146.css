@@ -1,0 +1,69 @@
+.logic .desk { max-width: 1000px; }
+.logic .felt { text-align:center; color:var(--color-paper); padding:22px 24px 12px; }
+.logic #timer { display:grid; place-items:center; flex:none; width:44px; padding:0; }
+.logic #timer svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; }
+.logic #timer[aria-pressed=true] { background:var(--color-brass); }
+.logic #opt { height:46px; }
+.logic #daily-line :is(.wins,svg:last-of-type) { display:none; }
+#logic-play { max-width:790px; margin:auto; }
+.logic-sheet, #explanation {
+  color:var(--color-ink); padding:18px; border-radius:8px;
+  background:linear-gradient(115deg,#fffdf6,#f8f0db);
+  box-shadow:0 6px 12px #11241050, inset 0 0 0 5px #fff9ec, inset 0 0 0 6px #d5bd90;
+}
+#logic-heading { display:flex; justify-content:center; align-items:center; gap:12px; }
+#logic-heading :empty, #clue:empty, #complete:empty { display:none; }
+#question { margin:0; font:700 clamp(19px,2vw,26px)/1.28 var(--font-display); text-wrap:balance; }
+#position, #elapsed { color:var(--color-accent); font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+#logic-play svg { display:block; margin:auto; width:100%; }
+#clue { margin:16px auto 4px; max-width:640px; }
+#clue svg { max-height:clamp(170px,30vh,270px); }
+[data-kind="paper"] #clue svg, [data-kind="mirror"] #clue svg, [data-kind="turn"] #clue svg { max-height:155px; }
+#choices { display:grid; grid-template-columns:repeat(4,1fr); gap:clamp(8px,2vw,20px); margin:20px auto 0; max-width:612px; }
+#choices button {
+  position:relative; padding:6px; border:3px solid transparent; background:#fffdf6;
+  box-shadow:0 2px 0 #c6b592,0 5px 9px #0f251f99; border-radius:10px;
+  color:var(--color-ink); line-height:1; opacity:1;
+}
+#choices span { display:block; font-size:16px; font-weight:700; }
+#choices svg { max-width:104px; }
+#choices button:focus-visible { outline:3px solid #ffc765; outline-offset:4px; }
+@media (hover:hover) { #choices button:enabled:hover { background:#fff5da; border-color:#dbb66b; } }
+#choices .logic-right { background:#dffff1; border-color:#39b37c; color:#07502f; }
+#choices .logic-wrong { background:#ffe4db; border-color:#d6634b; color:#9d281b; }
+#choices button:disabled:not([class]) { background:#e2dbca; }
+#explanation { margin-top:20px; font-size:18px; line-height:1.3; }
+#feedback { color:var(--color-baize); margin-inline-end:.4em; }
+#feedback.logic-miss { color:var(--color-accent); }
+#steps { margin:10px auto; font-size:19px; font-variant-numeric:tabular-nums; }
+#steps svg { max-height:80px; max-width:540px; }
+.logic-moves, .logic-sums { display:flex; flex-wrap:wrap; justify-content:center; gap:.2em .6em; margin-bottom:6px; }
+.logic-sums span { white-space:nowrap; }
+.logic-moves span { display:flex; align-items:center; gap:2px; }
+#steps .logic-moves svg { width:1.2em; }
+#complete { display:block; margin-top:6px; }
+#fun { margin:12px 0 0; font-size:16px; }
+@media (max-width:760px) {
+  .logic .felt { padding:12px 9px 10px; }
+  .logic-sheet, #explanation { padding:14px 10px; }
+  #choices, #explanation { margin-top:14px; }
+  #choices button { padding:4px 1px; border-radius:7px; }
+  #choices span { font-size:15px; }
+  #clue { margin-top:10px; }
+  #clue svg { max-height:clamp(150px,27vh,205px); }
+  #steps, #explanation { font-size:16px; }
+  #steps svg { max-height:64px; }
+  #fun { font-size:15px; }
+  .logic #opt { height:42px; }
+}
+@media (max-width:440px) {
+  .embed.logic .bar-controls:has(#day) { grid-template-columns:auto minmax(0,1fr); }
+}
+@media (max-height:450px) and (min-width:600px) {
+  .logic .felt { padding:8px; }
+  #logic-play { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  #choices { margin:auto 0; gap:8px; }
+  #explanation { grid-column:1/-1; margin:0; }
+  #clue svg { max-height:136px; }
+  #clue { margin:4px auto; }
+}

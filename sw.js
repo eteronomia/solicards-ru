@@ -1,5 +1,5 @@
 // Only immutable bundles are served without checking the network.
-const pages = 'solicards-pages', files = 'solicards-files', hashed = /^\/[\w-]+\.[a-f0-9]{8}\.(css|js|txt)$|^\/stockfish\/stockfish-[\d.]+-lite-single-[a-f0-9]+\.(js|wasm)$/;
+const pages = 'solicards-pages', files = 'solicards-files', hashed = /^\/[\w-]+\.[a-f0-9]{8}\.(css|js|txt)$|^\/fairy-[a-f0-9]{8}\/fairy-stockfish\.(js|wasm)$|^\/stockfish\/stockfish-[\d.]+-lite-single-[a-f0-9]+\.(js|wasm)$/;
 const asset = (path) => hashed.test(path) || /^\/(img|fonts)\//.test(path);
 async function save(name,url,response) {
   const cache = await caches.open(name);

@@ -5,19 +5,20 @@ function openFinder(trigger, recent, keyboard, page) {
   const aliases = {
     klondike:'solitaire|solitario|patience|pasjans|косынка', mines:'minesweeper|buscaminas|campo minato|démineur',
     jigsaw:'jigsaw puzzles|puzzle|yapboz', lines:'color lines|kulki',
+    wordsearch:'word search|wordsearch|suchsel|caça palavras|crucipuzzle|kelime avı|поиск слов|пошук слів|ワードサーチ',
     matches:'matches|match puzzle|streichhölzer|cerillos|fósforos|palillos|allumette|fiammifero|zapałki|kibrit',
     snake:'nokia|serpiente|viborita|cobrinha|serpent|schlange|wąż|yılan|змейка|змійка|貪吃蛇|뱀 게임|지렁이|ヘビゲーム|دودة|נחש|साँप',
     ludo:'parchís|parcheesi|pachisi|mensch ärgere dich nicht|petits chevaux|chińczyk|kızma birader',
     jackaroo:'jackaroo|jakaroo|tock|toc|dog|جكارو|جاكرو', gomoku:'tic tac toe|five in a row|caro', reversi:'othello', checkers:'draughts|damas',
-    xiangqi:'chinese chess', star:'chinese checkers', mill:'nine mens morris', mahjong:'mah jongg',
+    shogi:'japanese chess|将棋|しょうぎ|詰将棋|쇼기|日本將棋', xiangqi:'chinese chess', star:'chinese checkers', mill:'nine mens morris', mahjong:'mah jongg',
     freecell:'carta blanca', koikoi:'hanafuda', yatzy:'yahtzee|generala', basic:'rummy', gin:'gin rummy',
     tictactoe:'tic tac toe|noughts and crosses|xo|ox|gato|filetto|jogo do galo', seabattle:'морской бой|barquitos|touché coulé|schiffchen|vaporase', dots:'dots and boxes|quadratini|petits carrés|szewc',
     riichi:'4人麻雀|リーチ麻雀|マージャン|japanese mahjong|mah jongg'
   };
   const fold = s => s.toLowerCase().normalize('NFKD').replace(/\p{Diacritic}/gu,'')
     .replace(/ł/g,'l').replace(/ı/g,'i').replace(/ß/g,'ss').replace(/[^\p{L}\p{N}\p{M}]/gu,'');
-  const board = ['backgammon','checkers','chess','dots','gomoku','jackaroo','ludo','mancala','mill','reversi','seabattle','snakes','sos','star','tictactoe','xiangqi'];
-  const rest = ['domino','jigsaw','lines','matches','mexicantrain','mines','okey','remiro','riichi','snake','sudoku','yatzy'];
+  const board = ['backgammon','checkers','chess','shogi','dots','gomoku','jackaroo','ludo','mancala','mill','reversi','seabattle','snakes','sos','star','tictactoe','xiangqi'];
+  const rest = ['domino','jigsaw','lines','logic','matches','mexicantrain','mines','okey','remiro','riichi','snake','sudoku','wordsearch','yatzy'];
   const games = new Map();
   const keysOf = ({id,name,url}) => [name,id,url.split('/').at(-2),...(aliases[id] || '').split('|')].map(fold);
   // The page with every game of a language has its list already: the same names and aliases filter it.
@@ -54,8 +55,8 @@ function openFinder(trigger, recent, keyboard, page) {
     russian:[9,3,8,3], eightoff:[7,1,6,1], clock:[11,2,12,3], doubleklondike:[0,1,0,1],
     spider2:[12,0,11,1], spider4:[12,2,11,3], klondike3:[10,0,9,1], pyramid40:[6,3,5,2], klondike40:[0,3,6,0]
   };
-  const symbols = {today:'▤', brain:'?', jigsaw:'🧩', lines:'🔵', matches:'+', mahjong:'中', riichi:'東', mines:'⚑', yatzy:'⚄', okey:'12', remiro:'13', koikoi:'花',
-    checkers:'⛀', chess:'♞', sudoku:'▦', gomoku:'×○', xiangqi:'帥', reversi:'◐', backgammon:'▼▲', ludo:'⚄', jackaroo:'◉',
+  const symbols = {wordsearch:'⌕', today:'▤', brain:'?', jigsaw:'🧩', lines:'🔵', logic:'▦', matches:'+', mahjong:'中', riichi:'東', mines:'⚑', yatzy:'⚄', okey:'12', remiro:'13', koikoi:'花',
+    checkers:'⛀', chess:'♞', shogi:'王', sudoku:'▦', gomoku:'×○', xiangqi:'帥', reversi:'◐', backgammon:'▼▲', ludo:'⚄', jackaroo:'◉',
     mill:'⊞', mancala:'⠿', snakes:'⚂', star:'✡', domino:'⚃', mexicantrain:'⚃', tictactoe:'×○', seabattle:'×•', dots:'∷', sos:'SOS', snake:'♠'};
   function picture({id,pair}) {
     const icon = document.createElement('span');
@@ -65,7 +66,7 @@ function openFinder(trigger, recent, keyboard, page) {
     if (sign) { icon.textContent = sign; return icon; }
     if (symbols[id]) {
       icon.textContent = symbols[id];
-      if (['backgammon','jackaroo','ludo','mill','mancala','matches','snake','snakes','star','domino','mexicantrain','tictactoe','seabattle','dots','sos'].includes(id)) {
+      if (['backgammon','jackaroo','ludo','mill','mancala','logic','matches','snake','snakes','star','domino','mexicantrain','tictactoe','seabattle','dots','sos'].includes(id)) {
         const img = new Image();
         img.alt = '';
         img.onload = () => icon.replaceChildren(img);
@@ -170,7 +171,7 @@ const Phone = (() => {
     return innerHeight - (last ? last.offsetHeight + 2 : 0);
   }
 
-  const HANDS = '.duel:not(.chess, .checkers, .mill, .gomoku, .reversi, .xiangqi, .star, .mancala, .ludo, .snakes, .backgammon, .yatzy)';
+  const HANDS = '.duel:not(.chess, .checkers, .mill, .gomoku, .reversi, .xiangqi, .shogi, .star, .mancala, .ludo, .snakes, .backgammon, .yatzy)';
   // Slides the whole table into view when part of the board is off the screen: with the buttons above it if they fit too.
   let due = true, gliding;
   function show(now) {

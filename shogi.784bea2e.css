@@ -1,0 +1,78 @@
+.shogi { color:var(--color-paper); text-align:center; --sg-size:min(56vw,clamp(410px,100svh - 300px,620px)) }
+.sg-line { min-height:1.4em; margin-bottom:9px; font:700 19px/1.35 var(--font-body); text-wrap:balance }
+.sg-line:empty { display:none }
+.felt:has(.shogi) #last-move[hidden] { display:none }
+.with-friend .sg-line:not(:empty) { position:absolute; bottom:100%; margin:0; width:100%; font-size:14px; background:var(--color-baize-2); border-radius:4px }
+.with-friend .felt:has(.shogi) #friend-status { margin-bottom:22px }
+.sg-table { display:grid; grid-template-columns:minmax(0,158px) var(--sg-size) minmax(0,158px); gap:clamp(12px,2.4vw,36px); justify-content:center }
+.sg-wood,.sg-hand>div {
+  background:repeating-linear-gradient(86deg,#99471409 0 1px,transparent 2px 6px),repeating-linear-gradient(93deg,#fff1ad19 0 2px,transparent 3px 14px),linear-gradient(115deg,#dda157,#f1c47b 29%,#e0a459 64%,#efbc71);
+  border-radius:5px; box-shadow:inset 0 0 0 2px #ffd288,inset 0 0 14px #924d26a6,0 5px #995324,0 10px 14px #14200f75
+}
+.sg-wood { padding:2.6%; align-self:center; container-type:inline-size }
+.sg-grid { display:grid; grid-template:repeat(9,minmax(0,1fr))/repeat(9,minmax(0,1fr)); aspect-ratio:1; border:1.5px solid #63320e }
+.shogi .sg-table button { position:relative; display:grid; place-items:center; min-width:0; min-height:0; padding:0; border:0; background:transparent; border-radius:0; opacity:1 }
+.shogi .sg-grid button { box-shadow:1px 1px #744316 }
+.sg-grid button:is(:nth-child(21),:nth-child(24),:nth-child(48),:nth-child(51))::before { content:""; position:absolute; z-index:2; width:12%; aspect-ratio:1; border-radius:50%; right:-7%; bottom:-7%; background:#492405 }
+.sg-table svg { width:92%; height:96%; position:absolute; filter:drop-shadow(0 1px 1px #542e16a6); pointer-events:none }
+.sg-away svg,.sg-hand:first-child svg { rotate:180deg }
+.sg-hand { align-self:start; margin-top:4px; font-weight:700; font-size:18px }
+.sg-hand:last-child { align-self:end }
+.sg-hand>div { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; padding:6px; min-height:100px; margin:7px auto; color:#5c3619 }
+.sg-hand small { font-size:16px; font-weight:500; line-height:1.15 }
+.shogi .sg-hand button { width:33.33%; aspect-ratio:.86 }
+.sg-hand b { display:grid; place-items:center; position:absolute; right:-2px; bottom:0; min-width:18px; height:18px; padding:0 3px; border-radius:12px; color:white; background:#492405; font-size:14px }
+.shogi .sg-table button.sg-last { background:#ffdf53 }
+.shogi .sg-table button.sg-check { background:#d64928 }
+.shogi .sg-table :is(.sg-selected,.sg-hint) { outline:3px solid #095680; outline-offset:-2px; z-index:2; background:#91cbcf }
+.shogi .sg-table .sg-target::after { content:""; position:absolute; inset:4%; border:3px solid #005843; border-radius:6px }
+.shogi .sg-table .sg-target:empty::after { inset:34%; background:#005843; border-radius:50%; border:1px solid #fff4bf }
+.shogi .sg-table button:focus-visible { z-index:3; outline-offset:-3px }
+@media(hover:hover) { .shogi .sg-table button:enabled:not(.sg-check,.sg-last,.sg-selected,.sg-hint):hover { background:#ffe5a2 } }
+#sg-controls { margin-top:18px; display:flex; align-items:center; justify-content:center; gap:9px; flex-wrap:wrap }
+#sg-controls button { width:auto; min-height:41px; margin:0; line-height:1.18; white-space:normal; padding:5px 13px; font-size:16px }
+#sg-controls #play-friend,#sg-result,#sg-declare { background:#ffdf95; border-color:#ffdf95; color:#442a10 }
+.with-friend #sg-daily,.with-friend #sg-undo,.with-friend #sg-controls:not(:has(button:is(#sg-declare,#sg-result):not([hidden]))) { display:none }
+#sg-promote { width:min(340px,94vw); text-align:center }
+#sg-promote button { width:47%; padding:8px 2px; white-space:normal; vertical-align:top; margin:1% }
+#sg-promote svg { width:66px; margin:0 auto 8px; display:block }
+.sg-credit { text-align:center; margin:16px auto; font-size:15px; color:var(--color-ink-2) }
+@media(max-width:760px) and (orientation:portrait), (max-width:620px) {
+  .shogi { --sg-size:min(100%,clamp(306px,100svh - 354px,490px)) }
+  .sg-table { grid-template-columns:var(--sg-size); gap:7px }
+  .sg-line { font-size:16px; margin-bottom:3px }
+  .sg-wood { padding:1.8% }
+  .sg-hand { display:flex; font-size:14px; align-items:center; gap:6px; margin:0 }
+  .sg-hand span { max-width:22% }
+  .sg-hand>div { min-height:39px; flex:1; padding:0; margin:0; border-radius:4px; box-shadow:inset 0 0 0 1px #fbc984,0 2px #814319 }
+  .sg-hand small { font-size:14px }
+  .shogi .sg-hand button { width:14.28%; max-width:46px; height:39px; aspect-ratio:auto }
+  #sg-controls { gap:4px; margin-top:9px }
+  #sg-controls button { padding:4px 5px; font-size:14px; flex:1 1 auto }
+  .shogi .sg-table .sg-target::after { border-width:2px }
+}
+@media(max-width:760px) and (orientation:portrait) and (max-height:760px) {
+  body:not(.embed) .shogi { --sg-size:min(100%,max(288px,100svh - 380px)) }
+}
+@media(min-width:621px) and (max-height:500px) {
+  .desk:has(.shogi),.felt:has(.shogi) { padding:4px }
+  .shogi {
+    --sg-size:min(50vw,100svh - 22px);
+    display:grid; grid-template-columns:minmax(0,1fr) var(--sg-size) minmax(0,1fr);
+    gap:4px 12px; align-items:center
+  }
+  .sg-table { display:contents }
+  .sg-wood { grid-area:1/2/3/3 }
+  .sg-hand { width:100%; max-width:192px; justify-self:center; margin:0; font-size:16px }
+  .sg-hand:first-child { grid-area:1/1 }
+  .sg-hand:last-child { grid-area:2/3 }
+  .sg-hand>div { min-height:55px; margin:3px auto }
+  .shogi .sg-hand button { max-width:min(36px,10svh) }
+  .sg-line { grid-area:2/1; font-size:16px; margin:0 }
+  #sg-controls { grid-area:1/3; margin:0; gap:4px }
+  #sg-controls button { font-size:14px; min-height:37px; padding:3px 8px }
+  .with-friend .shogi { --sg-size:min(48vw,100svh - 83px) }
+  .with-friend .felt:has(.shogi) #friend-status { margin-bottom:5px }
+  .with-friend .shogi .sg-line:not(:empty) { position:static; background:none }
+  .shogi + #friend-actions { margin-top:5px }
+}
