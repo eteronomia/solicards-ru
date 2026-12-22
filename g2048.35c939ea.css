@@ -1,0 +1,70 @@
+.g2048 .desk { width: min(100%, 620px); }
+.g2048 .felt { color: var(--color-paper); padding: 14px 20px; }
+.g2048 .tray { margin: auto; width: min(100%, 530px); }
+#tally { display: flex; justify-content: space-around; align-items: end; gap: 6px; margin-bottom: 12px; text-align: center; line-height: 1.15; font-size: 17px; }
+#tally span { flex: 1 1 auto; }
+#tally b { display: block; color: #ffdf91; font: 700 26px/1.15 var(--font-body); font-variant-numeric: tabular-nums; }
+#tiles {
+  display: grid; grid-template: repeat(var(--n,4), 1fr) / repeat(var(--n,4), 1fr);
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; position: relative;
+  margin: auto; width: min(100%,var(--side, 100%)); aspect-ratio: 1; background: #092e24a6; box-shadow: inset 0 2px 6px #031b1599, 0 1px 0 #fbe4a94d;
+  border-radius: 3%; padding: 1.9%; gap: 1.9%;
+}
+#tiles:active { cursor: grabbing; }
+#tiles:focus-visible { outline-color: var(--color-brass); }
+.socket { container-type: size; background: #c4f1da21; border-radius: 9%; box-shadow: inset 0 2px 3px #041e1838; }
+.counter {
+  display: grid; place-items: center; position: relative; width: 100%; height: 100%;
+  border-radius: inherit; background: linear-gradient(155deg,#ffffff22,transparent 58%,#16000010), var(--face,#331d37);
+  color: #fff9e9; box-shadow: inset 0 1px 2px #fff9, inset 0 -3cqw 1cqw #220d002e, 0 3cqw 4cqw #00150fab;
+  font: 700 min(51cqw, calc(128cqw / var(--digits)))/1 var(--font-display);
+  letter-spacing: -.035em; font-variant-numeric: lining-nums; padding-bottom: 2%;
+}
+.counter::before, .counter::after { content: ''; position: absolute; width: 6%; aspect-ratio: 1; background: currentColor; rotate: 45deg; opacity: .58; }
+.counter::before { top: 10%; left: 10%; }
+.counter::after { bottom: 12%; right: 10%; }
+.counter[data-value="2"] { --face: #fff7df; color: #49301f; }
+.counter[data-value="4"] { --face: #a7e1c4; color: #103f31; }
+.counter[data-value="8"] { --face: #efc571; color: #512916; }
+.counter[data-value="16"] { --face: #af2437; }
+.counter[data-value="32"] { --face: #166448; }
+.counter[data-value="64"] { --face: #701e30; }
+.counter[data-value="128"] { --face: #503327; }
+.counter[data-value="256"] { --face: #203d4e; }
+.counter[data-value="512"] { --face: #1c2226; color: #ffd883; }
+.counter[data-value="1024"] { --face: #540e1f; color: #ffd883; }
+.counter[data-value="2048"] { --face: #ffdd76; color: #68132a; }
+.counter.final { outline: 3cqw double currentColor; outline-offset: -6cqw; }
+#notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; margin-top: 12px; text-align: center; text-wrap: balance; font-size: 17px; line-height: 1.3; }
+#notice button, #resultBox button { min-height: 42px; white-space: normal; padding: 5px 12px; }
+#see { background: #ffdf91; }
+#resultBox { width: min(94vw,420px); padding: 22px 14px; text-align: center; color: var(--color-paper); background: var(--color-baize-2); border: 4px double var(--color-brass); border-radius: 14px; }
+#resultBox::backdrop { background: #061b1477; }
+#resultBox h2 { font: 700 24px/1.25 var(--font-display); margin: 0; }
+#resultBox p { margin: 10px 0; }
+#resultBox b { color: #ffdf91; }
+#resultBox button { margin: 4px; }
+#counting { font-size: 16px; font-variant-numeric: tabular-nums; }
+@media (max-width:760px) {
+  .g2048:not(.embed) .bar #day span { display: inline; }
+  .g2048:not(.embed) .bar #day { max-width: 50%; min-height: 40px; }
+  .g2048 .bar #opt { flex: 0 0 80px; }
+  .g2048 .felt { padding: 10px; }
+  .g2048 .tray { width: min(100%, 510px); }
+  #tally, #notice { font-size: 15px; }
+  #tally { margin-bottom: 7px; }
+  #tally b { font-size: 22px; }
+  #notice { margin-top: 7px; }
+}
+@media (max-width:440px) {
+  .g2048.embed .bar-controls:has(#day) { grid-template-columns: 1fr 1fr; }
+  .g2048.embed #day { justify-content: center; }
+  .g2048.embed #day span { display: inline; }
+}
+
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
+  body.g2048:not(.embed) .desk { width: 100%; }
+  .g2048:not(.embed) .tray { width: 100%; display: grid; grid-template-columns: 1fr calc(100svh - 44px) 1fr; gap: 12px; align-items: center; }
+  #tiles { width: 100%; }
+  #tally, #notice { margin: 0; flex-direction: column; align-items: center; gap: 10px; }
+}
