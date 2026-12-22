@@ -8,7 +8,11 @@ async function save(name,url,response) {
   const keys = await cache.keys(), limit = name === pages ? 10 : 120;
   for (const key of keys.slice(0,Math.max(0,keys.length-limit))) await cache.delete(key);
 }
-self.addEventListener('install',(e) => e.waitUntil(self.skipWaiting()));
+self.addEventListener('install',(e) => {
+  // The visit record never passes through here: Chrome drops a page's last message when the page goes before this has answered.
+  e.addRoutes?.({ condition: { urlPattern: new URLPattern({ pathname: '/api/visit' }) }, source: 'network' });
+  e.waitUntil(self.skipWaiting());
+});
 self.addEventListener('activate',(e) => e.waitUntil(self.clients.claim()));
 // The first document and its resources loaded before the worker took control.
 self.addEventListener('message',(e) => {
