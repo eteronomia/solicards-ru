@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3600 1800" preserveAspectRatio="none">
-<!-- Natural Earth, 1:110m Admin 0 countries. Longitude and latitude in tenths of a degree. -->
+
 <defs><pattern id="land" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#b3c185"/><path d="M0 10L10 0" stroke="#829b6c" stroke-width="1.5"/></pattern></defs>
 <path fill="url(#land)" fill-rule="evenodd" stroke="#6e885e" stroke-width=".85" d="M3600,1061 3600,1066 3594,1068 3587,1070 3586,1066 3591,1064 3594,1064Z
 M3581,1075 3584,1073 3587,1076 3586,1082 3579,1083 3574,1082 3573,1077 3577,1074Z

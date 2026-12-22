@@ -1,6 +1,5 @@
-// Starts Cloudflare Web Analytics and, below it, our own record of each visit. Pages ask for /count.js and Vercel sends
-// this file to every visitor except the office, which gets an empty file instead (OFFICE_IPS in build.mjs).
 (function () {
+  if (location.hostname !== 'solicards.com' && location.hostname !== 'ru.solicards.com') return;
   var s = document.createElement('script');
   s.defer = true;
   s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
@@ -8,9 +7,9 @@
   document.head.appendChild(s);
 })();
 
-// Our own record of each visit. A tool copies this part from its master (see the README): never edit it here.
-// The site's own record of each visit. It stores nothing on the device.
-// Public: no company, person or account name.
+ 
+ 
+ 
 ;(function () {
 try {
   const host = location.hostname
@@ -18,7 +17,7 @@ try {
   let referrer
   try { referrer = new URL(document.referrer).hostname } catch {}
   if ([host, 'solicards.com', 'ru.solicards.com'].includes(referrer)) {
-    if (window.top !== window) return // Game preview
+    if (window.top !== window) return  
     referrer = undefined
   }
 
@@ -58,7 +57,7 @@ try {
 
     fetch(url, {method: 'POST', body: JSON.stringify(page), keepalive: true})
       .then(response => response.text()).then(answer => {
-        // A 1 allows reading the game's save.
+         
         if (answer !== '1' || page.i !== id || page.p.startsWith('/embed/')) return
         const save = JSON.parse(localStorage.getItem('solicards-play')) || {}
         const date = new Date()
@@ -79,7 +78,7 @@ try {
     if (hiding) {
       hidden = true
       clearTimeout(timer)
-      // Avoid reporting the same hide on pagehide.
+       
       if (closing ? hideSent : lastWasHide && now - sentAt < 5000) return
     } else {
       later(120000)
@@ -94,7 +93,7 @@ try {
     }
   }
   function expired(now) {
-    // In sleep the server's 30 minutes can run out first.
+     
     return now - usedAt >= 29 * 60000 || now - sentAt >= 30 * 60000
   }
   function visibility() {
