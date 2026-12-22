@@ -1,0 +1,35 @@
+.party .desk {max-width:740px}
+.party .felt {padding:clamp(14px,3vw,30px)}
+#party-card {
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;width:100%;
+  min-height:clamp(340px,53svh,440px);padding:30px 20px;white-space:normal;
+  background:#fffcf4;box-shadow:0 6px 12px #0004,inset 0 0 0 7px #fffcf4,inset 0 0 0 8px #ba9358;
+  color:#233b30;text-align:center;text-wrap:balance
+}
+#party-card strong {font:700 clamp(22px,5vw,36px)/1.25 var(--font-display)}
+#party-card small {font-size:18px;color:var(--color-accent)}
+#party-card span {margin-top:22px;border-top:1px solid #ba9358;padding-top:14px}
+#party-card:before {content:'';width:58px;height:58px;background:center/contain no-repeat url(/img/seasons/fir.png);mix-blend-mode:multiply}
+#party-print {margin:18px 0}
+#party-print button {background:var(--color-baize);color:white}
+.party .season-body:has(form) {padding-bottom:0}
+#party-paper {display:none}
+@media (orientation:landscape) and (max-height:500px){
+  .party .felt {padding:10px}
+  #party-card {min-height:240px;padding:18px;gap:6px}
+  #party-card:before {display:none}
+  #party-card strong {font-size:22px}
+  #party-card span {margin:4px;padding-top:6px}
+}
+@media print {
+  @page {margin:13mm}
+  html,body.party {background:white;color:black;overflow:visible;height:auto}
+  body.party>:not(main),body.party main>:not(#party-paper) {display:none!important}
+  #party-paper {display:block}
+  #party-paper section+section {break-before:page}
+  .slips {display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(8,1fr);height:250mm;border-left:1px dashed;border-top:1px dashed}
+  .slips.questions {grid-template-rows:repeat(5,1fr)}
+  .slips div {border-bottom:1px dashed;border-right:1px dashed;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;text-wrap:balance;padding:3mm;font:700 14pt/1.26 var(--font-display)}
+  .slips small {font:600 10pt var(--font-body);margin-bottom:1mm}
+  .questions div {font:500 13pt/1.25 var(--font-body)}
+}
