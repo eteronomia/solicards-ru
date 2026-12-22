@@ -28,6 +28,6 @@
   <style>#sample{display:none}#sample:target{display:inline}</style>
   <g id="sample">
     <g fill="#fff5db"><use href="#disc" x="360" y="60"/><use href="#disc" x="360" y="160"/><use href="#disc" x="360" y="260"/><use href="#disc" x="160" y="360"/><use href="#disc" x="560" y="560"/></g>
-    <g fill="#282320"><use href="#disc" x="60" y="60"/><use href="#disc" x="560" y="160"/><use href="#disc" x="460" y="360"/><use href="#disc" x="360" y="560"/><use href="#disc" x="60" y="660"/></g>
+    <g fill="#282320"><use href="#disc" x="60" y="60"/><use href="#disc" x="560" y="160"/><use href="#disc" x="460" y="360"/><use href="#disc" x="360" y="560"/></g>
   </g>
 </svg>
