@@ -1,0 +1,66 @@
+.mines .bar button, .gauge, .gauge span, #flag { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.mines .bar button svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; }
+.mines .desk { width: fit-content; min-width: min(100%, 630px); max-width: min(100%, 1180px); }
+.mines .felt { color: #fff9e9; text-align: center; }
+.gauge { gap: 28px; font-size: 23px; font-variant-numeric: tabular-nums; }
+.gauge > span { min-width: 95px; }
+.gauge b::before { content: "\200b"; }  
+.gauge svg { height: 24px; width: 24px; }
+#flag { padding-inline: 14px; min-height: 42px; }
+#flag svg { width: 30px; height: 30px; }
+#flag[aria-pressed=true], .mines #day[aria-pressed=true] { background: #ffda84; box-shadow: inset 0 2px 5px #4c241e55; }
+#note, .record { font-size: 17px; margin: 10px auto 13px; max-width: min(52ch, 90vw); line-height: 1.35; text-wrap: balance; }
+.record { margin: 12px auto 0; color: #f7e5ba; }
+.record b { margin-inline-start: 5px; }
+.record.none { visibility: hidden; }
+.tray { width: fit-content; max-width: 100%; margin: auto; padding: 11px; border-radius: 12px; background: repeating-linear-gradient(3deg, #28150620 0, transparent 2px 5px), linear-gradient(125deg,#59331f,#956039 30%,#512b17 72%,#734125); box-shadow: inset 0 1px 2px #efcc91, inset 0 -3px 4px #271105, 0 6px 12px #11251980; }
+#pan { overflow: auto; max-height: 70svh; border-radius: 4px; box-shadow: 0 0 0 2px #2c160e, 0 2px 1px 1px #e6ba71; scrollbar-width: thin; }
+#field { --sq: clamp(36px, 5.3svh, 52px); display: grid; width: max-content; grid-template-columns: repeat(var(--cols), var(--sq)); background: #73583f; touch-action: manipulation; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+#field:not([class]) { width: calc(9*var(--sq)); height: calc(9*var(--sq)); }  
+#field.level1, #field.level2 { --sq: clamp(24px, calc((100svh - 394px) / 16), 36px); }
+#field button { width: var(--sq); height: var(--sq); padding: 0; min-height: 0; display: grid; place-items: center; border: 1px solid #876d4c; border-radius: 12%; background: linear-gradient(155deg,#fffef2,#f4e3bf); box-shadow: inset 0 -3px 0 #c6a579, inset 2px 2px #fffef6, inset -2px 0 #e0c599; font: 800 calc(var(--sq)*.68)/1 var(--font-body); transform: none; }
+#field button.open { border-radius: 0; background: #decdb2; border: solid #bba78a; border-width: 0 1px 1px 0; box-shadow: none; }
+#field [data-n="1"] { color: #103e91; } #field [data-n="2"] { color: #05522b; } #field [data-n="3"] { color: #98141c; } #field [data-n="4"] { color: #23166e; }
+#field [data-n="5"] { color: #77142e; } #field [data-n="6"] { color: #005154; } #field [data-n="7"] { color: #131313; } #field [data-n="8"] { color: #444; }
+#field svg { width: 82%; height: 82%; pointer-events: none; }
+@media (hover:hover) { #field button:hover { filter: brightness(1.09); outline: 2px solid #96743e; outline-offset: -3px; } }
+#field button:focus-visible { outline-offset: -4px; }
+#field button.safe { background: #affdb6; box-shadow: inset 0 0 0 4px #117443; }
+#field button.safe.closed::after { content: ""; width: 30%; height: 15%; border: solid #117443; border-width: 0 0 3px 3px; rotate: -45deg; }
+#field button.clue { background: #ffdd76; }
+#field button.proven, #field button.wrong, #field button.hit { background: #ff9a88; box-shadow: inset 0 0 0 3px #aa3028; }
+.mines #how ol + h2 { margin-top: 40px; }
+.embed.mines .bar { display: flex; }
+#mine-week:not(:empty) { margin-top: 12px; }
+#mine-week .week div { display: grid; grid-template-columns: repeat(7, 1fr); margin: auto; max-width: 310px; }
+#mine-week .played { background: var(--color-brass); color: var(--color-ink); }
+#mine-week time:last-child { outline-color: var(--color-paper); }
+@media(max-width:760px) {
+  .mines .desk { width: 100%; }
+  .mines .felt { padding: 14px 6px; }
+  .mines .bar #day span { display: inline; }
+  .mines .bar #day { max-width: 34%; font-size: 14px; gap: 4px; padding: 4px; }
+  .embed.mines .bar #day span { display: none; }
+  .mines .bar :is(#undo,#hint) { flex: 0 0 40px; }
+  .mines .bar #new { padding: 4px; }
+  .mines #hint span { display: none; }
+  .mines .bar button { white-space: normal; overflow-wrap: anywhere; }
+  .gauge { gap: 6px; font-size: 19px; }
+  .gauge > span { min-width: 76px; }
+  #flag { white-space: normal; padding-inline: 8px; }
+  #field { --sq: clamp(34px, calc((100vw - 36px)/9), 42px); }
+  #field.level1, #field.level2 { --sq: 34px; }
+  #pan { max-height: 60svh; }
+  #note, .record { font-size: 16px; }
+}
+ 
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .mines:not(.embed) .desk { width: 100%; max-width: none; }
+  .mines:not(.embed) .felt { display: grid; grid-template-columns: auto minmax(0, 230px); grid-auto-rows: min-content; align-content: center; justify-content: center; gap: 6px 22px; }
+  .mines:not(.embed) .tray { grid-area: 1 / 1 / span 9; padding: 7px; max-width: calc(100vw - 280px); }
+  .mines:not(.embed) .felt > :not(.tray) { grid-column: 2; margin-inline: 0; }
+  .mines:not(.embed) .gauge { flex-wrap: wrap; gap: 8px; }
+  .mines:not(.embed) #pan { max-height: calc(100svh - 30px); }
+  .mines:not(.embed) #field { --sq: calc((100svh - 32px) / 9); }
+  .mines:not(.embed) #field:is(.level1, .level2) { --sq: 34px; }
+}

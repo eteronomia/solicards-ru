@@ -1,0 +1,93 @@
+.riddles #sheet { min-width:40px }
+.riddles .desk {max-width:970px}
+.riddles .felt {text-align:center;padding:clamp(18px,4vw,48px) 15px}
+.r-card {
+  position:relative;max-width:680px;margin:auto;padding:34px 46px 30px;
+  background:linear-gradient(115deg,#fffefa,#fbf3dc);border-radius:16px;
+  box-shadow:0 2px #c5b493,0 6px #fff9e9,0 8px #c5b493,0 18px 26px #0005;
+  outline:1px solid #bb995f;outline-offset:-9px;
+}
+.r-card::before,.r-card::after {position:absolute;color:var(--color-accent);font:700 29px var(--font-display);content:"?";top:18px;left:22px}
+.r-card::after {rotate:180deg;inset:auto 22px 18px auto}
+.r-card:lang(ar)::before,.r-card:lang(ar)::after {content:"؟"}
+#r-tray:dir(rtl) button:last-child {scale:-1 1}
+#r-label {color:var(--color-accent);font-weight:700;font-size:17px}
+#r-label::before,#r-label::after {content:"";display:inline-block;background:currentColor;rotate:45deg;width:7px;height:7px;margin:0 14px 3px}
+#r-question {font:700 clamp(21px,2.4vw,30px)/1.4 var(--font-display);text-wrap:balance;min-height:3em;display:grid;align-items:center;margin:20px auto 28px}
+#r-form,.r-actions,#r-tray:not([hidden]) {display:flex;justify-content:center;gap:8px}
+#r-form {max-width:420px;margin:auto}
+#guess {background:#fffdf9;border:1px solid #af9468;border-radius:8px;color:inherit;min-width:0;width:100%;padding:6px 12px;font:500 21px var(--font-body)}
+#r-form button {flex:none;white-space:nowrap;background:var(--color-baize);color:white}
+#r-question:lang(ko) {word-break:keep-all;overflow-wrap:anywhere}
+#r-form button:hover {background:var(--color-baize-2)}
+#r-note {min-height:2.5em;padding:7px 0;font-size:17px;color:var(--color-accent)}
+#r-tray {flex-wrap:wrap;margin-top:12px}
+#r-tray button {font:700 22px var(--font-display);min-width:43px;min-height:42px;padding:0;border-color:#b5915a;background:linear-gradient(#fff9e8,#efd8aa);box-shadow:0 3px #ae844f}
+#r-tray button:disabled {opacity:.42;box-shadow:none}
+.r-actions button {color:var(--color-baize);padding:4px 12px;border-color:#b6a786;background:transparent;white-space:normal;line-height:1.15}
+.r-actions button:hover,.r-actions [aria-pressed=true] {background:#e8e1c8}
+#r-answer:not([hidden]) {display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-bottom:16px}
+#r-answer span {background:#f2dfb6;border:1px solid #b5915a;border-radius:6px;box-shadow:0 2px #ae844f;min-width:1.55em;padding:3px;font:700 22px var(--font-display)}
+.r-card .boardFinish {color:var(--color-baize)}
+.r-card :is(#r-result strong,.boardFinish) {overflow-wrap:anywhere}
+.r-card #seeTable {margin:8px}
+#r-answer.right::after {content:"✓";align-self:center;margin-inline-start:6px;font:700 28px/1 var(--font-body);color:var(--color-baize)}
+#r-result p {margin:8px auto 18px}
+.riddles #share {background:var(--color-baize)}
+.riddles #daily-stats {margin:8px auto}
+.riddles #daily-stats b {display:none}
+.riddles .faq details {border-top:1px solid var(--color-rule);padding:12px 0}
+.riddles .faq summary {cursor:pointer;font-weight:600}
+.riddles .faq p {margin:8px 0}
+#r-print {display:none}
+@media(max-width:760px) {
+  .r-card {padding:22px 18px 28px}
+  .r-card::before,.r-card::after {font-size:20px}
+  .r-card::after {content:none}
+  .r-card button {font-size:15px;padding-inline:7px}
+  .r-actions {gap:4px}
+  .r-actions button {padding-inline:5px;flex:auto;overflow-wrap:anywhere}
+  #r-question {margin:14px auto 20px}
+  .riddles .felt {padding:14px 8px 22px}
+  #r-tray:not([hidden]) {gap:7px 4px}
+  #r-tray button {min-width:39px}
+  #r-label {font-size:15px}
+  .r-card:has(#r-tray:not([hidden])) #r-question {font-size:19px;margin:10px auto 14px}
+  #r-note:empty {min-height:18px}
+  .r-card :is(#seeResult,#again,#seeTable) {white-space:normal;max-width:100%}
+
+}
+@media(max-width:440px) {
+  #r-answer span {font-size:clamp(15px,calc(((100vw - 90px)/var(--n,8) - 4px)/1.55),22px)}
+  .embed.riddles .bar-controls:has(#day) {grid-template-columns:auto minmax(0,1fr)}
+}
+@media screen and (min-width:761px) and (max-height:440px) {
+  .riddles .desk {padding:5px}
+  .riddles .felt {padding:8px 10px 16px}
+  .r-card {max-width:820px;padding:18px 26px;display:grid;grid-template-columns:2fr 3fr;gap:6px 20px}
+  .r-card::before,.r-card::after {font-size:18px;inset:13px auto auto 15px}
+  .r-card::after {inset:auto 15px 10px auto}
+  #r-label {grid-column:1;font-size:15px;align-self:end}
+  #r-question {grid-column:1;margin:auto;font-size:18px;line-height:1.28}
+  #r-play {grid-area:1 / 2 / 3;align-self:center;min-width:0}
+  #r-answer,.r-card .boardFinish,#r-result {grid-column:2;min-width:0}
+  #r-answer:not([hidden]) {grid-row:1;margin:0}
+  #r-note {min-height:18px;padding:4px 0}
+  #r-tray:not([hidden]) {gap:6px 4px;margin-top:8px}
+  #r-tray button {min-width:39px}
+  .r-card button {font-size:15px;padding-inline:8px;white-space:normal}
+}
+@media print {
+  @page {margin:15mm}
+  html,body.riddles {background:white;color:black;overflow:visible}
+  body.riddles>:not(main),body.riddles main>:not(#r-print) {display:none!important}
+  #r-print {display:block;max-width:180mm;margin:0 auto;font-size:12pt;line-height:1.3}
+  #r-print h2 {margin:0 0 6mm;font:700 23pt var(--font-display)}
+  #r-print small {float:inline-end;font-size:13pt}
+  #r-print ol {margin:0;padding-inline-start:9mm}
+  #r-print>ol {display:block}
+  #r-print>ol li {border-bottom:1px dotted #888;min-height:25mm;padding:2mm 0 5mm;break-inside:avoid}
+  #r-print div {break-before:page}
+  #r-print div b {font:700 23pt var(--font-display)}
+  #r-print div li {padding-block:3mm}
+}

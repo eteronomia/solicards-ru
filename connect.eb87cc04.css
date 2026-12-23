@@ -1,0 +1,77 @@
+.connect .desk { width: min(100%, 1000px); }
+.connect .felt { padding: 18px 17px 10px; color: var(--color-paper); }
+.connect #daily-line { padding-bottom: 14px; }
+ 
+@media (max-height:700px) {
+  body.connect:not(.embed) .felt:has(#daily-line[hidden]) { padding-top:14px; }
+}
+#links {
+  position: relative; margin: auto; user-select: none; -webkit-user-select: none;
+  display: grid; grid-template: repeat(var(--rows),1fr) / repeat(var(--cols),1fr);
+}
+ 
+@media (scripting:enabled) {
+  #links:empty { height:clamp(264px,100svh - 249px,703px); }
+  @media (max-height:700px) { #links:empty { height:clamp(264px,100svh - 245px,703px); } }
+  @media (orientation:portrait) { #links:empty { height:clamp(352px,100svh - 282px,937px); } }
+  @media (orientation:portrait) and (max-width:760px) { #links:empty { height:clamp(352px,100svh - 289px,(100vw - 26px)*1.68); } }
+  @media (orientation:portrait) and (max-width:760px) and (max-height:700px) { #links:empty { height:max(352px,100svh - 272px); } }
+}
+#links button {
+  position: relative; padding: 0; min-height: 0; min-width: 0;
+  background: transparent; border: none;
+  -webkit-tap-highlight-color: transparent;
+}
+ 
+#links button::before {
+  content: ''; position: absolute; inset: 1px 1px 4px; margin-inline: auto; max-width: var(--face-width);
+  background: #fffaf0 url(/img/mahjong.webp) calc(var(--col)*100%/8) calc(var(--row)*100%/4) / 900% 500%;
+  border-radius: 10%; box-shadow: 0 2px #cabc97,0 4px #128366,1px 5px 4px #031b1599;
+}
+#links.loading-tiles button::before {
+  content:attr(data-face); display:grid; place-items:center;
+  background-image:none; color:var(--color-ink); font-weight:700;
+}
+@media (hover:hover) { #links button:enabled:hover { filter: brightness(1.09); } }
+#links button:focus-visible { z-index: 1; outline: 3px solid #fff; outline-offset: 0; }
+#links button:is([aria-pressed=true],.clue) { z-index: 1; }
+#links button:is([aria-pressed=true],.clue)::before {
+  outline: 2px solid #ffbc24; translate: 0 -2px; pointer-events: none;
+  box-shadow: inset 0 0 0 3px #ffbc24, inset 0 0 0 70px #ffbf2838,0 5px 5px #05191299;
+}
+#links svg { position: absolute; width: 100%; height: 100%; inset: 0; overflow: visible; pointer-events: none; z-index: 2; filter: drop-shadow(0 1px 2px #172011); }
+#links polyline { stroke: #ffe479; fill: none; stroke-width: 4; stroke-linejoin: round; }
+#links circle { fill: #fff8cc; stroke: #eca40d; stroke-width: 2; }
+#links .leaving { pointer-events: none; opacity: 0; animation: take-pair .36s ease-in both; }
+@keyframes take-pair { 0%,35% {opacity:1} to {opacity:0; scale:.86} }
+@media (prefers-reduced-motion:reduce) { #links .leaving { animation:none } }
+.link-controls {
+  display:flex; flex-wrap:wrap; justify-content:center; gap:6px 16px; align-items:center;
+  text-align:center; font-size:17px; line-height:1.2; margin-top:17px; min-height:42px;
+}
+#pairs, #count { font:700 1.15em/1.2 var(--font-display); font-variant-numeric:tabular-nums; color:#ffe09f; }
+#pairs::before, #count::before { content:''; display:inline-block; width:13px; height:18px; border-radius:3px; background:#fff9e8; box-shadow:-4px 2px #a59266,-6px 3px #f4e3bf; margin-right:9px; vertical-align:-2px; }
+[dir="rtl"] .link-controls { column-gap:23px; }  
+#reason:empty { display:none; }
+.link-controls button { white-space: normal; padding: 6px 13px; min-height:42px; }
+#shuffle { background:#17382780; border:1px solid #ead3a3; color:var(--color-paper); }
+#left { font:700 1.1em/1 var(--font-display); color:#ffe09f; }
+@media (max-width:760px) {
+  .connect .felt { padding:14px 13px 6px; }
+  .link-controls { gap:5px 10px; font-size:15px; margin-top:14px; }
+  .link-controls button { font-size:15px; padding:5px 9px; }
+  #reason:not(:empty) { flex-basis:100%; }
+}
+@media (max-width:440px) {
+  .connect.embed .bar-controls:has(#day) { grid-template-columns:1fr 1fr; }
+  .connect.embed #day { justify-content:center; }
+  .connect.embed #day span { display:inline; }
+}
+#links.cleared svg { opacity:.5; }
+#links.cleared .leaving { z-index:3; animation:none; opacity:1 }
+.connect .tray:has(.boardFinish) #reason { display:none }
+ 
+#links.cleared + .link-controls { display:none }
+ 
+.connect .mj-ex { gap:12px }
+.connect .mj-ex i { background:url(/img/mahjong.webp) calc(var(--col)*100%/8) calc(var(--row)*100%/4) / 900% 500% }

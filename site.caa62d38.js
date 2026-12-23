@@ -1,0 +1,1144 @@
+ 
+ 
+const Phone = (() => {
+  const embed = document.body.classList.contains('embed');
+  const bar = document.querySelector('.bar'), desk = embed || !bar ? null : document.querySelector('.desk'), felt = desk?.firstElementChild;
+  const sideways = matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');  
+  const narrow = matchMedia('(max-width: 760px)'), still = matchMedia('(prefers-reduced-motion: reduce)');
+
+   
+   
+  function height() {
+    if (embed) return innerHeight - 42;
+    if (desk && sideways.matches) return innerHeight + desk.getBoundingClientRect().top + scrollY;
+    const last = narrow.matches && document.getElementById('last-move');  
+    return innerHeight - (last ? last.offsetHeight + 2 : 0);
+  }
+
+  const HANDS = '.duel:not(.chess, .checkers, .mill, .gomoku, .reversi, .xiangqi, .shogi, .star, .mancala, .ludo, .snakes, .backgammon, .yatzy)';
+   
+  let due = true, gliding, playing;
+  function show(now) {
+    if (!desk || desk.querySelector('#board.finished') || document.querySelector('dialog[open]')) return;
+    const board = desk.querySelector('#cw-play, .ch-play, #board:not(.chess), .sdk, .rack, .tray, .j-table'), room = innerHeight;
+    const part = (board?.offsetHeight ? board : felt).getBoundingClientRect(), box = felt.getBoundingClientRect(), top = box.top + scrollY;
+    if (part.top >= -2 && part.bottom <= room + 2) return;
+    const buttons = document.getElementById('new').getBoundingClientRect().top + scrollY - 4;
+    let to = top + box.height - buttons <= room ? buttons : top;
+     
+     
+    if (box.height > room) {
+      if (box.height > 2.2 * room) return;
+      if (desk.querySelector(HANDS)) to = top + box.height - room;
+      else if (box.top <= 0 && !now) return;
+      if (Math.abs(to - scrollY) < 2) return;
+    }
+    due = false;
+     
+    const instant = still.matches || board?.id === 'cw-play';
+    scrollTo({ top: to, behavior: instant ? 'instant' : 'smooth' });
+    if (instant) return;
+     
+    desk.classList.add('gliding');
+    clearTimeout(gliding);
+    gliding = setTimeout(() => desk.classList.remove('gliding'), 450);
+  }
+   
+  if (desk && matchMedia('(pointer: coarse)').matches) {
+    const soon = () => setTimeout(() => { if (due) show(); }, 120);
+     
+    desk.querySelector('#ws-board')?.addEventListener('pointerdown', () => { playing = true; });
+    desk.addEventListener('pointerup', () => { playing = true; soon(); });
+    bar.addEventListener('click', e => { due = true; if (e.target.closest('#hint')) soon(); });
+     
+    const turn = () => { if (playing) setTimeout(() => show(true), 250); };
+    if (sideways.addEventListener) sideways.addEventListener('change',turn);
+    else sideways.addListener(turn);
+  }
+
+   
+  if (desk) {
+     
+     
+    const HAND = '.table4 .card.mine.up, .br-hand button.card:enabled';
+    let from, held, finger, done = -1e3;
+    const card = e => document.elementFromPoint(e.clientX, e.clientY)?.closest(HAND);
+    const lift = c => { if (c === held) return; held?.classList.remove('held'); held = c; c?.classList.add('held'); };
+    desk.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch' || !e.isPrimary) return;
+      finger = e.pointerId;
+      from = card(e);
+       
+      lift(from || e.target.closest('.duel:not(.table4) .card.mine.up'));
+    });
+    desk.addEventListener('pointermove', e => {
+      if (e.pointerId !== finger) return;
+      if (from) lift(card(e));
+      else if (held?.classList.contains('drag')) lift();
+    });
+    desk.addEventListener('pointercancel', e => {
+      if (e.pointerId === finger) { finger = from = null; lift(); }
+    });
+    desk.addEventListener('pointerup', e => {
+      if (e.pointerId !== finger) return;
+      const c = from && held, own = from;
+      finger = from = null; lift();
+      if (own) { done = performance.now(); c?.click(); }
+    });
+    const tap = e => {
+      if (!e.isTrusted || !e.detail) return;
+      if (performance.now() - done < 400) { if (e.target.closest(HAND)) e.stopImmediatePropagation(); return; }
+       
+      const mine = due && e.target.closest('.pick button') && matchMedia('(pointer: coarse)').matches && desk.querySelector('.card.mine');
+      if (mine && mine.getBoundingClientRect().top > innerHeight - 24) { e.stopImmediatePropagation(); return; }
+       
+      const row = matchMedia('(pointer: coarse)').matches && e.target.closest('.yatzy .line.open');
+      if (row && !row.classList.contains('aim')) {
+        e.stopPropagation();
+        const old = desk.querySelector('.line.aim'), box = r => r.querySelector('.possible');
+        if (old) { old.classList.remove('aim'); box(old).textContent ||= '·'; }
+        row.classList.add('aim');
+        if (box(row).textContent === '·') box(row).textContent = '';
+      }
+    };
+    desk.addEventListener('click', tap, true);
+  }
+   
+  const grown = () => { if (playing) show(); };
+  return { height, show, grown, sideways: () => !!desk && sideways.matches };
+})();
+ 
+ 
+ 
+const Saves = real => {
+  const sign = 'solicards-rescue', shared = /^solicards-(look|play|recent|me|computer|names|seats|day|finished)/;
+  const read = new Set();
+  let off = false, leaving = false, touched = false, slips = 0;
+  function rescue() {
+    if (off || leaving) return;
+     
+    if (touched && ++slips < 2) return;
+    try {
+      let note = JSON.parse(sessionStorage.getItem(sign));
+      if (note?.page !== location.pathname) note = { page: location.pathname, tries: 0, aside: {} };
+      for (const k in note.aside) { real.setItem(k, note.aside[k]); read.add(k); }
+      const all = [...read].filter(k => real.getItem(k) !== null), own = all.filter(k => !shared.test(k));
+      const sets = [own, all.filter(k => shared.test(k)), all];
+      while (note.tries < 3 && !sets[note.tries].length) note.tries++;
+      note.aside = Object.fromEntries((sets[note.tries++] || []).map(k => [k, real.getItem(k)]));
+      sessionStorage.setItem(sign, JSON.stringify(note));
+      if (!Object.keys(note.aside).length) { off = true; return; }
+      leaving = true;  
+      for (const k in note.aside) real.removeItem(k);
+      location.reload();
+    } catch { off = true; }
+  }
+   
+  addEventListener('error', e => {
+    if (e.target !== window) { if (e.target.src?.startsWith(location.origin) && /\.\w{8}\.js$/.test(e.target.src)) off = true; return; }
+    if (/^(Type|Range)Error$/.test(e.error?.name) && e.filename.startsWith(location.origin)) rescue();
+  }, true);
+  addEventListener('unhandledrejection', e => {
+    if (/^(Type|Range)Error$/.test(e.reason?.name) && !/fetch|load|network/i.test(e.reason.message) && e.reason.stack?.includes(location.origin)) rescue();
+  });
+  for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => {
+    if (!touched) setTimeout(() => { off = true; }, 20000);
+    touched = true;
+  }, true);
+  return {
+    getItem(k) { const v = real.getItem(k); if (v !== null) read.add(k); return v; },
+    setItem(k, v) {
+      if (leaving) return;
+      real.setItem(k, v);
+      if (touched && !shared.test(k)) off = true;  
+    }
+  };
+};
+ 
+const Soli = (() => {
+  const embed = document.body.classList.contains('embed'), lang = document.documentElement.lang;
+  const bar = document.querySelector('.bar');
+  if (bar) {
+    const controls = bar.querySelector('.bar-controls');
+     
+    const spaced = !/^(ja|zh|th)/.test(lang), pen = document.createElement('canvas').getContext('2d');
+    const narrow = e => {
+      const menu = e.matches('select,.drop'), c = getComputedStyle(e);
+      const whole = e.classList.contains('whole');
+      if (!e.offsetWidth || c.fontSize === '0px') return false;
+      const words = e.tagName === 'SELECT' ? [e.selectedOptions[0]?.text || ''] : spaced && !whole ? e.innerText.trim().split(/\s+/) : [e.innerText.trim()];
+      pen.font = c.font;
+      const sign = whole && e.querySelector('svg')?.getBoundingClientRect().width || 0;
+       
+      const room = e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - (sign && sign + (parseFloat(c.columnGap) || 0)) - (c.flexGrow === '0' ? -1 : 2);
+      const width = Math.max(...words.map(w => pen.measureText(w).width));
+      if (spaced || menu || whole) return width > room;
+      return (words[0].length < 4 ? 1 : 2) * Math.floor(room * words[0].length / width) < words[0].length;
+    };
+    const cramped = () => [...controls.querySelectorAll('button:not(.help),select')].some(narrow);
+    function fit() {
+      const menus = controls.querySelectorAll('select,.drop');
+      bar.classList.remove('stacked','tight','compact','fit-signs','fit-snug','fit-letters','fit-whole');
+      for (const e of menus) e.classList.remove('bare');
+      for (const e of controls.querySelectorAll('.whole')) e.classList.remove('whole');
+      const available = bar.clientWidth - 2 * parseFloat(getComputedStyle(bar).paddingInlineStart);
+      if (matchMedia('(max-width: 760px)').matches) {
+         
+        const loose = () => embed && controls.getBoundingClientRect().width < available - 1;
+         
+        const whole = () => {
+          const title = bar.querySelector('h1');
+          const buttons = [...controls.querySelectorAll('button:not(.help,.drop)')];
+           
+          for (const e of controls.querySelectorAll('select')) {
+            const c = getComputedStyle(e); pen.font = c.font;
+            e.style.setProperty('--word', Math.ceil(pen.measureText(e.selectedOptions[0]?.text || '').width + parseFloat(c.paddingLeft) + parseFloat(c.paddingRight)) + e.offsetWidth - e.clientWidth + 3 + 'px');
+          }
+           
+          for (const e of [...buttons, ...buttons]) if (!e.classList.contains('whole')) {
+            const height = title?.offsetHeight;
+            bar.classList.add('fit-whole'); e.classList.add('whole');
+            if (title?.offsetHeight > height || narrow(e) || !loose() && cramped()) e.classList.remove('whole');
+            if (!controls.querySelector('.whole')) bar.classList.remove('fit-whole');
+          }
+        };
+        whole();
+        if (loose()) return;
+         
+         
+        const bare = () => { for (const e of menus) { e.classList.remove('bare'); if (narrow(e)) e.classList.add('bare'); } };
+        for (const step of ['fit-signs','fit-snug']) if (cramped()) bar.classList.add(step);
+        bare();
+        if (cramped()) { bar.classList.add('fit-letters'); bare(); }
+        if (/fit-(signs|snug|letters)/.test(bar.className)) whole();
+        return;
+      }
+      if (controls.getBoundingClientRect().width > available) bar.classList.add('tight');
+      if (controls.getBoundingClientRect().width > available) bar.classList.add('compact');
+      const apart = () => !embed && bar.querySelector('h1').getBoundingClientRect().width + controls.getBoundingClientRect().width + parseFloat(getComputedStyle(bar).columnGap) > available + 0.1;
+       
+      if (Phone.sideways() && apart()) bar.classList.add('tight','compact');
+      if (apart()) bar.classList.add('stacked');
+    }
+    fit();
+    addEventListener('resize', fit);
+    document.fonts.ready.then(fit);
+     
+    addEventListener('load', () => { if (cramped()) fit(); });
+    controls.addEventListener('change', () => setTimeout(fit));  
+     
+    new MutationObserver(changes => {
+      if (changes.some(c => c.type === 'childList' || c.oldValue !== c.target.getAttribute(c.attributeName))) fit();
+    }).observe(controls, { subtree:true, childList:true, attributeOldValue:true, attributeFilter:['data-n','aria-pressed','hidden'] });
+     
+    const levels = controls.querySelector('#opt');
+    if (levels?.querySelector('[data-short]')) {
+      const options = [...levels.options], full = options.map(o => o.text), phone = matchMedia('(max-width: 760px)');
+      const label = open => options.forEach((o, i) => {
+        const text = phone.matches && !open && o.selected ? o.dataset.short : full[i];
+        if (o.text !== text) o.text = text;
+      });
+      const value = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+      Object.defineProperty(levels, 'value', { get() { return value.get.call(this); }, set(v) { value.set.call(this, v); label(); } });
+      for (const type of ['pointerdown','keydown']) levels.addEventListener(type, () => label(true));
+       
+      levels.addEventListener('change', () => setTimeout(label));
+      levels.addEventListener('blur', () => label());
+      addEventListener('pointerdown', e => { if (e.target !== levels) label(); }, true);
+      phone.addEventListener('change', () => label());
+      label();
+    }
+  }
+   
+  const sty = document.getElementById('sty');
+  if (sty && bar) {
+    const cfg = JSON.parse(document.getElementById('cfg')?.textContent || '{}');
+    const names = cfg.styles || cfg.access?.styles;
+    if (names) {
+      sty.setAttribute('aria-labelledby','style');
+      const label = () => {
+        for (const b of sty.querySelectorAll('button[data-v]')) {
+          const {k,v} = b.dataset, old = b.getAttribute('aria-label');
+          if (names[v] && (!old || old === v || old === k+': '+v || old === k+' '+v))
+            b.setAttribute('aria-label',[names[k],names[v]].filter(Boolean).join(' · '));
+           
+          const chosen = document.documentElement.dataset[k || 'table'] ?? document.getElementById('board')?.dataset[k || 'table'];
+          if (chosen != null) b.setAttribute('aria-pressed',chosen === v);
+        }
+      };
+      new MutationObserver(label).observe(sty,{childList:true,subtree:true});
+       
+      addEventListener('DOMContentLoaded',() => {
+        label();
+        sty.addEventListener('click',() => queueMicrotask(label));
+      });
+    }
+  }
+   
+  function styleRow(k, useful) {
+    const row = sty?.querySelector(`[data-k="${k}"]`)?.parentElement;
+    if (row) row.hidden = !useful;
+  }
+   
+  document.getElementById('style')?.addEventListener('click', () => {
+    const backs = [...document.querySelectorAll('#board .back')];
+    if (backs.length) styleRow('back', backs.some(e => e.getClientRects().length && !e.closest('.up')));
+  }, true);
+   
+  const rules = document.getElementById('rulesBox'), how = document.querySelector('#how h2');
+  if (rules && how) {
+    const link = document.createElement('a');
+    link.href = '#how';
+    link.textContent = how.textContent;
+    link.onclick = () => rules.close();
+    const close = document.createElement('button');
+    close.className = 'rules-close';
+    close.type = 'button';
+    close.textContent = '×';
+    close.onclick = e => { e.stopPropagation(); rules.close(); };
+    new MutationObserver(changes => {
+      if (!rules.open) return;
+      if (!rules.contains(link)) rules.prepend(link);
+      const done = rules.querySelector(':scope > .done');
+      if (done && !rules.contains(close)) {
+        close.setAttribute('aria-label', done.textContent);
+        link.after(close);
+      }
+       
+      if (changes.some(c => c.attributeName === 'open')) link.focus();
+    }).observe(rules, { childList:true, attributeFilter:['open'] });
+  }
+  let disk;
+  if (!embed) try {
+    window.localStorage.getItem('solicards-play');
+    disk = Saves(window.localStorage);
+  } catch {}
+  const persistent = !!disk;
+   
+   
+   
+   
+  const seen = new Map(), memory = new Map();
+  const position = k => /^solicards3?-/.test(k) &&
+    !/^solicards-(daily-|finished-|names-|deck-|computer-speed$|me$|play$|look$|seats$|tombola$|recent$)/.test(k) &&
+    !/-(opt|prefs|rules|stats|options|level|names)$/.test(k);
+   
+  const several = k => /^solicards-(g2048|lines|snake|matches|riddles|wordsearch)/.test(k);
+   
+  function join(mine, theirs, next) {
+    const record = o => o && typeof o==='object' && !Array.isArray(o);
+    const plain = json => { try { const o=JSON.parse(json); return record(o) ? o : null; } catch { return null; } };
+    const same = (x,y) => JSON.stringify(x)===JSON.stringify(y);
+    const most = (x,y) => record(x) && record(y) ? Object.fromEntries(Object.keys({...x,...y}).map(k => [k,most(x[k],y[k])])) : x>y ? x : y ?? x;
+    const a=plain(mine) || {}, b=plain(theirs), c=plain(next);
+    if (!b || !c) return next;
+    for (const n of new Set([...Object.keys(a),...Object.keys(b)])) {
+      if (n==='best') c[n]=most(b[n],c[n]);
+      else if (n!=='active' && (same(c[n],a[n]) || !same(b[n],a[n]) && /^(board|regular|daily|one|two)/.test(n))) {
+        if (n in b) c[n]=b[n]; else delete c[n];
+      }
+    }
+    return JSON.stringify(c);
+  }
+   
+  let left = false;
+  for (const on of ['pagehide','pageshow']) addEventListener(on, () => { left = on==='pagehide'; }, true);
+  const store = {
+    getItem(k) {
+      if (memory.has(k)) return memory.get(k);
+      try {
+        const value = disk?.getItem(k) ?? null;
+        if (position(k)) seen.set(k,value);
+        return value;
+      } catch { return null; }
+    },
+    setItem(k,v) {
+      v=String(v);
+      try {
+        const theirs = disk?.getItem(k) ?? null, own = !seen.has(k) || theirs===seen.get(k) || theirs===null && !left;
+        const joined = own ? v : several(k) && theirs !== null ? join(seen.get(k),theirs,v) : null;
+        if (disk && joined !== null) {
+          disk.setItem(k,joined);
+          if (position(k)) seen.set(k,v);
+          memory.delete(k);
+          return;
+        }
+      } catch {}
+      memory.set(k,v);
+      return false;
+    }
+  };
+   
+  const still = json => json?.replace(/"(sec|ms)":[\d.]+/,'');
+  if (persistent) addEventListener('storage', e => {
+    if (seen.has(e.key) && seen.get(e.key) === e.oldValue && still(e.oldValue) === still(e.newValue)) seen.set(e.key,e.newValue);
+  });
+   
+  const key = 'solicards-play';
+  function history() {
+    try {
+      const h=JSON.parse(store.getItem(key));
+      if (Array.isArray(h?.days) && Number.isInteger(h.streak)) return h;
+    } catch {}
+    return {};
+  }
+  const two = n => String(n).padStart(2,'0');
+   
+  const dates = JSON.parse(document.body.dataset?.dates || 'null');
+  function dateLabel(d, form, options) {
+    if (!dates) return d.toLocaleDateString(lang,options);
+    const numeric = form==='short' || form==='numeric';
+    const parts = {year:d.getFullYear(),month:numeric?two(d.getMonth()+1):dates.month[d.getMonth()],
+      day:numeric?two(d.getDate()):d.getDate(),weekday:dates.weekday[d.getDay()]};
+    return dates[form].replace(/\{(\w+)\}/g,(_,key)=>parts[key]);
+  }
+  function date(offset = 0) {
+    const d = new Date(); d.setDate(d.getDate() + offset);
+    return [d.getFullYear(), d.getMonth()+1, d.getDate()].map((n) => String(n).padStart(2,'0')).join('-');
+  }
+  function week(label) {
+    if (embed) return '';
+    const { days = [], streak = 0 } = history();
+    const n = days.includes(date()) || days.includes(date(-1)) ? streak : 0;
+     
+    if (!n) return '';
+    return `<section class="week">${label.replace('{}',n.toLocaleString(lang))}<div>${Array.from({ length: 7 }, (_,i) => {
+      const day = date(i-6);
+      return `<time datetime="${day}"${days.includes(day) ? ' class="played"' : ''}>${lang==='fa' ? new Date(day+'T12:00:00').toLocaleDateString(lang,{day:'numeric'}) : Number(day.slice(-2)).toLocaleString(lang)}</time>`;
+    }).join('')}</div></section>`;
+  }
+   
+  const dealDate = () => new Date().toISOString().slice(0,10);
+
+   
+  function dayIndex(day, length) {
+    const index = Date.parse(day) / 86400000 % length;
+    return index < 0 ? index + length : index;
+  }
+
+   
+  function finish(game, day) {
+    if (!embed && day && day <= dealDate()) {
+      const key='solicards-finished-' + game;
+      if (day===dealDate() || (store.getItem(key) || '') < day) store.setItem(key, day);
+    }
+  }
+  const options = { mode:'same-origin', redirect:'error', credentials:'omit', referrerPolicy:'no-referrer', cache:'no-store' };
+  async function totals(response) {
+    if (!response.ok || !response.headers.get('content-type')?.startsWith('application/json')) return;
+    const stats = await response.json();
+    if (!stats || !Number.isSafeInteger(stats.plays) || !Number.isSafeInteger(stats.wins) ||
+        stats.plays < 0 || stats.wins < 0 || stats.wins > stats.plays) return;
+    return stats;
+  }
+  function roomTimeout(ms) {
+    if (window.AbortSignal?.timeout) return AbortSignal.timeout(ms);
+    const controller=new AbortController();
+    setTimeout(()=>controller.abort(),ms);
+    return controller.signal;
+  }
+   
+  function newSeatKey() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+  }
+   
+  async function counter(url,init) {
+    const controller = window.AbortController && new window.AbortController();
+    let timer;
+    try {
+      return await Promise.race([
+        fetch(url,{...init,signal:controller?.signal}).then(totals),
+        new Promise(resolve => {
+          timer=setTimeout(()=>{ controller?.abort(); resolve(); },6000);
+        })
+      ]);
+    } finally { clearTimeout(timer); }
+  }
+   
+  const FEW = 10;
+  async function counts(game, day) {
+    const now = await counter('/api/daily?' + new URLSearchParams({game,day}), options);
+    return now?.plays >= FEW ? now : undefined;
+  }
+
+  const number = n => n.toLocaleString(lang);
+  function label(template, n) {
+    const [many, one] = template.split('~');
+    const singular = n === 1 || (n === 0 && (lang === 'fr' || lang === 'pt'));
+    return (singular && one ? one : many).replace('{}', number(n));
+  }
+  function summary([played, won], {plays,wins}) {
+    return label(played,plays) + (won ? ' · ' + label(won,wins) : '');
+  }
+  function shareButton(button, share, copied, text, url) {
+    button.textContent = share;
+    button.onclick = async () => {
+      if (navigator.share) {
+        try { await navigator.share({text,url}); return; }
+        catch (e) { if (e.name === 'AbortError') return; }
+      }
+      try {
+        await navigator.clipboard.writeText(text + ' ' + url);
+        button.textContent = '✓ ' + copied;
+      } catch { window.prompt(share, text + ' ' + url); }
+    };
+  }
+
+   
+  let human = false, met;
+  const touched = new Promise((r) => { met = r; });
+  const meet = (e) => { if (e.isTrusted) { human = true; met(); for (const t of ['pointerdown','keydown']) removeEventListener(t, meet, true); } };
+  for (const t of ['pointerdown','keydown']) addEventListener(t, meet, true);
+
+   
+  async function report(game, day, seconds) {
+    if (day !== dealDate()) return;
+    if (seconds == null && !human) {
+      touched.then(() => report(game, day)).catch(() => {});
+      return counts(game, day);
+    }
+    const action = seconds == null ? 'play' : 'win';
+    const key = 'solicards-daily-' + game + '-' + action;
+    const claim = () => {
+      if (day !== dealDate()) return false;
+      if (store.getItem(key) === day) return false;
+      store.setItem(key, day);
+      return true;
+    };
+    const first = navigator.locks && persistent ? await navigator.locks.request(key, claim) : claim();
+    const data = { game, day };
+    if (seconds != null) data.seconds = seconds;
+    let stats;
+    try {
+      stats = first
+        ? await counter('/api/daily', { ...options, method:'POST', referrerPolicy:'strict-origin', headers:{ 'Content-Type':'application/json' },
+            body:JSON.stringify({ ...data, action }), keepalive:true })
+        : await counter('/api/daily?' + new URLSearchParams(data), options);
+    } finally {
+       
+      if (first && !stats && store.getItem(key) === day) store.setItem(key, '');
+    }
+    if (!(stats?.plays >= FEW)) return;
+    if (stats.faster !== undefined && (action !== 'win' || stats.wins < 10 ||
+        !Number.isInteger(stats.faster) || stats.faster < 0 || stats.faster > 100)) return;
+     
+    if (action === 'win') {
+      const mark = day + '/' + seconds;
+      if (first) store.setItem(key + '-time', mark);
+      if (store.getItem(key + '-time') !== mark) delete stats.faster;
+    }
+    return stats;
+  }
+
+   
+   
+  let seenHere = false;
+  function firstDaily() {
+    if (seenHere || embed || window.self !== window.top) return false;
+    seenHere = true;
+    const key = 'solicards-daymatch';
+    for (const name of ['localStorage','sessionStorage']) {
+      try {
+        const storage = window[name];
+        if (storage.getItem(key)) return false;
+        storage.setItem(key,'1');
+        return true;
+      } catch {}
+    }
+     
+    if (window.history.state?.dailySeen) return false;
+    try { window.history.replaceState({...window.history.state,dailySeen:true},''); } catch {}
+    return true;
+  }
+
+  function leaveDailyLink() {
+    const url = new URL(location.href);
+    if (!url.searchParams.has('daily')) return;
+    url.searchParams.delete('daily');
+    window.history.replaceState(window.history.state,'',url);
+  }
+
+  function dayHelp(T, line, status) {
+    const trigger = document.getElementById('day') || document.getElementById('sg-daily');
+    const words = T.daymatch || JSON.parse(trigger.dataset.match);
+    const heading = trigger.getAttribute('aria-label') || T.daily;
+    const help = document.createElement('button');
+    help.type = 'button';
+    help.id = 'day-help';
+    help.textContent = '?';
+    help.title = words.hint || trigger.title;
+    help.setAttribute('aria-label',heading + ' · ' + help.title);
+    help.setAttribute('aria-haspopup','dialog');
+    line.append(help);
+    const nav = window.history;
+     
+    if (nav?.state?.dayHelp) {
+      const {dayHelp,...state} = nav.state;
+      nav.replaceState(state,'');
+    }
+    let box;
+    function open(from, state) {
+      if (box?.open || line.hidden || document.querySelector('dialog[open], [role="dialog"]:not([hidden])')) return;
+      state.pause?.();
+      const sheet = box = document.createElement('dialog');
+      sheet.id = 'daymatch';
+      sheet.className = 'sure';
+      sheet.setAttribute('aria-labelledby','day-title');
+      sheet.setAttribute('aria-describedby','day-copy day-next');
+      sheet.innerHTML = '<h2 id="day-title"></h2><p id="day-copy"></p><p id="day-next"></p><div><button type="button" class="go" autofocus></button></div>';
+      const [title,copy,next,row] = sheet.children;
+      title.textContent = heading;
+      copy.textContent = [help.title,state.resume && words.wait,words.win].filter(Boolean).join(/^ja|^zh/.test(lang) ? '' : ' ');
+      const tomorrow = new Date();
+      tomorrow.setUTCHours(24,0,0,0);
+       
+      const time = tomorrow.toLocaleTimeString(lang,{hour:'numeric',minute:'2-digit',...(dates && {hourCycle:'h23'})});
+      next.textContent = words.next.replace('{}','\u2068' + time + '\u2069');
+      const play = row.firstElementChild;
+      play.textContent = words.play;
+      const dismiss = () => sheet.close();
+      play.onclick = dismiss;
+      let resume;
+      if (state.resume) {
+        const back = document.createElement('button');
+        back.type = 'button';
+        back.textContent = words.back;
+        back.onclick = () => { resume = state.resume; dismiss(); };
+        row.append(back);
+      }
+      sheet.onkeydown = e => e.stopPropagation();
+      sheet.onclick = e => {
+        if (e.target !== sheet) return;
+        const r = sheet.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dismiss();
+      };
+      const restore = () => {
+        if (line.hidden) leaveDailyLink();  
+        resume?.();
+        (resume || line.hidden ? trigger : from).focus({preventScroll:true});
+      };
+      sheet.onclose = () => {
+        sheet.remove();
+        removeEventListener('popstate',dismiss);
+         
+        if (nav.state?.dayHelp) {
+          addEventListener('popstate',restore,{once:true});
+          nav.back();
+        } else restore();
+      };
+       
+      try { nav.pushState({...nav.state,dayHelp:true},''); } catch {}
+      addEventListener('popstate',dismiss);
+      document.body.append(sheet);
+      sheet.showModal();
+      sheet.scrollTop = 0;
+    }
+    help.onclick = () => open(help,status());
+    return (active,won) => {
+      if (!active || won) box?.close();
+      if (!active || !firstDaily() || won) return;
+      const state = status();
+      if (!state.started) open(trigger,state);
+    };
+  }
+
+   
+   
+  let linkedDaily = false, translations;
+  function markLinks() {
+    for (const link of document.querySelectorAll('a[hreflang]')) {
+      if (translations.has(link.pathname)) link.search = linkedDaily ? '?daily' : '';
+    }
+  }
+  function dailyLinks(active) {
+    if (!bar || embed || active === linkedDaily) return;
+    linkedDaily = active;
+    if (!translations) {
+      translations = new Set([...document.querySelectorAll('link[rel="alternate"][hreflang]')].map(link => new URL(link.href).pathname));
+       
+      const lists = new MutationObserver(markLinks);
+      for (const list of document.querySelectorAll('.langs, #languages ul')) lists.observe(list,{ childList:true });
+    }
+    markLinks();
+  }
+
+  function challenge(T, game, status) {
+    const [same, played, won, faster, share, wonIn, moves] = T.challenge || [];
+    const line = document.getElementById('daily-line'), totals = line.querySelector('.totals');
+    const panel = document.getElementById('daily-stats'), button = document.getElementById('share');
+    const date = line.querySelector('.date'), description = line.querySelector('.same');
+    const explain = dayHelp(T,line,status);
+     
+    function fitLine() {
+      const overflows = () => line.scrollWidth > line.clientWidth || line.firstElementChild.scrollWidth > line.firstElementChild.clientWidth;
+      line.classList.remove('compact-counts');
+      date.hidden = description.hidden = false;
+      if (overflows()) date.hidden = true;
+      if (overflows()) {
+        description.hidden = true;
+        date.hidden = false;
+        if (overflows()) date.hidden = true;
+        if (overflows()) line.classList.add('compact-counts');
+      }
+    }
+    if (window.ResizeObserver) new ResizeObserver(fitLine).observe(line);
+    document.fonts.ready.then(fitLine);
+    let version = 0, midnight, displayed;
+    function rollover() {
+      if (line.hidden) return;
+      if (displayed !== dealDate()) return show('');
+       
+      clearTimeout(midnight);
+      midnight = setTimeout(rollover, new Date().setUTCHours(24,0,0,0) - Date.now() + 1);
+    }
+    addEventListener('pageshow',rollover);
+    addEventListener('focus',rollover);
+    addEventListener('visibilitychange',rollover);
+    function show(day, seconds, count) {
+      const current = ++version, win = seconds != null;
+      displayed = day;
+      clearTimeout(midnight);
+       
+      line.hidden = day !== dealDate();
+      if (line.hidden) leaveDailyLink();
+      dailyLinks(!line.hidden);
+      totals.hidden = true;
+      if (panel) panel.hidden = true;
+      if (button) button.hidden = line.hidden || !win;
+      explain(!line.hidden,win);
+      if (line.hidden) {
+         
+         
+        if (win && day) finish(game,day);
+        return;
+      }
+      const d = new Date(day + 'T12:00:00');
+      const short = dateLabel(d,'short',{ month:'2-digit', day:'2-digit' });
+      line.querySelector('.long').textContent = dateLabel(d,'day',{ month:'long', day:'numeric' });
+      line.querySelector('.short').textContent = short;
+      date.hidden = false;
+      if (same) description.textContent = ' · ' + same;
+      displayed = day;
+      rollover();
+      fitLine();
+      if (!game) return;
+      if (win) {
+        finish(game, day);
+        const clock = Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0');
+        const text = T.gameName + ' · ' + T.daily + ' ' + short + ' · ' + wonIn.replace('{}',clock) + (count == null ? '' : ' · ' + label(moves,count));
+        const url = location.origin + location.pathname.replace(/^\/embed\//,'/') + '?daily';
+        shareButton(button,share,T.copied,text,url);
+      }
+      report(game, day, seconds).then(stats => {
+        if (!stats || version !== current) return;
+        const { plays, wins, faster:percent } = stats;
+        const description = summary([played,won],stats);
+        totals.querySelector('.long').textContent = description;
+        totals.querySelector('.short').setAttribute('aria-label',description);
+        totals.title = description;
+        totals.querySelector('.plays').textContent = number(plays);
+        totals.querySelector('.wins').textContent = number(wins);
+        totals.hidden = false;
+        fitLine();
+        if (win) {
+          panel.hidden = false;
+          panel.textContent = description;
+          if (percent !== undefined) {
+            const rank = document.createElement('b');
+             
+            const phrase = lang === 'it' && /^(1|8|11|8[0-9])$/.test(percent) ? faster.replace('del {}', 'dell’{}') : faster;
+            rank.textContent = phrase.replace('{}', (percent/100).toLocaleString(lang,{style:'percent'}));
+            panel.append(rank);
+          }
+        }
+      }).catch(() => {});
+    }
+    return show;
+  }
+   
+   
+  function games(key, T, open) {
+    const read = suffix => { try { return JSON.parse(store.getItem(key + suffix)); } catch {} };
+    const dateOf = s => s?.day || s?.date || '';
+    const valid = s => !!s?.P || Array.isArray(s?.seen);
+    const slots = { regular: read('-regular'), daily: read('-daily') };
+     
+     
+    const changed = new Set();
+    if (persistent) addEventListener('storage', e => {
+      for (const name of ['regular','daily']) {
+        if (e.key === key + '-' + name && still(e.oldValue) !== still(e.newValue)) changed.add(name);
+      }
+    });
+    function parked(name) {
+      if (changed.delete(name)) {
+        memory.delete(key + '-' + name);
+        slots[name] = read('-' + name);
+      }
+      return slots[name];
+    }
+    const saved = read('');
+    const active = saved?.slot==='regular' || saved?.slot==='daily' ? slots[saved.slot] : saved;
+    const slot = date => date ? 'daily' : 'regular';
+    const linked = new URLSearchParams(location.search).has('daily');
+    const formatDate = date => dateLabel(new Date(date + 'T12:00:00'),'numeric');
+    const started = s => valid(s) && !!(s.moves || s.board || Array.isArray(s.seen) && s.seen.includes(2));
+     
+    const older = () => started(parked('daily')) && dateOf(slots.daily) !== dealDate() ? dateOf(slots.daily) : '';
+    function allowToday(next) {
+      const previous = older();
+      if (previous) confirmNew(T, next, T.gameName + ' · ' + formatDate(previous));
+      else next();
+    }
+    let current = dateOf(active);
+    let unparked = valid(active) ? slot(current) : null;
+    const buttons = ['daily-line','again'].map(id => {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'resume-game'; button.hidden = true;
+      document.getElementById(id).after(button);
+      button.onclick = () => open(dateOf(other()));
+      return button;
+    });
+    function other() { return parked(current ? 'regular' : 'daily'); }
+    function select(date) {
+      current = date;
+      const waiting = other(), pausedDate = dateOf(waiting);
+      const label = !pausedDate ? T.resume : pausedDate === dealDate() ? T.resumeDay : T.resume + ' · ' + formatDate(pausedDate);
+      for (const b of buttons) {
+        b.hidden = !valid(waiting);
+        b.textContent = label;
+      }
+      const s = parked(slot(date));
+      if (valid(s) && dateOf(s) === date) return s;
+    }
+    function save(value) {
+      const name = slot(current);
+       
+      if (changed.has(name) && value?.P && value.moves === slots[name]?.moves && value.P === slots[name].P) return;
+      slots[name] = valid(value) ? value : null;
+      changed.delete(name);
+       
+       
+      function write(state) {
+        const json = JSON.stringify(state);
+        if (store.setItem(key + '-' + name, slots[name] ? json : 'null')===false) throw Error('slot not persisted');
+        if (unparked === name) unparked = null;
+         
+         
+         
+        if (unparked) return;
+         
+        seen.delete(key);
+        if (store.setItem(key, state ? json : '')===false && slots[name])
+          store.setItem(key,JSON.stringify({slot:name}));
+      }
+      try { write(value); }
+      catch { if (value?.past) try { write({ ...value, past: [] }); } catch {} }
+    }
+     
+    if (valid(active)) save(active);
+    const initial = linked && !older() ? dealDate() : dateOf(valid(active) ? active : slots.regular || slots.daily);
+     
+    if (linked && older()) setTimeout(() => allowToday(() => open(dealDate())));
+    const status = () => ({
+      started: dateOf(slots.daily) === current && started(slots.daily),
+      resume: started(parked('regular')) ? () => open('') : null
+    });
+    return { select, save, initial, active, allowToday, status, date: () => current, waiting: () => started(other()) };
+  }
+  function confirmNew(T, next, choice = '', stay) {
+    const box = document.createElement('dialog');
+    let sure = false;
+    box.className = 'sure';
+    box.setAttribute('aria-labelledby', 'game-choice game-warning');
+    const title = document.createElement('strong');
+    title.id = 'game-choice'; title.textContent = choice;
+    const warning = document.createElement('p');
+    warning.id = 'game-warning'; warning.textContent = T.sure;
+    const row = document.createElement('div');
+    const keep = document.createElement('button'), go = document.createElement('button');
+    keep.textContent = T.keep; keep.onclick = () => box.close();
+    go.className = 'go'; go.textContent = T.neu;
+    go.onclick = () => { sure = true; box.close(); next(); };
+    row.append(keep, go); box.append(title, warning, row);
+    box.onclick = e => { if (e.target === box) box.close(); };
+    box.onclose = () => { box.remove(); if (!sure) stay?.(); };
+    document.body.append(box);
+    box.showModal();
+    return box;
+  }
+  function daily(T, daysWon, dailyKey, start, game, playing, games) {
+    const show = challenge(T, game, games.status);
+    const $ = id => document.getElementById(id);
+    const cal = $('cal');
+    function askNew(next, choice = '', changingLevel = false) {
+      if (!playing() && !(changingLevel && games.date() && games.waiting())) return next();
+      confirmNew(T, next, choice);
+    }
+    function calendar(off,arrow) {
+      const now = new Date(dealDate() + 'T12:00:00');
+      const persian = lang==='fa' && new Intl.DateTimeFormat('fa',{day:'numeric',numberingSystem:'latn'});
+      const dayNumber = d => persian ? Number(persian.formatToParts(d).find(p=>p.type==='day').value) : d.getDate();
+       
+      const month = delta => {
+        const d = new Date(now), first = () => d.setDate(d.getDate()+1-dayNumber(d));
+        first();
+        for (let i=0; i<Math.abs(delta); i++) { d.setDate(d.getDate()+(delta<0 ? -1 : 32)); first(); }
+        return d;
+      };
+      const m = month(off), cursor = new Date(m), days = [], monday = persian ? 6 : 1;  
+      do {
+        const key = cursor.getFullYear()+'-'+two(cursor.getMonth()+1)+'-'+two(cursor.getDate());
+        days.push(`<button type="button" data-day="${key}"${cursor > now ? ' disabled' : ''}${daysWon[dailyKey(key)] ? ' class="won"' : ''}>${(days.length+1).toLocaleString(lang)}</button>`);
+        cursor.setDate(cursor.getDate()+1);
+      } while (dayNumber(cursor) !== 1);
+      const monthName = delta => dateLabel(month(off+delta),'heading',{month:'long',year:'numeric'});
+      const weekday = i => dates?.narrow[(monday+i)%7] || new Date(2023,0,1+monday+i).toLocaleDateString(lang,{ weekday:'narrow' });
+      cal.setAttribute('aria-label',T.other+' · '+monthName(0));
+      cal.innerHTML = `<h2>${T.other}</h2>${week(T.streak)}<p><button type="button" data-m="${off - 1}" aria-label="${monthName(-1)}">\u2039</button><b>${monthName(0)}</b><button type="button" data-m="${off + 1}" aria-label="${monthName(1)}"${off < 0 ? '' : ' disabled'}>\u203A</button></p><div>${Array.from({ length: 7 }, (_, i) => `<i>${weekday(i)}</i>`).join('')}${'<i></i>'.repeat((m.getDay() + 7 - monday) % 7)}${days.join('')}</div>`;
+      for (const b of cal.querySelectorAll('.won')) b.setAttribute('aria-label',b.textContent+' ✓');
+      if (!cal.open) cal.showModal();
+      else (cal.querySelectorAll('[data-m]:enabled')[arrow] || cal.querySelector('[data-m]:enabled'))?.focus({preventScroll:true});
+    }
+    cal.onclick = (ev) => {
+      if (ev.target === cal) return cal.close();
+      const b = ev.target.closest('button');
+      if (!b) return;
+      if (b.dataset.m) return calendar(Number(b.dataset.m),b.previousElementSibling ? 1 : 0);
+      cal.close();
+      const day = b.dataset.day;
+      askNew(() => start(day), dateLabel(new Date(day + 'T12:00:00'),'long', { dateStyle:'long' }));
+    };
+    const today = () => start(dealDate());
+    $('day').onclick = () => games.date() ? askNew(today, T.daily) : games.allowToday(today);
+    $('other').onclick = () => calendar(0);
+    $('past').onclick = () => calendar(0);
+    return {
+      today, askNew,
+      show(day, seconds, moves) {
+        const won = seconds != null;
+        show(day, seconds, moves);
+        $('day').setAttribute('aria-pressed', !!day);
+        $('other').hidden = !day;
+        $('daily-win').hidden = !(day && won);
+        if (day && won) $('last-week').innerHTML = week(T.streak);
+      }
+    };
+  }
+  const box = document.getElementById('install'), ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  let prompt, last;
+  function offer() {
+    if (!box || !persistent || (!ios && !navigator.userAgentData?.mobile && !matchMedia('(max-width: 760px)').matches) || (!prompt && !ios) || navigator.standalone || matchMedia('(display-mode: standalone)').matches) return;
+    const h = history();
+    if (!(h.count >= 3) || h.offered) return;
+    h.offered = true;
+    try { store.setItem(key,JSON.stringify(h)); } catch { return; }
+    document.querySelector('.desk').after(box);
+    box.hidden = false;
+    const button = box.firstElementChild;
+    button.onclick = () => {
+      if (ios) { const p = document.createElement('span'); p.textContent = button.dataset.help; button.replaceWith(p); }
+      else { box.hidden = true; prompt.prompt(); prompt = null; }
+    };
+    box.lastElementChild.onclick = () => { box.hidden = true; };
+    addEventListener('keydown',(e) => { if (e.key === 'Escape') box.hidden = true; });
+  }
+   
+   
+  const {t:words,worker:engine} = JSON.parse(document.getElementById('cfg')?.textContent || '{}'), button = document.getElementById('endgo');
+  if (button && words?.forTwo) {
+    const link = document.createElement('a'), board = document.getElementById('board');
+    link.className = 'for-two';
+    [link.href, link.textContent] = words.forTwo;
+    const offerMore = new MutationObserver(() => {
+      if (board.dataset.friend === 'end') document.getElementById('friend-actions').append(link);
+      else if (button.textContent === words.again) button.after(link);
+      else link.remove();
+    });
+    offerMore.observe(button, { childList:true });
+    offerMore.observe(board, { attributeFilter:['data-friend'] });
+  }
+  const finder = document.querySelector('.find-games');
+  if (finder && window.history.state?.finder) window.history.back();
+  function recent() {
+    try {
+      const ids = JSON.parse(store.getItem('solicards-recent'));
+      if (Array.isArray(ids)) return ids.slice(0,4);
+    } catch {}
+    return [];
+  }
+  let openGames;
+  async function showGames(keyboard) {
+    if (finder.hasAttribute('aria-busy')) return;
+    if (!openGames) {
+      finder.setAttribute('aria-busy','true');
+      try {
+        openGames = (await import(finder.dataset.finder)).openFinder;
+      } catch {
+         
+        const menu = document.querySelector('.games .solo-menu > button');
+        menu.focus();
+        menu.click();
+        return;
+      } finally {
+        finder.removeAttribute('aria-busy');
+      }
+    }
+    if (!document.querySelector('dialog[open]')) openGames(finder, recent(), keyboard);
+  }
+  if (finder) finder.onclick = e => showGames(!e.detail);
+  if (finder) addEventListener('keydown', e => {
+    if (e.key !== '/' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.isComposing ||
+        e.target.isContentEditable || e.target.closest('input,textarea,select') || document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    showGames(true);
+  });
+   
+  let keyboard = false, watching, restoreFrame;
+  function forgetBoard() {
+    watching?.disconnect();
+    watching = null;
+    cancelAnimationFrame(restoreFrame);
+  }
+  function returnToBoard(board, previous) {
+    forgetBoard();
+    if (!board || !keyboard) return;
+    let restored;
+    const old = previous?.closest('button,[tabindex]');
+    const index = old && [...board.querySelectorAll('.card.mine')].indexOf(old);
+    function restore() {
+      const active = document.activeElement;
+      if (active !== document.body && !board.contains(active)) return forgetBoard();
+      if (board.closest('[inert], [hidden]') || board.classList.contains('finished')) return;
+      const enabled = el => el.matches('button:enabled,[tabindex="0"]:not(:disabled)') &&
+        !el.closest('[hidden],[inert],[aria-hidden=true]') && el.getClientRects().length;
+       
+       
+      if (active !== document.body && enabled(active) &&
+          !(active === restored && active.matches('.card.mine[aria-disabled=true]'))) return;
+      const choices = [...board.querySelectorAll('button:enabled,[tabindex="0"]')].filter(el=>
+        enabled(el) && !el.closest('.tools,.chips,[aria-disabled=true]'));
+      const cards = choices.filter(e=>e.matches('.card.mine'));
+      const same = choices.find(e=>e.id && e.id===old?.id ||
+        ['i','c','side','move','bid'].some(k=>old?.dataset[k]!=null && e.dataset[k]===old.dataset[k]));
+      const next = same || (index>=0 && cards[Math.min(index,cards.length-1)]) || choices[0];
+      restored = next;
+      next?.focus({preventScroll:true});
+    }
+    function queue() {
+      cancelAnimationFrame(restoreFrame);
+      restoreFrame = requestAnimationFrame(restore);
+    }
+    watching = new MutationObserver(queue);
+    watching.observe(board,{subtree:true,childList:true,attributes:true,attributeFilter:['disabled','inert','hidden','tabindex','aria-disabled']});
+    queue();
+  }
+   
+   
+  const walks = e => e.type==='click' || e.key==='Tab' || (e.key==='Enter' || e.key===' ') && e.target.matches?.('button,a,summary,.card,[role="gridcell"]');
+  addEventListener('pointerdown',()=>{keyboard=false;delete document.documentElement.dataset.keys;forgetBoard();},true);
+  function remember(e) {
+    keyboard=true;
+    if (walks(e)) document.documentElement.dataset.keys='';
+    const board=e.target.closest?.('#board.duel');
+    if (board) returnToBoard(board,e.target);
+  }
+  addEventListener('keydown',remember,true);
+  addEventListener('click',e=>{ if (!e.detail && e.isTrusted) remember(e); },true);
+  addEventListener('focusin',e=>{ if (!e.target.closest?.('#board')) forgetBoard(); },true);
+  function liveLine() {
+    const line=document.createElement('span');
+    line.className='spoken-only';
+    line.setAttribute('role','status');
+    line.setAttribute('aria-atomic','true');
+    document.body.append(line);
+    return line;
+  }
+  const speech = document.querySelector('.desk') && liveLine();
+   
+  function watchStatus(board) {
+    const line=liveLine();
+    function sync() {
+      const text=[...board.querySelectorAll('[data-spoken]')].map(e=>[e.dataset.spoken,e.textContent.trim()].filter(Boolean).join(' · ')).filter(Boolean).join(' · ');
+      if (line.textContent!==text) line.textContent=text;
+    }
+    new MutationObserver(sync).observe(board,{childList:true,subtree:true,characterData:true});
+    sync();
+  }
+  function speak(...words) {
+    if (speech) speech.textContent = words.filter(v=>v!=null && v!=='').join(' · ');
+  }
+  function gridKeys(grid,cells,columns) {
+    grid.keyEvents?.abort();
+    grid.keyEvents=new AbortController();
+    const options={signal:grid.keyEvents.signal};
+    cells.forEach((c,i)=>c.tabIndex=i ? -1 : 0);
+    grid.addEventListener('focusin',e=>{
+      if (cells.includes(e.target)) cells.forEach(c=>c.tabIndex=c===e.target ? 0 : -1);
+    },options);
+    grid.addEventListener('keydown',e=>{
+      const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}[e.key];
+      const i=cells.indexOf(e.target), j=i+step;
+      if (!step || i<0 || e.altKey || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      if (Math.abs(step)===1 && Math.floor(i/columns)!==Math.floor(j/columns)) return;
+      cells[j]?.focus();
+    },options);
+  }
+  function hintFocus(el) {
+    if (keyboard && el) el.focus({preventScroll:true});
+  }
+  function gameKey(e,board) {
+    if (e.target.closest?.('header,footer,.text,input,select,textarea,dialog,[contenteditable]') || document.querySelector('dialog[open]')) return false;
+    const r = board.getBoundingClientRect();
+    return r.bottom >= r.height / 2 && r.top <= innerHeight - r.height / 2;
+  }
+  function played() {
+    if (embed) return;
+    const game = finder?.dataset.current;
+    if (game) {
+      const ids = recent();
+      if (ids[0] !== game) try {
+        store.setItem('solicards-recent', JSON.stringify([game,...ids.filter(id => id !== game).slice(0,3)]));
+      } catch {}
+    }
+    const today = date(); if (today === last) return;
+    const h = history(); h.days ||= [];
+    if (!h.days.includes(today)) {
+      h.streak = h.days.includes(date(-1)) ? h.streak + 1 : 1;
+      h.days = [...h.days.slice(-6),today]; h.count = (h.count || 0) + 1;
+      try { store.setItem(key,JSON.stringify(h)); } catch { return; }
+    }
+    last = today; offer();
+  }
+  if (!embed) {
+    addEventListener('beforeinstallprompt',(e) => { e.preventDefault(); prompt = e; offer(); });
+    addEventListener('appinstalled',() => { if (box) box.hidden = true; });
+    if (ios) offer();
+     
+    let worker;
+    try { worker = navigator.serviceWorker; } catch {}
+    if (worker) {
+      const first = !worker.controller;
+      worker.register('/sw.js').then(() => worker.ready).then(async ({active}) => {
+        if (document.readyState !== 'complete') await new Promise((ok) => addEventListener('load',ok,{ once: true }));
+         
+         
+        if (first) {
+          const assets = performance.getEntriesByType('resource').map(r => r.name).filter(url => url.startsWith(location.origin + '/'));
+          if (engine) assets.push(new URL(engine,location.origin).href);
+          active.postMessage({page:location.pathname,assets});
+        } else if (engine && !document.querySelector('link[rel="preload"][href="'+engine+'"]')) await fetch(engine);
+      }).catch(() => {});
+    }
+  }
+   
+   
+  function write(e, text) {
+    const old = e.firstChild; text = String(text);
+    if (globalThis.ownDigits) text = ownDigits(text);  
+    if (old?.nodeType === 3 && !old.nextSibling) { if (old.data !== text) old.data = text; }
+    else if (e.textContent !== text) e.textContent = text;
+  }
+  return { write, dateLabel, get keyboard() { return keyboard; }, returnToBoard, speak, watchStatus, gridKeys, hintFocus, gameKey, store, roomTimeout, newSeatKey, confirmNew, styleRow, height:Phone.height, show:Phone.show, sideways:Phone.sideways, played, week, games, daily, dealDate, dayIndex, challenge, counts, summary, finish, shareButton };
+})();

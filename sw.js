@@ -68,7 +68,7 @@ self.addEventListener('fetch',(e) => {
     catch {
       const hit = await cached();
       if (hit) return hit;
-      if (page && (pathname === '/' || /^\/[a-z]{2}(?:-[a-z]+)?\/$/.test(pathname))) {
+      if (page && (pathname === '/' || /^\/[a-z]{2,3}(?:-[a-z]+)?\/$/.test(pathname))) {
         const keys = await (await caches.open(pages)).keys();
         for (const key of keys.reverse()) {
           const url = new URL(key.url);

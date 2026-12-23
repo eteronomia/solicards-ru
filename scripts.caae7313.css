@@ -1,0 +1,30 @@
+ 
+@font-face { font-family: "Atkinson Next"; font-weight: 200 800; font-display: swap; src: url(/fonts/atkinson-more.woff2) format("woff2"); unicode-range: U+018F, U+0259, U+02BB-02BC; }
+@font-face { font-family: "Libre Caslon Text"; font-weight: 700; font-display: swap; src: url(/fonts/caslon-more.woff2) format("woff2"); unicode-range: U+02BB-02BC; }
+ 
+:root:lang(kk) { --font-body: system-ui, sans-serif; --font-display: "Libre Caslon Text", Georgia, serif; }
+html:lang(kk) :is(.bar, .text, footer, #won, dialog) { --font-display: Georgia, serif; }
+:root:lang(ka) { --font-body: system-ui, sans-serif; --font-display: var(--font-body); }
+:root:lang(bn) { --font-body: "Kohinoor Bangla", "Nirmala UI", "Noto Sans Bengali", sans-serif; --font-display: var(--font-body); }
+:root:lang(fa) { --font-body: Tahoma, Arial, "Geeza Pro", "Noto Sans Arabic", sans-serif; --font-display: var(--font-body); }
+html:is(:lang(bn),:lang(ka),:lang(fa)) :is(h1,h2,h3,p,li):not(:where(.bar h1)) { line-height:1.55; }
+ 
+.bar:where(:lang(bn),:lang(ka),:lang(fa)) h1 { line-height:1.4; }
+ 
+:where(:lang(bn)) .text li::before { content:counter(step,bengali); }
+:where(:lang(fa)) .text li::before { content:counter(step,persian); }
+:where(:lang(bn)) .leaflet .plates.some :is(li,li:has(.plate))::before { content:counter(step,bengali); }
+:where(:lang(fa)) .leaflet .plates.some :is(li,li:has(.plate))::before { content:counter(step,persian); }
+html:is(:lang(kk),:lang(ka),:lang(bn),:lang(fa)) :is(.brand, .face b) { font-family:"Libre Caslon Text",Georgia,serif; }
+ 
+:lang(fa).ludo :is(.seats, .turn), :lang(fa).checkers :is(.players, .message) { direction:rtl; }
+:lang(fa).ludo .turn small svg { margin:0 0 0 5px; }
+ 
+html:lang(fa) .info .chooser label { grid-template-columns:4em minmax(0,1fr); }
+:lang(fa) .sdk-tools #undo svg { scale:-1 1; }
+:lang(fa) .sdk-tools #redo svg { scale:none; }
+ 
+.durak:not(.lastPlay) .tag.trump {
+  max-width:var(--cw); white-space:normal; text-align:center;
+  padding-inline:4px; top:calc(var(--ch) * .4) !important;
+}
