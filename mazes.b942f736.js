@@ -1,0 +1,417 @@
+ 
+ 
+const Mazes = (() => {
+  const valid = id => Number.isInteger(id) && id > 0 && id <= 20000000;
+  const number = (seed, shape, level) => seed % 1000000 * 20 + shape * 4 + level + 1;
+  function daily(day, level) {
+    const seed = Math.floor(Date.parse(day)/86400000) + 500000;
+    return number(seed, seed % 5, level);
+  }
+  function inside(shape,x,y) {
+    switch (shape) {
+      case 1: return x*x+y*y <= 1;
+      case 2: return y >= Math.abs(x)-1 && (y < 0 || Math.abs(x)<.84) ||
+        x>.48 && x<.8 && y>-.83 && y<0;
+      case 3: return x*x+y*y+1.12*Math.abs(x+y) < 1.62 && Math.abs(x-y)<1.86;
+      case 4: return (x*x + ((y-.2)/.8)**2 <= 1) ||
+        (Math.abs(x)<.9 && Math.abs(x) > -y-.2 && y<0);
+      default: return true;
+    }
+  }
+  function layout(shape,level) {
+    const n = [7,11,15,19][level] + [0,1,2,level>=2?3:2,2][shape];
+    const cells = [], around = [];
+    for (let i=0;i<n*n;i++) {
+      if (!inside(shape,(i%n+.5)*2/n-1,(Math.floor(i/n)+.5)*2/n-1)) continue;
+      cells.push(i);
+      around[i] = [];
+    }
+    for (const i of cells) {
+      for (const j of [i-n,i+n,i-1,i+1]) {
+        if (around[j] && Math.abs(i%n-j%n)<=1) around[i].push(j);
+      }
+    }
+    const start = shape===1 || shape===4 ? Math.floor(n/2)*n :
+      shape===3 ? cells.at(-1) : cells[0];
+    const goal = shape===1 || shape===4 ? start+n-1 :
+      shape===3 ? cells[0] : cells.at(-1);
+    return {shape,level,n,cells,around,start,goal};
+  }
+  function measure({cells,start,goal},links) {
+    const parent=[], depth=[], queue=[start];
+    parent[start]=start;
+    for (const i of queue) for (const j of links[i]) {
+      if (parent[j]!==undefined) continue;
+      parent[j]=i;
+      queue.push(j);
+    }
+    if (queue.length!==cells.length) throw Error('Disconnected maze');
+    const route=[];
+    for (let i=goal;;i=parent[i]) {
+      route.push(i);
+      depth[i]=0;
+      if (i===start) break;
+    }
+    let ends=0, sum=0, deepest=0;
+    for (const i of queue) {
+      if (depth[i]===0) continue;
+      depth[i]=depth[parent[i]]+1;
+      if (links[i].length===1) {
+        ends++;
+        sum+=depth[i];
+        deepest=Math.max(deepest,depth[i]);
+      }
+    }
+     
+    const length=route.length-1, mean=sum/ends;
+    return {route:route.reverse(), length, ends, deepest, mean, difficulty:length+ends+mean*2};
+  }
+  function make(id) {
+    if (!valid(id)) throw RangeError('Maze number');
+    const level=(id-1)%4, shape=Math.floor((id-1)%20/4);
+    const grid=layout(shape,level), {start,around}=grid;
+    let state=id;
+    function pick(n) {
+      state=(Math.imul(state,1664525)+1013904223)>>>0;
+      return Math.floor(state*n/4294967296);
+    }
+     
+     
+    let best, error=Infinity;
+    for (let attempt=0;attempt<180;attempt++) {
+      const links=[], active=[start];
+      links[start]=[];
+      const bias=pick(6)+4;
+      while (active.length) {
+        const k=pick(10)<bias ? active.length-1 : pick(active.length);
+        const i=active[k], free=around[i].filter(j=>!links[j]);
+        if (!free.length) {
+          active[k]=active.at(-1);
+          active.pop();
+          continue;
+        }
+        const j=free[pick(free.length)];
+        links[i].push(j);
+        links[j]=[i];
+        active.push(j);
+      }
+      const m=measure(grid,links);
+      if (!m.ends) continue;
+      const distance=Math.abs(m.difficulty-(36+43*level));
+      const steps=Math.abs(m.length-(16+23*level));
+      const diff=Math.max(distance,steps*1.35);
+      if (diff<error) {
+        best={...grid,...m,id,links};
+        error=diff;
+        if (error<=8 || attempt>=24 && error<=12) break;
+      }
+    }
+    return best;
+  }
+  function step(board,path,next) {
+    const current=path.at(-1);
+    if (current===board.goal || !board.links[current].includes(next)) return false;
+    if (next===path.at(-2)) path.pop();
+    else path.push(next);
+    return true;
+  }
+  function restore(board,path) {
+    return Array.isArray(path) && path.length<=board.cells.length && path[0]===board.start &&
+      new Set(path).size===path.length && path.every((i,k)=>!k || board.links[path[k-1]].includes(i))
+      ? path.slice() : [board.start];
+  }
+  return {make,valid,number,daily,step,restore};
+})();
+if (typeof module!=='undefined') module.exports=Mazes;
+ 
+const MazeArt = (() => {
+  const centre = (n,i) => [i%n+.5,Math.floor(i/n)+.5];
+  const line = (b,path) => 'M'+path.map(i=>centre(b.n,i)).join('L');
+  const box = b => [-.85,-.85,b.n+1.7,b.n+1.7].join(' ');
+  function plate(b,path=[b.start],show=false) {
+    const {n,shape,start,goal,links}=b;
+    const ink='#392c1c', paper='#fff6df', edge='#996e37';
+    const width=Math.max(.098,n*.008);
+    const exists=(x,y)=>x>=0 && x<n && !!links[x+y*n];
+    function vertex(x,y) {
+       
+       
+      const adjacent=[[-1,-1],[0,-1],[0,0],[-1,0]];
+      const mask=adjacent.map(([i,j])=>exists(x+i,y+j));
+      const count=mask.filter(Boolean).length;
+      if (shape && count!==4) {
+        if (shape===1) {
+          const u=x-n/2,v=y-n/2, d=Math.hypot(u,v);
+          const f=(n/2+.24-d)/d;
+          x+=f*u; y+=f*v;
+        } else if (count!==2 && !(shape===2 && (y>=n/2 || x>n*.68))) {
+          const [i,j]=adjacent[mask.indexOf(count===1)];
+          const end=[start,goal].some(id=>Math.abs(id%n+.5-x)<1 && Math.abs(Math.floor(id/n)+.5-y)<1);
+          const cut=end ? .1 : .49;
+          x+=(i+.5)*cut; y+=(j+.5)*cut;
+        }
+      }
+      return [Number(x.toFixed(3)),Number(y.toFixed(3))];
+    }
+    let rim='', walls='';
+    for (const i of b.cells) {
+      const x=i%n,y=Math.floor(i/n);
+      const points=[[x,y],[x+1,y],[x+1,y+1],[x,y+1]].map(p=>vertex(...p));
+      const adjacent=[i-n,i+1,i+n,i-1];
+      adjacent.forEach((j,k)=>{
+        const d='M'+points[k]+'L'+points[(k+1)%4];
+        if (!b.around[i].includes(j)) rim+=d;
+        else if (i<j && !links[i].includes(j)) walls+=d;
+      });
+    }
+    if (shape===1) {
+      const r=n/2+.24;
+      rim=`M-.24 ${n/2}a${r} ${r} 0 1 1 ${r*2} 0a${r} ${r} 0 1 1 -${r*2} 0Z`;
+    }
+    const [sx,sy]=centre(n,start), [gx,gy]=centre(n,goal);
+    const scale=(n+1.7)/100;
+    const star=Array.from({length:10},(_,i)=>{
+      const angle=Math.PI*i/5, r=i%2 ? .18 : .36;
+      return [r*Math.sin(angle),-r*Math.cos(angle)];
+    }).join(' ');
+    const corners=[0,90,180,270].map(a=>`<path transform="rotate(${a} 50 50)" d="M2 9V2H9M2 6Q6 6 6 2M2 4Q4 4 4 2M2.8 2.8l.6.6"/>`).join('');
+    const base=shape===3 ? b.cells.find(i=>Math.floor(i/n)===Math.floor(start/n)) : 0;
+    const ornament=shape===3 ? `<path d="M${base%n+.43} ${Math.floor(base/n)+.95}q-.34 .57 -.96 .58" stroke-width=".16"/>` :
+      shape===4 ? [0,1].map(side=>`<path transform="translate(${side*n} ${n*.57}) scale(${side?-1:1} 1)" d="M-.15 0l-.48 -.17M-.15 .18h-.51M-.14 .36l-.47 .19" stroke-width=".055"/>`).join('') : '';
+    return `<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <g transform="translate(-.85 -.85) scale(${scale})" stroke="${edge}" stroke-width=".22">
+        <rect width="100" height="100" fill="${paper}" stroke="none"/>
+        <rect x="1" y="1" width="98" height="98"/>${corners}
+      </g>
+      <g stroke="${ink}">${ornament}
+        <path d="${rim+walls}" stroke="#967046" stroke-width="${width*.52}" transform="translate(${width} ${width})"/>
+        <path d="${rim}" stroke-width="${width*1.65}"/>
+        <path d="${walls}" stroke-width="${width}"/>
+      </g>
+      <path data-answer="" d="${show?line(b,b.route):''}" stroke="#ab3b22" stroke-width=".24" stroke-dasharray=".1 .28"/>
+      <path data-trail="" d="${line(b,path)}" stroke="${path.at(-1)===goal?'#00834d':'#126295'}" stroke-width=".27"/>
+      <circle cx="${sx}" cy="${sy}" r=".24" stroke="#126295" stroke-width=".09"/>
+      <circle data-tip="" cx="${centre(n,path.at(-1))[0]}" cy="${centre(n,path.at(-1))[1]}" r="${path.at(-1)===goal?0:.32}" fill="#126295" stroke="${paper}" stroke-width=".045"/>
+      <polygon transform="translate(${gx} ${gy})" points="${star}" fill="#ba391f" stroke="#822912" stroke-width=".045"/>
+    </g>`;
+  }
+  function svg(b,path,show) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box(b)}">${plate(b,path,show)}</svg>`;
+  }
+  return {centre,line,box,plate,svg};
+})();
+if (typeof module!=='undefined') module.exports=MazeArt;
+(() => {
+  const M=Mazes, A=MazeArt, $=id=>document.getElementById(id);
+  const t=JSON.parse($('cfg').textContent), svg=$('maze'), key='solicards-mazes-v1';
+  const options=new URLSearchParams(location.search);
+  const book=read();
+  let b, path, day, slot, answer, drag, unlock=0, batch=1;
+  function read() {
+    try {
+      const data=JSON.parse(Soli.store.getItem(key));
+      if (data && typeof data==='object' && !Array.isArray(data)) {
+        for (const k of Object.keys(data)) {
+          if (k==='active' || k==='previous') continue;
+          if (!/^(regular|board|daily[0-3])$/.test(k) || !M.valid(data[k]?.id) ||
+              !Array.isArray(data[k].path)) delete data[k];
+        }
+        return data;
+      }
+    } catch {}
+    return {};
+  }
+  const done=()=>path.at(-1)===b.goal;
+  const dailyLine=Soli.challenge(t,null,()=>({
+    started:path.length>1, resume:book[previous()]?.path?.length>1 ? regular : null
+  }));
+  function save() {
+    book[slot]={id:b.id,path};
+    book.active=slot;
+    if (!day) book.previous=slot;
+    Soli.store.setItem(key,JSON.stringify(book));
+  }
+  function display(id,which,date='',fresh=false) {
+    b=M.make(id);
+    slot=which;
+    day=date;
+    path=!fresh && book[slot]?.id===id ? M.restore(b,book[slot].path) : [b.start];
+    drag=null;
+    answer=false;
+    unlock=0;
+    batch=1;
+    svg.setAttribute('viewBox',A.box(b));
+    svg.innerHTML=A.plate(b,path);
+    $('opt').value=b.level;
+    $('outline').value=b.shape;
+    $('outline').disabled=!!day;
+    $('day').setAttribute('aria-pressed',String(!!day));
+    Soli.write($('mz-number').firstElementChild,'№ '+id);
+    $('mz-number').setAttribute('aria-label',t.puzzle+' '+id+' · '+t.share);
+    $('mz-answer').textContent=t.solution;
+    $('mz-answer').setAttribute('aria-pressed','false');
+    $('mz-pages').replaceChildren();
+    render();
+    save();
+    dailyLine(day,done()?0:null);
+    const url=new URL(location.href);
+    url.searchParams.delete('maze');
+    url.searchParams.delete('daily');
+    if (slot==='board') url.searchParams.set('maze',id);
+    if (day) url.searchParams.set('daily',b.level);
+    try { history.replaceState(history.state,'',url); } catch {}
+  }
+  function random(shape,level) {
+    const seed=Math.floor(Math.random()*999999);
+    const id=M.number(seed,shape,level);
+    return id===b?.id ? M.number(seed+1,shape,level) : id;
+  }
+  function previous() {
+    return book.previous==='board' ? 'board' : 'regular';
+  }
+  function regular() {
+    const target=previous(), id=book[target]?.id;
+    if (M.valid(id)) display(id,target);
+    else display(random(0,1),'regular');
+  }
+  function today(level) {
+    const date=Soli.dealDate();
+    display(M.daily(date,level),'daily'+level,date);
+  }
+  function ask(next,choice,target) {
+    if (performance.now()<unlock) return;
+    const old=book[target];
+    const pending=target===slot ? path.length>1 && !done() :
+      old?.path?.length>1 && M.valid(old.id) && old.path.at(-1)!==M.make(old.id).goal;
+    if (pending) Soli.confirmNew(t,next,choice);
+    else next();
+  }
+  function start(shape,level) {
+    $('opt').value=b.level;
+    $('outline').value=b.shape;
+    const target=previous();
+    ask(()=>display(random(shape,level),target,'',true),t.shapes[shape]+' · '+t.sizes[level],target);
+  }
+  $('new').onclick=$('again').onclick=()=>start(b.shape,b.level);
+  $('outline').onchange=e=>start(+e.target.value,b.level);
+  $('opt').onchange=e=>day ? today(+e.target.value) : start(b.shape,+e.target.value);
+  $('day').onclick=()=>day && day===Soli.dealDate() ? regular() : today(b.level);
+
+  function render() {
+    const win=done(), [x,y]=A.centre(b.n,path.at(-1));
+    const trail=svg.querySelector('[data-trail]'), tip=svg.querySelector('[data-tip]');
+    trail.setAttribute('d',A.line(b,path));
+    trail.setAttribute('stroke',win?'#00834d':'#126295');
+    tip.setAttribute('cx',x);
+    tip.setAttribute('cy',y);
+    tip.setAttribute('r',win?0:.32);
+    svg.querySelector('[data-answer]').setAttribute('d',answer && !win ? A.line(b,b.route) : '');
+    $('undo').disabled=path.length===1;
+    $('mz-tools').hidden=win;
+    $('mz-finish').hidden=!win;
+    $('mz-finish').firstElementChild.textContent=win?t.won:'';
+  }
+  function advance(next) {
+    if (!M.step(b,path,next)) return false;
+    Soli.played();
+    render();
+    save();
+    if (done()) {
+      drag=null;
+      unlock=performance.now()+350;
+      if (day) Soli.finish('mazes',day);
+    }
+    return true;
+  }
+  $('undo').onclick=()=>advance(path.at(-2));
+  $('mz-answer').onclick=()=>{
+    answer=!answer;
+    $('mz-answer').setAttribute('aria-pressed',String(answer));
+    $('mz-answer').textContent=answer?t.hide:t.solution;
+    render();
+  };
+  document.addEventListener('keydown',e=>{
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('select,input,dialog') ||
+        document.querySelector('dialog[open]') || done()) return;
+    const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-b.n,ArrowDown:b.n}[e.key];
+    if (!delta && e.key!=='Backspace') return;
+    e.preventDefault();
+    advance(delta ? path.at(-1)+delta : path.at(-2));
+  });
+
+  function point(e) {
+    const r=svg.getBoundingClientRect(), scale=(b.n+1.7)/r.width;
+    return [(e.clientX-r.left)*scale-.85,(e.clientY-r.top)*scale-.85];
+  }
+  function follow(x,y) {
+    const [u,v]=A.centre(b.n,path.at(-1)), dx=x-u, dy=y-v;
+    if (Math.max(Math.abs(dx),Math.abs(dy))>1.5) return;
+    if (Math.abs(dx)>.55 && Math.abs(dy)<.56) advance(path.at(-1)+Math.sign(dx));
+    else if (Math.abs(dy)>.55 && Math.abs(dx)<.56) advance(path.at(-1)+Math.sign(dy)*b.n);
+  }
+  svg.onpointerdown=e=>{
+    if (done() || !e.isPrimary || e.button!==0) return;
+    svg.setPointerCapture(e.pointerId);
+    svg.focus({preventScroll:true});
+    const [x,y]=point(e);
+    drag={id:e.pointerId,x,y};
+    follow(x,y);
+  };
+  svg.onpointermove=e=>{
+    if (drag?.id!==e.pointerId) return;
+    const [x,y]=point(e), dx=x-drag.x, dy=y-drag.y;
+     
+    const steps=Math.min(150,Math.ceil(Math.hypot(dx,dy)*4));
+    for (let k=1;drag && k<=steps;k++) follow(drag.x+dx*k/steps,drag.y+dy*k/steps);
+    if (drag) Object.assign(drag,{x,y});
+  };
+  svg.onlostpointercapture=svg.onpointercancel=svg.onpointerup=e=>{
+    if (drag?.id===e.pointerId) drag=null;
+  };
+
+  $('mz-number').onclick=()=>{
+    $('mz-id').value=b.id;
+    $('mz-info').querySelectorAll('dd').forEach((el,i)=>Soli.write(el,String([b.length,b.ends,b.deepest][i])));
+    const url=location.origin+location.pathname.replace(/^\/embed\//,'/')+'?maze='+b.id;
+    Soli.shareButton($('mz-share'),t.share,t.copied,t.gameName+' № '+b.id,url);
+    $('mz-info').showModal();
+  };
+  $('mz-load').onsubmit=e=>{
+    e.preventDefault();
+    const id=Number($('mz-id').value);
+    if (!M.valid(id)) return;
+    $('mz-info').close();
+    ask(()=>display(id,'board','',true),t.puzzle+' '+id,'board');
+  };
+  $('mz-print').onclick=()=>$('mz-sheet').showModal();
+  function sheets() {
+    if ($('mz-pages').childElementCount) return;
+    const puzzles=Array.from({length:batch},(_,i)=>i ? M.make(M.number(Math.floor((b.id-1)/20)+i,b.shape,b.level)) : b);
+    for (const answers of [false,true]) {
+      const page=document.createElement('section');
+      page.dataset.batch=batch;
+      const title=document.createElement('h2');
+      title.textContent=(answers?t.answers:t.gameName)+' · '+t.sizes[b.level];
+      page.append(title);
+      for (const puzzle of puzzles) {
+        const fig=document.createElement('figure');
+        fig.innerHTML=A.svg(puzzle,answers?puzzle.route:undefined)+'<figcaption>№ '+puzzle.id+'</figcaption>';
+        page.append(fig);
+      }
+      $('mz-pages').append(page);
+    }
+  }
+  addEventListener('beforeprint',sheets);
+  $('mz-sheet').querySelectorAll('[data-count]').forEach(button=>button.onclick=()=>{
+    batch=+button.dataset.count;
+    $('mz-sheet').close();
+    $('mz-pages').replaceChildren();
+    sheets();
+    window.print();
+  });
+  const shared=Number(options.get('maze')), level=options.get('daily');
+  if (M.valid(shared)) display(shared,'board');
+  else if (level!==null) today(/^[0-3]$/.test(level)?+level:1);
+  else if (typeof book.active==='string' && /^daily[0-3]$/.test(book.active)) today(+book.active.at(-1));
+  else regular();
+})();

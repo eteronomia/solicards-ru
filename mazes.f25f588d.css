@@ -1,0 +1,66 @@
+.mazes .desk { width:min(100%,960px); }
+.mazes .felt { padding:15px; color:var(--color-paper); }
+.mazes .bar select { height:46px; }
+.mazes #day[aria-pressed=true] { background:#23533d; color:white; }
+#maze {
+  display:block; width:min(100%,clamp(300px,100svh - 276px,640px)); aspect-ratio:1;
+  margin:auto; touch-action:none; user-select:none; -webkit-user-select:none;
+  box-shadow:0 3px 8px #08271fa6; background:#fff6df; cursor:crosshair;
+}
+:root:not([data-keys]) #maze:focus { outline:none; }
+#maze:focus-visible { outline:3px solid #ffd779; outline-offset:3px; }
+.mz-below,.mz-below > div { display:flex; align-items:center; justify-content:center; gap:9px; }
+.mz-below { margin-top:12px; }
+.mz-below [hidden],#mz-pages { display:none; }
+.mz-below button { min-height:42px; white-space:normal; line-height:1.12; padding:5px 13px; }
+.mz-below button:not(#again) { color:inherit; border-color:#fff4d699; background:#092f2355; }
+.mz-below button:hover:not(#again,:disabled),.mz-below #mz-answer[aria-pressed=true] { background:#ffffff22; }
+.mz-below #undo { display:grid; place-items:center; min-width:42px; padding:5px; }
+.mz-below #undo svg { width:21px; height:21px; stroke:currentColor; fill:none; stroke-width:1.8; }
+.mz-below #mz-number svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.9; }
+.mz-below #mz-number { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-width:calc(12ch + 30px); white-space:nowrap; font-variant-numeric:tabular-nums; }
+#mz-finish { font:700 20px/1.2 var(--font-display); text-align:center; }
+.mz-box { max-width:min(94vw,410px); color:var(--color-ink); background:var(--color-paper); text-align:center; border:0; border-radius:14px; padding:20px; }
+.mz-box::backdrop { background:#00191199; }
+.mz-box form[method] { float:right; }
+.mz-box form[method] button { padding:0 10px; }
+.mz-box .sign { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; }
+.mz-box h2,.mz-box label { display:block; margin:9px 45px 24px 0; font:700 21px/1.3 var(--font-display); }
+.mz-box p { margin:16px 0 0; }
+.mz-box dl div { display:flex; justify-content:space-between; gap:15px; text-align:start; }
+.mz-box dd { margin:0; font-weight:700; }
+#mz-id { width:8em; max-width:52%; height:46px; font:inherit; border:1px solid; border-radius:6px; padding:6px; }
+@media (max-width:760px) {
+  .mazes .felt { padding:9px 7px; }
+  .mazes .bar select { min-width:58px; height:40px; }
+  #maze { width:min(100%,max(260px,100svh - 306px)); }
+  #daily-line:not([hidden]) + .mz-play #maze { width:min(100%,max(240px,100svh - 334px)); }
+  .mz-below,.mz-below > div { gap:5px; }
+  .mz-below { margin-top:7px; flex-wrap:wrap; }
+  .mz-below button { min-height:40px; font-size:14px; padding:4px 7px; }
+  .mz-below #mz-number { min-width:calc(11ch + 28px); }
+  #mz-finish { width:100%; font-size:16px; }
+}
+@media (orientation:landscape) and (max-height:500px) {
+  .mz-play { display:flex; align-items:center; justify-content:center; gap:12px; }
+  .mz-below { flex-direction:column; margin-top:0; }
+  #maze,#daily-line:not([hidden]) + .mz-play #maze { width:min(51vw,100svh - 66px); margin:0; }
+  .mz-below button { font-size:14px; padding:4px 6px; }
+  #mz-finish { flex-direction:column; }
+}
+@page { size:portrait; margin:10mm; }
+@media print {
+  html,body.mazes { background:white; color:black; margin:0; padding:0; }
+  .mazes > :not(main),.mazes main > :not(#mz-pages) { display:none !important; }
+  #mz-pages { display:block; }
+  #mz-pages section { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3mm; }
+  #mz-pages section + section { break-before:page; }
+  #mz-pages h2 { grid-column:1/-1; margin:0 0 2mm; text-align:center; font:700 16pt/1.2 var(--font-display); }
+  #mz-pages figure { margin:0; text-align:center; break-inside:avoid; font:12pt/1.2 var(--font-body); }
+  #mz-pages svg { display:block; margin:auto; width:100%; height:90mm; }
+  #mz-pages [data-batch="6"] svg { height:69mm; }
+  #mz-pages [data-batch="1"] figure { grid-column:1/-1; }
+  #mz-pages [data-batch="1"] svg { height:186mm; }
+  #mz-pages rect[fill] { fill:white; }
+  #mz-pages [data-trail] { stroke:black; }
+}

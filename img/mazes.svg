@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.85 -0.85 8.7 8.7"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <g transform="translate(-.85 -.85) scale(0.087)" stroke="#996e37" stroke-width=".22">
+        <rect width="100" height="100" fill="#fff6df" stroke="none"/>
+        <rect x="1" y="1" width="98" height="98"/><path transform="rotate(0 50 50)" d="M2 9V2H9M2 6Q6 6 6 2M2 4Q4 4 4 2M2.8 2.8l.6.6"/><path transform="rotate(90 50 50)" d="M2 9V2H9M2 6Q6 6 6 2M2 4Q4 4 4 2M2.8 2.8l.6.6"/><path transform="rotate(180 50 50)" d="M2 9V2H9M2 6Q6 6 6 2M2 4Q4 4 4 2M2.8 2.8l.6.6"/><path transform="rotate(270 50 50)" d="M2 9V2H9M2 6Q6 6 6 2M2 4Q4 4 4 2M2.8 2.8l.6.6"/>
+      </g>
+      <g stroke="#392c1c">
+        <path d="M0,0L1,0M0,1L0,0M1,0L2,0M2,0L3,0M3,0L4,0M4,0L5,0M5,0L6,0M6,0L7,0M7,0L7,1M0,2L0,1M7,1L7,2M0,3L0,2M7,2L7,3M0,4L0,3M7,3L7,4M0,5L0,4M7,4L7,5M0,6L0,5M7,5L7,6M1,7L0,7M0,7L0,6M2,7L1,7M3,7L2,7M4,7L3,7M5,7L4,7M6,7L5,7M7,6L7,7M7,7L6,7M1,0L1,1M2,1L1,1M4,0L4,1M4,1L3,1M5,1L4,1M6,0L6,1M1,2L0,2M2,2L1,2M3,2L2,2M5,1L5,2M6,2L5,2M2,2L2,3M3,2L3,3M4,2L4,3M4,3L3,3M5,2L5,3M7,3L6,3M1,3L1,4M2,4L1,4M4,3L4,4M4,4L3,4M5,3L5,4M1,5L0,5M2,4L2,5M2,5L1,5M3,5L2,5M4,5L3,5M5,5L4,5M6,4L6,5M6,5L5,5M1,6L0,6M3,6L2,6M4,6L3,6M6,5L6,6M6,6L5,6M3,6L3,7" stroke="#967046" stroke-width="0.050960000000000005" transform="translate(0.098 0.098)"/>
+        <path d="M0,0L1,0M0,1L0,0M1,0L2,0M2,0L3,0M3,0L4,0M4,0L5,0M5,0L6,0M6,0L7,0M7,0L7,1M0,2L0,1M7,1L7,2M0,3L0,2M7,2L7,3M0,4L0,3M7,3L7,4M0,5L0,4M7,4L7,5M0,6L0,5M7,5L7,6M1,7L0,7M0,7L0,6M2,7L1,7M3,7L2,7M4,7L3,7M5,7L4,7M6,7L5,7M7,6L7,7M7,7L6,7" stroke-width="0.1617"/>
+        <path d="M1,0L1,1M2,1L1,1M4,0L4,1M4,1L3,1M5,1L4,1M6,0L6,1M1,2L0,2M2,2L1,2M3,2L2,2M5,1L5,2M6,2L5,2M2,2L2,3M3,2L3,3M4,2L4,3M4,3L3,3M5,2L5,3M7,3L6,3M1,3L1,4M2,4L1,4M4,3L4,4M4,4L3,4M5,3L5,4M1,5L0,5M2,4L2,5M2,5L1,5M3,5L2,5M4,5L3,5M5,5L4,5M6,4L6,5M6,5L5,5M1,6L0,6M3,6L2,6M4,6L3,6M6,5L6,6M6,6L5,6M3,6L3,7" stroke-width="0.098"/>
+      </g>
+      <path data-answer="" d="" stroke="#ab3b22" stroke-width=".24" stroke-dasharray=".1 .28"/>
+      <path data-trail="" d="M0.5,0.5L0.5,1.5L1.5,1.5L2.5,1.5L3.5,1.5L4.5,1.5" stroke="#126295" stroke-width=".27"/>
+      <circle cx="0.5" cy="0.5" r=".24" stroke="#126295" stroke-width=".09"/>
+      <circle data-tip="" cx="4.5" cy="1.5" r="0.32" fill="#126295" stroke="#fff6df" stroke-width=".045"/>
+      <polygon transform="translate(6.5 6.5)" points="0,-0.36 0.10580134541264516,-0.14562305898749053 0.34238034586625526,-0.11124611797498107 0.17119017293312766,0.055623058987490516 0.21160269082529037,0.291246117974981 2.2043642384652358e-17,0.18 -0.2116026908252903,0.29124611797498107 -0.17119017293312763,0.05562305898749056 -0.3423803458662553,-0.111246117974981 -0.1058013454126452,-0.1456230589874905" fill="#ba391f" stroke="#822912" stroke-width=".045"/>
+    </g></svg>
