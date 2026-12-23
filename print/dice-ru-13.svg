@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ru" width="181mm" height="249mm" viewBox="-.5 0 181 249" font-family="sans-serif" font-size="3.35" fill="#192d24">
+      <title>Бланки для записи очков</title>
+      <style>@page { margin: 12mm; } @media print { svg { display: block; margin-inline: auto; } }</style>
+      <text x="90" y="5" font-size="4.3" font-weight="bold" text-anchor="middle">Бланки для записи очков · 13</text>
+      <g transform="translate(0 8)">
+      
+          <path d="M0 8H180" stroke="#51645c" stroke-width=".35"/>
+          <g transform="translate(5 11.3125)">
+    <rect x="-2.1" y="-2.1" width="4.2" height="4.2" rx=".7" fill="white" stroke="#25483c" stroke-width=".25"/>
+    <circle cx="0" cy="0" r=".43"/></g>
+          <text x="9" y="12.4625" direction="ltr" font-weight="normal">1</text>
+          <path d="M0 14.625H180" stroke="#51645c" stroke-width=".17"/>
+          <g transform="translate(5 17.9375)">
+    <rect x="-2.1" y="-2.1" width="4.2" height="4.2" rx=".7" fill="white" stroke="#25483c" stroke-width=".25"/>
+    <circle cx="-1.2" cy="-1.2" r=".43"/><circle cx="1.2" cy="1.2" r=".43"/></g>
+          <text x="9" y="19.0875" direction="ltr" font-weight="normal">2</text>
+          <path d="M0 21.25H180" stroke="#51645c" stroke-width=".17"/>
+          <g transform="translate(5 24.5625)">
+    <rect x="-2.1" y="-2.1" width="4.2" height="4.2" rx=".7" fill="white" stroke="#25483c" stroke-width=".25"/>
+    <circle cx="-1.2" cy="-1.2" r=".43"/><circle cx="0" cy="0" r=".43"/><circle cx="1.2" cy="1.2" r=".43"/></g>
+          <text x="9" y="25.7125" direction="ltr" font-weight="normal">3</text>
+          <path d="M0 27.875H180" stroke="#51645c" stroke-width=".17"/>
+          <g transform="translate(5 31.1875)">
+    <rect x="-2.1" y="-2.1" width="4.2" height="4.2" rx=".7" fill="white" stroke="#25483c" stroke-width=".25"/>
+    <circle cx="-1.2" cy="-1.2" r=".43"/><circle cx="1.2" cy="-1.2" r=".43"/><circle cx="-1.2" cy="1.2" r=".43"/><circle cx="1.2" cy="1.2" r=".43"/></g>
+          <text x="9" y="32.3375" direction="ltr" font-weight="normal">4</text>
+          <path d="M0 34.5H180" stroke="#51645c" stroke-width=".17"/>
+          <g transform="translate(5 37.8125)">
+    <rect x="-2.1" y="-2.1" width="4.2" height="4.2" rx=".7" fill="white" stroke="#25483c" stroke-width=".25"/>
+    <circle cx="-1.2" cy="-1.2" r=".43"/><circle cx="1.2" cy="-1.2" r=".43"/><circle cx="0" cy="0" r=".43"/><circle cx="-1.2" cy="1.2" r=".43"/><circle cx="1.2" cy="1.2" r=".43"/></g>
+          <text x="9" y="38.9625" direction="ltr" font-weight="normal">5</text>
+          <path d="M0 41.125H180" stroke="#51645c" stroke-width=".17"/>
+          <g transform="translate(5 44.4375)">
+    <rect x="-2.1" y="-2.1" width="4.2" height="4.2" rx=".7" fill="white" stroke="#25483c" stroke-width=".25"/>
+    <circle cx="-1.2" cy="-1.2" r=".43"/><circle cx="1.2" cy="-1.2" r=".43"/><circle cx="-1.2" cy="0" r=".43"/><circle cx="1.2" cy="0" r=".43"/><circle cx="-1.2" cy="1.2" r=".43"/><circle cx="1.2" cy="1.2" r=".43"/></g>
+          <text x="9" y="45.5875" direction="ltr" font-weight="normal">6</text><rect x="0" y="47.75" width="48" height="6.625" fill="#e1e8e4"/>
+          <path d="M0 47.75H180" stroke="#51645c" stroke-width=".35"/>
+          
+          <text x="3" y="52.2125" direction="ltr" font-weight="bold">Σ / 63</text><rect x="0" y="54.375" width="48" height="6.625" fill="#e1e8e4"/>
+          <path d="M0 54.375H180" stroke="#51645c" stroke-width=".35"/>
+          
+          <text x="3" y="58.8375" direction="ltr" font-weight="bold">Бонус</text>
+          <path d="M0 61H180" stroke="#51645c" stroke-width=".17"/>
+          
+          <text x="3" y="65.4625" direction="ltr" font-weight="normal">Тройка</text>
+          <path d="M0 67.625H180" stroke="#51645c" stroke-width=".17"/>
+          
+          <text x="3" y="72.0875" direction="ltr" font-weight="normal">Каре</text>
+          <path d="M0 74.25H180" stroke="#51645c" stroke-width=".17"/>
+          
+          <text x="3" y="78.7125" direction="ltr" font-weight="normal">Фулл-хаус</text>
+          <path d="M0 80.875H180" stroke="#51645c" stroke-width=".17"/>
+          
+          <text x="3" y="85.3375" direction="ltr" font-weight="normal">Малый стрит</text>
+          <path d="M0 87.5H180" stroke="#51645c" stroke-width=".17"/>
+          
+          <text x="3" y="91.9625" direction="ltr" font-weight="normal">Большой стрит</text>
+          <path d="M0 94.125H180" stroke="#51645c" stroke-width=".17"/>
+          
+          <text x="3" y="98.5875" direction="ltr" font-weight="normal">Шанс</text>
+          <path d="M0 100.75H180" stroke="#51645c" stroke-width=".17"/>
+          
+          <text x="3" y="105.2125" direction="ltr" font-weight="normal">Пять одинаковых</text><rect x="0" y="107.375" width="48" height="6.625" fill="#e1e8e4"/>
+          <path d="M0 107.375H180" stroke="#51645c" stroke-width=".35"/>
+          
+          <text x="3" y="111.8375" direction="ltr" font-weight="bold">Сумма</text>
+      <path d="M0 0H180V114H0Z M48 0V114 M70 0V114 M92 0V114 M114 0V114 M136 0V114 M158 0V114" fill="none" stroke="#25483c" stroke-width=".28"/>
+      <text x="24" y="5.2" text-anchor="middle">solicards.com</text></g><path d="M0 124.5H180" stroke="#777" stroke-width=".2" stroke-dasharray="2 2"/>
+      <g transform="translate(0 126)"><text x="90" y="5" font-size="4.3" font-weight="bold" text-anchor="middle">Бланки для записи очков · 13</text>
+      <g transform="translate(0 8)">
+      
+          <path d="M0 8H180" stroke="#51645c" stroke-width=".35"/>
+          <g transform="translate(5 11.3125)">
+    <rect x="-2.1" y="-2.1" width="4.2" height="4.2" rx=".7" fill="white" stroke="#25483c" stroke-width=".25"/>
+    <circle cx="0" cy="0" r=".43"/></g>
+          <text x="9" y="12.4625" direction="ltr" font-weight="normal">1</text>
+          <path d="M0 14.625H180" stroke="#51645c" stroke-width=".17"/>
+          <g transform="translate(5 17.9375)">
+    <rect x="-2.1" y="-2.1" width="4.2" height="4.2" rx=".7" fill="white" stroke="#25483c" stroke-width=".25"/>
+    <circle cx="-1.2" cy="-1.2" r=".43"/><circle cx="1.2" cy="1.2" r=".43"/></g>
+          <text x="9" y="19.0875" direction="ltr" font-weight="normal">2</text>
+          <path d="M0 21.25H180" stroke="#51645c" stroke-width=".17"/>
+          <g transform="translate(5 24.5625)">
+    <rect x="-2.1" y="-2.1" width="4.2" height="4.2" rx=".7" fill="white" stroke="#25483c" stroke-width=".25"/>
+    <circle cx="-1.2" cy="-1.2" r=".43"/><circle cx="0" cy="0" r=".43"/><circle cx="1.2" cy="1.2" r=".43"/></g>
+          <text x="9" y="25.7125" direction="ltr" font-weight="normal">3</text>
+          <path d="M0 27.875H180" stroke="#51645c" stroke-width=".17"/>
+          <g transform="translate(5 31.1875)">
+    <rect x="-2.1" y="-2.1" width="4.2" height="4.2" rx=".7" fill="white" stroke="#25483c" stroke-width=".25"/>
+    <circle cx="-1.2" cy="-1.2" r=".43"/><circle cx="1.2" cy="-1.2" r=".43"/><circle cx="-1.2" cy="1.2" r=".43"/><circle cx="1.2" cy="1.2" r=".43"/></g>
+          <text x="9" y="32.3375" direction="ltr" font-weight="normal">4</text>
+          <path d="M0 34.5H180" stroke="#51645c" stroke-width=".17"/>
+          <g transform="translate(5 37.8125)">
+    <rect x="-2.1" y="-2.1" width="4.2" height="4.2" rx=".7" fill="white" stroke="#25483c" stroke-width=".25"/>
+    <circle cx="-1.2" cy="-1.2" r=".43"/><circle cx="1.2" cy="-1.2" r=".43"/><circle cx="0" cy="0" r=".43"/><circle cx="-1.2" cy="1.2" r=".43"/><circle cx="1.2" cy="1.2" r=".43"/></g>
+          <text x="9" y="38.9625" direction="ltr" font-weight="normal">5</text>
+          <path d="M0 41.125H180" stroke="#51645c" stroke-width=".17"/>
+          <g transform="translate(5 44.4375)">
+    <rect x="-2.1" y="-2.1" width="4.2" height="4.2" rx=".7" fill="white" stroke="#25483c" stroke-width=".25"/>
+    <circle cx="-1.2" cy="-1.2" r=".43"/><circle cx="1.2" cy="-1.2" r=".43"/><circle cx="-1.2" cy="0" r=".43"/><circle cx="1.2" cy="0" r=".43"/><circle cx="-1.2" cy="1.2" r=".43"/><circle cx="1.2" cy="1.2" r=".43"/></g>
+          <text x="9" y="45.5875" direction="ltr" font-weight="normal">6</text><rect x="0" y="47.75" width="48" height="6.625" fill="#e1e8e4"/>
+          <path d="M0 47.75H180" stroke="#51645c" stroke-width=".35"/>
+          
+          <text x="3" y="52.2125" direction="ltr" font-weight="bold">Σ / 63</text><rect x="0" y="54.375" width="48" height="6.625" fill="#e1e8e4"/>
+          <path d="M0 54.375H180" stroke="#51645c" stroke-width=".35"/>
+          
+          <text x="3" y="58.8375" direction="ltr" font-weight="bold">Бонус</text>
+          <path d="M0 61H180" stroke="#51645c" stroke-width=".17"/>
+          
+          <text x="3" y="65.4625" direction="ltr" font-weight="normal">Тройка</text>
+          <path d="M0 67.625H180" stroke="#51645c" stroke-width=".17"/>
+          
+          <text x="3" y="72.0875" direction="ltr" font-weight="normal">Каре</text>
+          <path d="M0 74.25H180" stroke="#51645c" stroke-width=".17"/>
+          
+          <text x="3" y="78.7125" direction="ltr" font-weight="normal">Фулл-хаус</text>
+          <path d="M0 80.875H180" stroke="#51645c" stroke-width=".17"/>
+          
+          <text x="3" y="85.3375" direction="ltr" font-weight="normal">Малый стрит</text>
+          <path d="M0 87.5H180" stroke="#51645c" stroke-width=".17"/>
+          
+          <text x="3" y="91.9625" direction="ltr" font-weight="normal">Большой стрит</text>
+          <path d="M0 94.125H180" stroke="#51645c" stroke-width=".17"/>
+          
+          <text x="3" y="98.5875" direction="ltr" font-weight="normal">Шанс</text>
+          <path d="M0 100.75H180" stroke="#51645c" stroke-width=".17"/>
+          
+          <text x="3" y="105.2125" direction="ltr" font-weight="normal">Пять одинаковых</text><rect x="0" y="107.375" width="48" height="6.625" fill="#e1e8e4"/>
+          <path d="M0 107.375H180" stroke="#51645c" stroke-width=".35"/>
+          
+          <text x="3" y="111.8375" direction="ltr" font-weight="bold">Сумма</text>
+      <path d="M0 0H180V114H0Z M48 0V114 M70 0V114 M92 0V114 M114 0V114 M136 0V114 M158 0V114" fill="none" stroke="#25483c" stroke-width=".28"/>
+      <text x="24" y="5.2" text-anchor="middle">solicards.com</text></g></g></svg>

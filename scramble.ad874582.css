@@ -1,0 +1,94 @@
+.scramble .desk {max-width:860px}
+.scramble .felt {text-align:center;color:#fff9e9;padding:24px clamp(10px,3vw,34px)}
+.scramble #board {min-height:0;direction:inherit;container-type:inline-size}
+.scramble [hidden],.scramble.with-friend :is(#day,#opt,#sc-print) {display:none!important}
+.scramble.with-friend #hint {display:block!important}
+#sc-progress {display:flex;justify-content:center;gap:clamp(3px,1.3cqi,10px);font:600 clamp(14px,4cqi,17px)/1 var(--font-body)}
+#sc-progress span {width:min(8.5cqi,33px);aspect-ratio:1;border:1px solid #fff5;border-radius:50%;display:grid;place-items:center}
+#sc-progress .sc-current {background:#ffe5a7;color:#332517}
+#sc-progress .sc-yes {background:#c9eed3;color:#144835}
+#sc-progress .sc-no {background:#ffd5c1;color:#87341f;font-size:1.4em}
+#sc-clue {margin:24px 0 20px;font:700 clamp(26px,6.6cqi,38px)/1.2 var(--font-display)}
+.sc-row {display:flex;justify-content:center;gap:min(1.2cqi,9px);--w:min(81px,calc((100cqi + min(1.2cqi,9px))/var(--count) - min(1.2cqi,9px)))}
+.sc-row:empty {min-height:83px}
+.sc-row button {width:var(--w);height:min(92px,max(48px,var(--w) * 1.13));padding:0;min-height:0;position:relative;
+  border-radius:min(1.7cqi,10px);touch-action:none;transform:none!important;
+  font:750 calc(var(--w)*.59)/1 var(--font-body);opacity:1;color:#21392f;
+  background:linear-gradient(120deg,#fff9df,#f3d094);border:1px solid #dfb678;
+  box-shadow:inset 0 0 0 2px #ffefc6,0 4px #ad7438,0 7px 10px #0005}
+.sc-row button:is(:lang(hi),:lang(th)) {font-size:calc(var(--w)*.46)}
+.sc-row button[data-id]:enabled {cursor:grab}
+@media (hover:hover) { .sc-row button[data-id]:hover:enabled {background:#fff5da} }
+.sc-row .sc-hole,.sc-row .sc-hole:hover {background:#001e183b;border:2px solid #fff3c780;box-shadow:inset 0 3px 4px #0002;cursor:default}
+#sc-bank {margin:clamp(19px,5cqi,32px) auto 5px}
+#sc-bank .sc-hole {opacity:.33;border-style:dashed}
+#sc-slots button[data-id] {background:#fffdf1}
+#sc-slots .sc-fixed[data-id] {background:#c6efd7;box-shadow:inset 0 0 0 2px #effff6,0 4px #66aa86}
+.sc-row .sc-drag {z-index:3;pointer-events:none;box-shadow:0 12px 20px #0006}
+#sc-feedback {font-weight:600;font-size:19px;line-height:1.3;min-height:2.6em;display:grid;place-items:center}
+#sc-tools,#sc-form,#sc-actions {display:flex;align-items:center;justify-content:center;gap:10px;min-width:0}
+#sc-form {gap:0;flex:0 1 270px}
+#sc-form input {width:100%;min-width:0;height:46px;border:0;border-radius:7px;background:#fffdf6;padding-inline:12px;
+  border-start-end-radius:0;border-end-end-radius:0;font:500 19px/1 var(--font-body);color:#183b2c;user-select:text}
+ 
+#sc-form:focus-within {outline:3px solid var(--color-focus);outline-offset:3px;border-radius:7px}
+#sc-type:focus-visible {outline:0}
+#sc-form button:focus-visible {outline-color:#183b2c;outline-offset:-5px}
+#sc-form button {font-size:24px;border:0;border-radius:7px;border-start-start-radius:0;border-end-start-radius:0;background:#f1ce88}
+#sc-tools {border-top:1px solid #fff4;margin-top:22px;padding-top:12px;gap:18px}
+#sc-tools button {border:none;color:#fff9e9;width:auto;font-size:16px;margin:0;padding:4px 8px;white-space:normal;line-height:1.2;min-height:42px;background:transparent}
+#sc-tools button:hover {text-decoration:underline}
+#sc-tools svg {vertical-align:middle;margin-inline-end:6px}
+#sc-next {min-width:150px;background:#ffdd96}
+#sc-review {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;max-width:640px;margin:auto}
+#sc-review h3 {display:flex;justify-content:center;gap:.7em;margin:0;font:600 19px/1.4 var(--font-body);color:inherit}
+#sc-review h3 b {color:#ffdf8a}
+#sc-review div {display:flex;align-items:center;gap:10px;min-height:46px;padding:4px 14px;border-radius:6px;background:#fff8e6;color:#18362e;
+  text-align:start;font:700 clamp(17px,4.7cqi,22px)/1.2 var(--font-body);box-shadow:0 2px #bb9256}
+#sc-review bdi {min-width:0;overflow-wrap:anywhere}
+#sc-review span {flex:0 0 1em;text-align:center;color:#126542}
+#sc-review .sc-no span {flex-basis:.71em;font-size:1.4em;line-height:.8;color:#a0391f}
+:is(:lang(ja),:lang(zh),:lang(ko)) :is(#sc-review .sc-no span,#sc-progress .sc-no) {flex-basis:1em;font-size:1em}
+.scramble #end {position:static;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;margin-top:20px;padding:0;background:none;color:inherit;text-align:center}
+.scramble #end #endh {flex:1 0 100%;font:700 26px/1.2 var(--font-display);color:#ffdf8a}
+.scramble #endh small {display:block;margin-top:5px;font:600 18px/1.3 var(--font-body);color:#fff9e9}
+.scramble #endgo {min-height:48px;padding-inline:22px;border-color:var(--color-accent);background:var(--color-accent);color:var(--color-paper)}
+.scramble #endgo:hover {background:var(--color-accent-2)}
+#sc-sheets {display:none}
+@media (max-width:760px) {
+  .scramble .felt {padding:15px 10px 9px}
+  #sc-clue {margin:14px 0}
+  #sc-tools {margin-top:12px;padding-top:4px;gap:6px}
+  #sc-tools button {font-size:16px}
+  #sc-actions button {padding-inline:11px;font-size:16px}
+  #sc-form button {min-width:44px}
+  #sc-review {gap:7px}
+  #sc-review div {min-height:38px;padding:3px 10px;gap:7px}
+  .scramble #end {gap:9px;margin-top:12px}
+  .scramble #end #endh {font-size:22px}
+}
+@media (max-height:500px) and (min-width:650px) {
+  .scramble .felt {padding:10px}
+  #sc-play {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:center;gap:8px 14px}
+  #sc-clue,#sc-progress,#sc-feedback,#sc-actions,#sc-next {grid-column:2;margin:0}
+  #sc-clue {font-size:24px}
+  .sc-row {grid-column:1;container-type:inline-size;display:flex;--w:min(60px,calc((100cqi + min(1.2cqi,9px))/var(--count) - min(1.2cqi,9px)))}
+  #sc-slots {grid-row:1/3}
+  #sc-bank {grid-row:3/6;margin:0}
+  #sc-progress {gap:4px}
+  #sc-progress span {width:8%}
+  #sc-form {flex:auto}
+  #sc-feedback {min-height:1.3em}
+  #sc-tools {padding:0;margin-top:8px}
+}
+@media print {
+  @page {margin:13mm}
+  html,body.scramble {background:white;height:auto;overflow:visible}
+  body.scramble > :not(main),body.scramble main > :not(#sc-sheets) {display:none!important}
+  #sc-sheets {display:block;color:black}
+  #sc-sheets section+section {break-before:page}
+  #sc-sheets h2 {margin:0 0 6mm;font:700 20pt/1.1 var(--font-display)}
+  #sc-sheets section div {display:grid;grid-template-columns:7% 23% 41% 29%;height:20mm;align-items:center;font-size:13pt;line-height:1.2}
+  #sc-sheets span:nth-child(3) {font-size:15pt;font-weight:700}
+  #sc-sheets span:last-child {border-bottom:1px solid;height:9mm}
+}

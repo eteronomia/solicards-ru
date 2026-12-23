@@ -1,0 +1,58 @@
+.rps .felt { overflow:hidden; }
+.rps #arena { height:clamp(225px,100svh - 455px,325px); max-width:none; }
+.rps .thrower { position:absolute; inset:0; pointer-events:none; display:flex; align-items:center; justify-content:center; }
+#side1 { transform:scaleX(-1); }
+ 
+.rps .arm { --unit:calc(min(48.3%,560px)/408); position:absolute; right:51.5%; width:calc(var(--unit)*408); transform-origin:12% 53%; color:#bd4836; }
+.rps .arm[data-pose="0"] { width:calc(var(--unit)*260); }
+#side1 .arm { color:#548aa6; }
+.rps .arm svg { width:100%; overflow:visible; display:block; filter:drop-shadow(2px 6px 2px #071a1480); }
+.rps .player { position:absolute; bottom:1%; left:23%; translate:-50%; z-index:2; font-size:17px; }
+#player1 { left:77%; }
+.rps .player b { font-size:23px; margin-inline-start:5px; }
+.rps .won { color:#ffda8b; }
+.rps .match { border-bottom:2px solid currentColor; }
+.rps .ch-outcome { min-height:52px; }
+ 
+.rps .plays { display:grid; grid-template-columns:minmax(0,1fr); align-content:center; min-height:98px; }
+#rematch { justify-self:center; padding-inline:28px; background:#f7dfaa; color:#342114; border-color:#c39b57; }
+#signs button.picked { opacity:1; background:#ffdf95; outline:2px solid #ffdf95; outline-offset:2px; }
+#presence { max-width:100%; overflow-wrap:anywhere; }
+#signs { display:flex; width:100%; justify-content:center; align-items:stretch; gap:9px; margin:4px auto; }
+#signs button { flex:0 1 152px; min-width:0; line-height:1.13; padding:6px; white-space:normal; overflow-wrap:anywhere; color:#2e2018; background:#fff0d0; border-color:#c39b57; box-shadow:0 3px #906231; }
+#signs button:hover { background:#ffdf95; }
+#signs svg { display:block; width:100%; height:53px; margin-bottom:3px; color:#bd4836; }
+#duel-link { background:transparent; color:inherit; border-color:#f1d29e; height:auto; white-space:normal; }
+.rps #past { gap:8px 18px; }
+.rps #past svg { width:52px; height:36px; color:#bd4836; }
+.rps #past svg+svg { transform:scaleX(-1); color:#548aa6; }
+.rps #past svg.won { border-bottom:2px solid #aa742e; }
+.rps #friend-actions { margin:0; }
+@media (min-width:651px),(orientation:landscape) { .rps .player { width:max-content; max-width:46%; } }
+@media (max-width:650px) and (orientation:portrait) {
+  .rps .ch-options { flex-wrap:nowrap; gap:8px; }
+  .rps .plays { min-height:78px; }
+  .rps .ch-options select { flex:none; font-size:14px; }
+  #presence { font-size:14px; line-height:1.15; text-wrap:balance; }
+  #duel-link { padding:3px 7px; line-height:1.1; font-size:14px; }
+  .rps #arena,.rps .chance #arena { height:clamp(208px,100svh - 386px,415px); margin-block:8px; overflow:hidden; container-type:size; border-block:1px solid #d5b97c88; }
+  .rps .thrower { transform:rotate(-90deg); }
+  #side1 { transform:rotate(-90deg) scaleX(-1); }
+  .rps .arm { --unit:calc(min(57cqh,72cqw)/408); right:calc(50% + 1cqh); }
+  .rps .player { left:3%; bottom:13%; translate:none; font-size:15px; max-width:32%; text-wrap:balance; overflow-wrap:anywhere; }
+  .rps .player b { display:block; margin:0; }
+  #player1 { left:auto; right:3%; top:13%; bottom:auto; }
+  .rps .ch-outcome { min-height:51px; flex-direction:column; padding:0; }
+  #signs { gap:6px; }
+  #signs button { padding:4px 2px; font-size:15px; }
+  #signs svg { height:39px; }
+}
+@media (orientation:landscape) and (max-height:500px) {
+  .rps #arena { overflow:hidden; }
+  .rps .ch-outcome { flex-direction:column; }
+  .rps .plays { align-self:start; }
+  #rematch { white-space:normal; padding:6px; }
+  #signs { flex-direction:column; }
+  #signs button { flex:auto; padding:3px; font-size:14px; }
+  #signs svg { display:inline; width:58px; height:30px; margin:0; margin-inline-end:9px; vertical-align:middle; }
+}
