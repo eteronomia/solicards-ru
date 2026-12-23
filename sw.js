@@ -1,9 +1,26 @@
+const engineHashes = {"/stockfish/stockfish-17.1-lite-single-03e3232.js":"1c8265e52fdaef797684b4979b42c5dcfe0350df3e11a87e48e4ec5f86e0ca5c","/stockfish/stockfish-17.1-lite-single-03e3232.wasm":"7ca31bedd166148931a1cc84dbd8dd9cf001744e9994caf23a3c6ff4988d7086","/fairy-2090da95/fairy-stockfish.js":"23f02a72b208b92ee494e949ad75b272d0bd270dd70d86398be4bac441f595be","/fairy-2090da95/fairy-stockfish.wasm":"486ed322595b87289d30b247f1588e6bdaaf8c76d073e1bb0091ce3017e77f32"};
  
 const pages = 'solicards-pages', files = 'solicards-files', hashed = /^\/[\w-]+\.[a-f0-9]{8}\.(css|js|txt)$|^\/fairy-[a-f0-9]{8}\/fairy-stockfish\.(js|wasm)$|^\/stockfish\/stockfish-[\d.]+-lite-single-[a-f0-9]+\.(js|wasm)$/;
 const asset = (path) => hashed.test(path) || /^\/(img|fonts)\//.test(path);
+const documentPath = path => path.endsWith('/') && !/^\/(api|embed)\//.test(path);
+const types = {js:['text/javascript','application/javascript'],css:['text/css'],txt:['text/plain'],
+  wasm:['application/wasm'],woff2:['font/woff2'],svg:['image/svg+xml'],webp:['image/webp'],jpg:['image/jpeg'],png:['image/png']};
+async function usable(path,r) {
+  if (!r || r.status!==200 || r.redirected || r.headers.has('Content-Range') ||
+      /\bno-store\b/i.test(r.headers.get('Cache-Control'))) return false;
+  const type = r.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+  if (documentPath(path)) return type==='text/html' && (await r.clone().text()).trimEnd().endsWith('</html>');
+  if (!types[path.split('.').pop()]?.includes(type)) return false;
+  if (!hashed.test(path)) return true;
+   
+  const expected = path.match(/^\/[\w-]+\.([a-f0-9]{8})\.(?:css|js|txt)$/)?.[1] || engineHashes[path];
+  if (!expected) return false;
+  const digest = await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer());
+  return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('').startsWith(expected);
+}
 async function save(name,url,response) {
+  if (!await usable(new URL(url,location.origin).pathname,response)) return;
   const cache = await caches.open(name);
-  if (name === pages) await cache.delete(url);
   await cache.put(url,response);
   const keys = await cache.keys(), limit = name === pages ? 10 : 120;
   for (const key of keys.slice(0,Math.max(0,keys.length-limit))) await cache.delete(key);
@@ -16,21 +33,25 @@ self.addEventListener('install',(e) => {
 self.addEventListener('activate',(e) => e.waitUntil(self.clients.claim()));
  
 self.addEventListener('message',(e) => {
-  const { page, assets } = e.data;
-  if (!page?.endsWith('/') || new URL(e.source.url).pathname !== page || page.startsWith('/embed/')) return;
+  const { page, assets } = e.data || {};
+  if (typeof page!=='string' || !documentPath(page) || !Array.isArray(assets) || !e.source?.url) return;
+  const source = new URL(e.source.url);
+  if (source.origin!==location.origin || source.pathname!==page) return;
   e.waitUntil(Promise.allSettled([...new Set([page,...assets])].map(async (item) => {
     const url = new URL(item,location.origin);
     if (url.origin !== location.origin || (item !== page && !asset(url.pathname))) return;
-     
-    const r = await fetch(url,{ cache: item === page ? 'default' : 'force-cache' });
-    if (r.ok && !r.redirected) await save(item === page ? pages : files,url,r);
+    const r = await fetch(url);
+    await save(item === page ? pages : files,url,r);
   })));
 });
 self.addEventListener('fetch',(e) => {
   const req = e.request, { origin, pathname } = new URL(req.url), page = req.mode === 'navigate';
-  if (req.method !== 'GET' || origin !== location.origin || pathname.startsWith('/embed/') || !(page ? pathname.endsWith('/') : asset(pathname))) return;
+  if (req.method !== 'GET' || origin !== location.origin || !(page ? documentPath(pathname) : asset(pathname))) return;
   const name = page ? pages : files, key = page ? pathname : req.url;
-  const cached = () => caches.match(key,{ cacheName: name });
+  const cached = async () => {
+    const hit = await caches.match(key,{ cacheName:name });
+    if (await usable(pathname,hit)) return hit;
+  };
   let write;
   const answer = (async () => {
     if (hashed.test(pathname)) { const hit = await cached().catch(() => null); if (hit) return hit; }
@@ -41,7 +62,11 @@ self.addEventListener('fetch',(e) => {
       if (hit) return hit;
       if (page && pathname === '/') {
         const keys = await (await caches.open(pages)).keys();
-        if (keys.length) return Response.redirect(keys.at(-1).url);
+        for (const key of keys.reverse()) {
+          const url = new URL(key.url);
+          if (url.origin===location.origin && url.pathname!=='/' && documentPath(url.pathname) &&
+              await usable(url.pathname,await caches.match(key,{cacheName:pages}))) return Response.redirect(key.url);
+        }
       }
       return Response.error();
     }
