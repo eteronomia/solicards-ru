@@ -1,0 +1,55 @@
+ 
+.season-game dialog:not([open]) {display:none!important}
+.season-game .sheet-note {font-size:16px;line-height:1.35;color:var(--color-baize)}
+.season-game .ws-help {display:block;text-align:center;padding:6px 12px 0;font-size:16px;line-height:1.3}
+.party-list summary {cursor:pointer;color:var(--color-baize);font-weight:600}
+.season-body {max-width:860px;margin:auto;padding:0 16px 40px}
+.season-body h1,.season-body h2,.sheet-row strong {font:700 24px/1.26 var(--font-display)}
+.season-body h1 {font-size:clamp(25px,4vw,36px);margin:18px 0 12px}
+.season-body h2 {margin-top:34px}
+.season-body > p {margin:6px 0 16px}
+.season-body .text {padding-block:26px 0}
+.season-body #faq {margin-top:26px;border-bottom:1px solid var(--color-rule)}
+.party-list ol {padding-left:1.4em}
+.party-list li {padding-left:4px;margin-bottom:8px}
+.sheet-row {display:flex;align-items:center;gap:22px;border-bottom:1px solid var(--color-rule);padding:18px 0}
+.sheet-preview {width:112px;flex:none;aspect-ratio:720/980;background:white;box-shadow:0 2px 6px #40270a33;padding:3px}
+.sheet-preview svg {display:block;width:100%}
+.sheet-row strong {display:block;color:var(--color-baize);font-size:21px;margin-bottom:10px}
+.sheet-tools {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sheet-tools :is(select,button) {height:44px;min-height:44px;padding:0 12px}
+.sheet-go {background:var(--color-baize);color:white}
+.season-list {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;line-height:1.55}
+.season-list b {display:block;margin-bottom:8px;color:var(--color-baize)}
+.season-list span {display:block;hyphens:auto;overflow-wrap:anywhere}
+.season-game .ws-controls>img {width:42px;height:42px;object-fit:contain;mix-blend-mode:multiply;margin-right:auto}
+.season-game #ws-theme[hidden],.season-game #day[hidden] {display:none!important}
+.season-game .ws-controls label {margin-right:auto}
+.season-game #ws-print {padding:0 10px;font-size:16px}
+.season-game #ws-print span {display:inline}
+.season-game .ws-controls:has(#ws-theme:not([hidden])) #ws-print span {display:none}
+@media(max-width:600px){
+  .sheet-preview {width:24vw}
+  .sheet-row {gap:14px;padding:16px 0}
+  .sheet-row strong {font-size:18px;margin-bottom:7px}
+  .sheet-tools {gap:6px}
+  .sheet-tools :is(button,select) {font-size:15px;padding-inline:5px;flex:auto;min-width:0}
+  .sheet-tools .sheet-level {flex-basis:100%}
+  .season-list {font-size:clamp(14px,4vw,18px);gap:7px}
+  .season-game .ws-list li {font-size:15px}
+}
+@media print {
+  @page {margin:13mm}
+  #ws-sheets section>svg {width:182mm;max-width:100%;display:block;margin:auto}
+}
+.sheet-bar {display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:12px}
+.sheet-bar .bar-controls {gap:6px;max-width:100%}
+.sheet-bar .bar-actions {display:contents!important}
+.sheet-bar :is(button,select) {padding-inline:7px;font-size:15px}
+.sheet-tools .sheet-go:hover:not(:disabled) {background:var(--color-baize-2)}
+@media(max-width:480px){
+  .sheet-bar .bar-actions {display:flex!important;gap:4px}
+  .sheet-bar .bar-controls {flex-wrap:wrap}
+  .sheet-bar .help {display:none}
+  .sheet-bar #opt {flex:0 0 70px}
+}

@@ -1,0 +1,1076 @@
+ 
+const EndShow = (() => {
+  const get = id => document.getElementById(id);
+  let current;
+   
+  if (typeof document==='undefined') return;  
+  const result = document.createElement('span');
+  result.className = 'game-result';
+  result.setAttribute('role','status');
+  result.setAttribute('aria-atomic','true');
+  document.body.append(result);
+  function reset() {
+    stop();
+    current?.settle?.();
+    if (!current) return;
+    const {board, see, back, panel} = current;
+    const replay = panel.contains(document.activeElement) || document.activeElement===see;
+    if (replay) document.activeElement.blur();
+    current.keys?.abort();
+    if (current.reveal) removeEventListener('resize',current.reveal);
+    current.shape?.disconnect();
+    board.classList.remove('finished');
+    const review = get('handReview');
+    if (review) {
+      review.remove();
+      if (current.scroll != null) scrollTo({top:current.scroll,behavior:'instant'});
+    }
+    current.fan?.remove();
+    current.hide();
+    see.closest('.soloFinish,.boardFinish')?.remove(); see.remove(); back.remove(); get('trail')?.remove();
+    current = null;
+    result.textContent = '';
+     
+    if (replay) Soli.returnToBoard(board);
+  }
+
+   
+   
+  function rest(done) {
+    stop();
+    if (reduced()) return;
+    const timer=setTimeout(()=>{ cancel=null; done(); },1500);
+    cancel=()=>{ clearTimeout(timer); cancel=null; };
+  }
+
+   
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cancel;
+  function stop() { cancel?.(); }
+  function party({board, pictures, delay=900, label}, done) {
+    stop();
+    if (reduced()) return;
+    let timer, frame, layer, hidden=[], active=true;
+    function finish(show=true,event) {
+      if (!active) return;
+      active=false; cancel=null;
+      clearTimeout(timer); cancelAnimationFrame(frame);
+      removeEventListener('keydown',key,true);
+      if (layer) { layer.remove(); layer.width=layer.height=0; }
+      for (const el of hidden) el.style.visibility='';
+      if (show) done?.(event);
+    }
+    function key(e) {
+      if (['Escape','Enter',' '].includes(e.key)) {
+        e.preventDefault(); e.stopImmediatePropagation(); finish();
+      }
+    }
+    cancel=()=>finish(false);
+     
+    const start=performance.now();
+    frame=requestAnimationFrame(async()=>{
+      if (reduced() || !board.isConnected) return finish(false);
+      const scale=Math.min(2,devicePixelRatio);
+      let W=innerWidth, H=innerHeight;
+      let items;
+      try {
+        items=await pictures();
+      } catch (err) { console.error(err); return finish(); }
+      if (!active) return;
+      if (!items.length) return finish();
+      timer=setTimeout(launch,Math.max(0,delay-(performance.now()-start)));
+      function launch() {
+        if (reduced() || !board.isConnected) return finish(false);
+        const cv=layer=document.createElement('canvas'), x=cv.getContext('2d');
+        cv.id='trail'; cv.width=W*scale; cv.height=H*scale;
+        cv.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:9999;cursor:pointer;touch-action:none';
+        cv.tabIndex=0; cv.setAttribute('role','button'); cv.setAttribute('aria-label',label || '✓');
+        x.scale(scale,scale); x.strokeStyle='rgba(30,24,18,.55)';
+        cv.onclick=e=>finish(true,e); addEventListener('keydown',key,true);
+        document.body.append(cv); cv.focus({preventScroll:true});
+        timer=setTimeout(()=>finish(),12000);
+        let fly=[], n=0, tick=0;
+        const count=Math.min(items.length,60);
+        function resize() {
+           
+          const dx=(innerWidth-W)/2, dy=innerHeight-H;
+          const trail=document.createElement('canvas');
+          trail.width=cv.width; trail.height=cv.height;
+          trail.getContext('2d').drawImage(cv,0,0);
+          W=innerWidth; H=innerHeight;
+          cv.width=W*scale; cv.height=H*scale;
+          x.drawImage(trail,dx*scale,dy*scale);
+          x.scale(scale,scale); x.strokeStyle='rgba(30,24,18,.55)';
+          for (const c of fly) { c.x+=dx; c.y+=dy; }
+          for (const c of items) {
+            c.x=Math.max(0,Math.min(W-c.w,c.x+dx));
+            c.y=Math.max(0,Math.min(H-c.h,c.y+dy));
+          }
+        }
+        (function cascade() {
+          if (innerWidth!==W || innerHeight!==H) resize();
+          if (n<count && tick++%6===0) {
+            const item=items[n++%items.length];
+            if (item.hide) { item.hide.style.visibility='hidden'; hidden.push(item.hide); }
+            fly.push({...item,vx:(Math.random()<.6?-1:1)*(2+Math.random()*5.5),vy:-Math.random()*5});
+          }
+          for (const c of fly) {
+            c.x+=c.vx; c.vy+=.6; c.y+=c.vy;
+            if (c.y+c.h>H) { c.y=H-c.h; c.vy*=-.86; }
+            x.drawImage(c.image,c.sx,c.sy,c.sw,c.sh,c.x,c.y,c.w,c.h);
+            if (c.border) x.strokeRect(c.x+.5,c.y+.5,c.w-1,c.h-1);
+          }
+          fly=fly.filter(c=>c.x>-c.w && c.x<W);
+          if (n===count && !fly.length) return finish();
+          frame=requestAnimationFrame(cascade);
+        })();
+      }
+    });
+  }
+
+   
+   
+  function tuck(board, bar) {
+    const box = board.getBoundingClientRect(), height = board.clientHeight;
+    let low = 0;
+    for (const e of board.children) {
+      if (!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') continue;
+       
+      const move = /translate\((-?[\d.]+)px, ?(-?[\d.]+)px\)/.exec(e.style.transform), r = e.getBoundingClientRect();
+      const x = move ? e.offsetLeft+Number(move[1]) : r.left-box.left, y = move ? e.offsetTop+Number(move[2]) : r.top-box.top;
+      const w = move ? e.offsetWidth : r.width, h = move ? e.offsetHeight : r.height;
+      if (w && h && x < box.width-2 && x+w > 2 && y < height-2 && y+h > 2) low = Math.max(low,y+h);
+    }
+    const free = height-low;
+    bar.style.marginTop = low && free > 40 ? Math.round(24-free)+'px' : '';
+  }
+
+   
+   
+  function trim(list) {
+    if (!(list?.scrollHeight > list?.clientHeight)) return;
+    list.classList.remove('trimmed'); list.style.maxHeight = '';
+    const face = '.pip,.mini,.stone', box = e => e.getBoundingClientRect(), {top,bottom} = box(list), y = list.scrollTop;
+    const card = [...list.querySelectorAll(face)].find(e => box(e).bottom+y > bottom);
+    if (!card || box(card).top+y+box(card).height*.6 < bottom-18) return;
+    const hand = card.closest('.endHands > section,.reviewCards'), first = hand && box(hand.querySelector(face)).top > box(card).top-6;
+    const room = box(first ? hand : card.closest('.endGroup') || card).top+y-top-4;  
+    if (room > 60 && room < list.clientHeight) { list.classList.add('trimmed'); list.style.maxHeight = room+'px'; }
+  }
+
+  function present(words, line, won, solo = false, options = {}) {
+    const {board = get('board'), panel = get(solo ? 'won' : 'end'), anchor, inline, bar, cards = true, cascade = false, plain = false} = options;
+    const actions = solo || anchor ? null : bar || get('actions');
+    const first = !current;
+    if (!current) {
+      const see = document.createElement('button'), back = document.createElement('button');
+      const desk = board.closest('.desk'), dialog = typeof panel.showModal === 'function';
+      function hide() {
+        if (dialog) panel.close();
+        else panel.hidden = true;
+        if (!inline && !dialog) desk.inert = false;
+        if (anchor && see.parentNode) see.parentNode.hidden = false;
+      }
+      current = {board, panel, see, back, hide, scroll:bar ? scrollY : null};
+      if (bar) {
+        tuck(board,bar);
+        current.shape = new ResizeObserver(() => tuck(board,bar));
+        current.shape.observe(board);
+      }
+      board.classList.add('finished');
+      see.id = 'seeResult'; see.textContent = words.see;
+      back.id = 'seeTable'; back.textContent = words.back;
+      if (anchor) {
+        const bar = document.createElement('div'), why = document.createElement('span');
+        bar.className = 'boardFinish'; bar.dir = 'auto'; why.id = 'result-reason';
+        current.why = why; bar.append(why,see); anchor.after(bar);
+         
+         
+        if (plain) see.dataset.plain = 'true'; else panel.append(back);
+      } else panel.querySelector(solo ? '#again' : '#endgo').after(back);
+       
+       
+      const reveal = () => requestAnimationFrame(() => {
+        if (!see.isConnected) return;
+        if (dialog ? panel.open : !panel.hidden) { trim(panel.querySelector('#endb')); return; }
+        const row=board.querySelector('.closingRow');
+        if (row) {
+          row.scrollIntoView({block:'nearest',behavior:'instant'});
+          return;
+        }
+        const {top,bottom:edge} = board.getBoundingClientRect();
+         
+         
+         
+        const bottom = Math.max(anchor===board ? edge : 0,
+          ...[see, board.querySelector('.seas .own'), bar && get('scoreline')].map(e => e?.getBoundingClientRect().bottom || 0));
+        if (bottom > innerHeight || top < 0 && bottom-top < innerHeight)
+          scrollBy({top:Math.max(top-6,bottom-innerHeight+6),behavior:'instant'});
+      });
+      if (!solo) {
+        current.reveal=reveal;
+        addEventListener('resize',reveal);
+         
+        if (document.readyState === 'complete') reveal();
+        else addEventListener('pageshow',() => document.fonts.ready.then(() => requestAnimationFrame(reveal)),{once:true});
+      }
+
+      function open(event) {
+         
+        if (event?.detail) {
+          const guard=e=>{
+            if (e.detail && Math.hypot(e.clientX-event.clientX,e.clientY-event.clientY)<24) {
+              e.preventDefault(); e.stopImmediatePropagation();
+            }
+          };
+          panel.addEventListener('click',guard,true);
+          setTimeout(()=>panel.removeEventListener('click',guard,true),320);
+        }
+        if (won && cards && (solo || bar || board.classList.contains('rummy')) && !panel.querySelector('.fan')) {
+          const fan=current.fan=document.createElement('div');
+          fan.className='fan'; fan.setAttribute('aria-hidden','true');
+          const faces=[...document.querySelectorAll('#board .card.up:not(.joker) .face,#handReview .mini,#board .closing.hf')];
+          for (let i=0;i<4;i++) {
+            const item=document.createElement('i');
+            item.style.cssText='--n:'+i+';--s:'+i+';--r:0';
+            if (!solo && faces.length) {
+              const css=getComputedStyle(faces[i%faces.length]);
+              if (css.backgroundImage!=='none') {
+                item.style.backgroundImage=css.backgroundImage;
+                item.style.backgroundSize=css.backgroundSize;
+                item.style.backgroundPosition=css.backgroundPosition;
+              }
+            }
+            fan.append(item);
+          }
+          panel.prepend(fan);
+        }
+        stop(); current.settle?.(); delete see.dataset.celebrate;
+        if (dialog) panel.showModal();
+        else panel.hidden = false;
+        if (inline) see.parentNode.hidden = true;
+        else if (!dialog) desk.inert = true;
+        if (!plain) {
+          back.focus({preventScroll:!inline});
+          if (inline) panel.scrollIntoView({block:'nearest'});
+        } else if (document.readyState === 'complete') {
+          if (Soli.keyboard) { panel.tabIndex = -1; panel.focus({preventScroll:true}); }
+          panel.scrollIntoView({block:'nearest'});
+        }
+        panel.scrollTop = 0;
+        const report=panel.querySelector('#endb');
+        if (report) report.scrollTop = 0;
+        trim(report);
+        const list = panel.querySelector('.sk-list');
+        if (list) list.scrollTop = list.scrollHeight;
+      }
+      back.onclick = () => {
+        hide();
+        see.focus({preventScroll:!solo});
+        if (!solo) reveal();
+      };
+      see.onclick = open;
+       
+      if (!dialog && !inline) {
+        current.keys=new AbortController();
+        panel.addEventListener('keydown',event=>{
+          if (event.key==='Escape') {
+            event.preventDefault(); event.stopPropagation(); back.onclick(); return;
+          }
+          if (event.key!=='Tab') return;
+          const items=[...panel.querySelectorAll('button:enabled,a[href],input:enabled,select:enabled,[tabindex="0"]')]
+            .filter(el=>el.tabIndex>=0 && el.getClientRects().length && !el.closest('[inert]'));
+          const start=items[0], end=items.at(-1);
+          if (event.target===(event.shiftKey ? start : end)) {
+            event.preventDefault();
+            (event.shiftKey ? end : start).focus();
+          }
+        },{signal:current.keys.signal});
+      }
+      if (plain) open();
+      else if (won && !reduced()) {
+        see.dataset.won='true';
+        if (cascade) {
+          see.dataset.celebrate='true';
+          party({...options,board,label:words.see},open);
+        } else if (inline) open();
+        else rest(open);
+      }
+      if (solo) {
+        const bar = document.createElement('div');
+        bar.className = 'soloFinish';
+        current.why = document.createElement('span');
+        current.why.id = 'result-reason';
+        bar.append(current.why,see); board.before(bar);
+        bar.scrollIntoView({block:'nearest'});
+      }
+    }
+    if (current.why) current.why.textContent = line.replaceAll(' · ','\u00a0· ');  
+     
+    if ((solo || anchor || bar) && result.textContent!==line) result.textContent=line;
+    if (actions) {
+      const message = bar ? bar.querySelector('p') : get('message');
+      if (message.textContent!==line) pieces(message,line);
+      if (!actions.contains(current.see)) actions.append(current.see);
+    }
+    if (!first) return;
+    const reason = current.why || (bar ? bar.querySelector('p') : get('message'));
+    if (reason) {
+      reason.id ||= 'result-reason';
+      current.see.setAttribute('aria-describedby',reason.id);
+    }
+    if (Soli.keyboard && (document.activeElement===document.body || board.contains(document.activeElement)))
+      current.see.focus({preventScroll:true});
+  }
+
+   
+  function pieces(e, line) {
+    const text = document.createElement('span'), parts = line.split(' · ');
+    parts.forEach((part,i) => {
+       
+      const end = part.lastIndexOf('. ')+2, whole = document.createElement('span');
+      const cut = part.length < 26 ? 0 : end > 1 && part.length-end < 26 ? end : part.lastIndexOf(' ')+1;
+      whole.className = 'whole'; whole.textContent = part.slice(cut)+(i < parts.length-1 ? ' ·' : '');
+      text.append(part.slice(0,cut),whole,i < parts.length-1 ? ' ' : '');
+    });
+    e.replaceChildren(text);
+  }
+
+   
+  function review(T, line, {board = get('board'), anchor = board, panel = get('end'), inline = false, won = false, ...options} = {}) {
+    if (current && (current.panel !== panel || !current.see.isConnected)) reset();
+    present(T.ending,line,won,false,{board,anchor,panel,inline,cards:false,...options});
+  }
+
+  function hands(sets, names, points, face, groups=[]) {
+    return '<div class="endHands">' + sets.map((hand,i) =>
+      '<section><header>'+names[i]+ ' · '+points[i]+'</header>'+combinations(groups[i] || [])+'<div class="leftovers">'+hand.map(c=>face(c)).join('')+'</div></section>'
+    ).join('')+'</div>';
+  }
+   
+  function seats(T, key, read, write, refresh, positions) {
+    const defaults = T.names.slice(), saved = read(key, []);
+    const custom = Array.isArray(saved) ? saved : [];
+     
+    const clean = text => typeof text === 'string' ? text.replace(/[<>&"$]/g,'').trim().slice(0,20) : '';
+    function labels(n) {
+      if (positions) return positions(n);
+      if (n === 2) return defaults.slice(0,2);
+      const full = [defaults[0],T.firstSeat,defaults[2],defaults[3]];
+      if (n === 3) full.splice(2,1);
+      return full;
+    }
+    function apply(n) {
+      T.seatLabels = labels(n);
+      T.names = T.seatLabels.map((name,i) => clean(custom[i]) || name);
+       
+      T.brief = T.names.map((name,i) => {
+        if (positions || !i || n === 2 || clean(custom[i]) || i === 2 && T.partner) return name;
+        return T.shortSeats[n === 3 && i === 2 ? 2 : i-1];
+      });
+      T.tags = innerWidth > 760 ? T.names : T.brief;
+    }
+    function edit(panel, n, describe = name => name) {
+      const field = document.createElement('details'), title = document.createElement('summary');
+      field.className = 'seatNames'; title.textContent = T.playerNames; field.append(title);
+      labels(n).forEach((name,i) => {
+        const label = document.createElement('label'), input = document.createElement('input');
+        input.maxLength = 20; input.autocomplete = 'off'; input.value = clean(custom[i]);
+        input.onchange = event => event.stopPropagation();
+        input.oninput = () => { custom[i] = clean(input.value); write(key,custom); refresh(); };
+        label.append(describe(name,i),input); field.append(label);
+      });
+      panel.querySelector('.seatNames')?.remove();
+      panel.querySelector('.done').before(field);
+    }
+    return {apply,edit,name:(i,fallback) => clean(custom[i]) || fallback};
+  }
+  function boardSeats(T, labels, refresh) {
+    const read = key => { try { return JSON.parse(Soli.store.getItem(key)); } catch {} };
+    const write = (key,value) => { try { Soli.store.setItem(key,JSON.stringify(value)); } catch {} };
+    const key = 'solicards-names-'+location.pathname;
+    return seats({names:[],playerNames:T.playerNames},key,read,write,refresh,labels);
+  }
+   
+   
+   
+  function playTurn(S,rules,level,move) {
+    const first=rules.choose(S,level);
+    const lays=a=>a && ['lay','add','exchange'].includes(a.type);
+    if (reduced() || !lays(first)) return move(first);
+    const trial=structuredClone(S), actions=[first];
+    for (let i=0;i<24;i++) {
+      const action=actions[i];
+      if (!rules.play(trial,structuredClone(action))) break;
+      if (trial.result) {
+        if ((trial.result.closer ?? trial.result.p)!==S.turn) break;
+        for (const [j,a] of actions.entries()) move(a,j<actions.length-1);
+        return;
+      }
+      if (trial.turn!==S.turn || !lays(action) || trial.phase!=='play') break;
+      const next=rules.choose(trial,level);
+      if (!lays(next) && next.type!=='discard') break;
+      actions.push(next);
+    }
+    move(first);
+  }
+
+   
+   
+  function closingRow(seat,label,plays,face) {
+    if (current.replayed) {
+      current.settle?.();
+      return;
+    }
+    if (reduced() || !seat) return;
+    const steps=plays.filter(step=>step.cards.length && step.target);
+    if (!steps.length) return;
+    current.replayed=true;
+    const board=current.board, row=document.createElement('div'), cards=steps.flatMap(s=>s.cards);
+    row.className='closingRow'; row.dir='auto';
+    row.innerHTML='<strong></strong><div>'+cards.map(c=>face(c)).join('')+'</div>';
+    row.firstChild.textContent=label;
+    board.append(row);
+    const spread=row.lastChild, pieces=[...spread.children], motions=[];
+    const b=board.getBoundingClientRect(), at=seat.getBoundingClientRect();
+    row.style.top=(at.bottom-b.top+4)+'px';
+    const width=pieces[0].offsetWidth;
+    const overlap=Math.min(3,(b.width-26-width*pieces.length)/Math.max(1,pieces.length-1));
+    spread.style.setProperty('--overlap',overlap+'px');
+    row.style.left=Math.max(0,Math.min(b.width-row.offsetWidth,at.left+at.width/2-b.left-row.offsetWidth/2))+'px';
+    let index=0, delay=1500+Math.max(0,cards.length-4)*100;
+     
+    if (!label) motions.push(row.animate({backgroundColor:'transparent',boxShadow:'0 0 0 transparent'},{delay,duration:250,fill:'forwards'}));
+    for (const step of steps) {
+      const dest=step.target.getBoundingClientRect();
+      const targets=step.nodes?.length ? step.nodes : [step.target];
+      for (const el of targets) motions.push(el.animate([{opacity:0},{opacity:1}],{delay:delay+230,duration:90,fill:'backwards'}));
+      for (const c of step.cards) {
+        const el=pieces[index++], src=el.getBoundingClientRect();
+        motions.push(el.animate([{transform:'rotateY(90deg)'},{transform:'none'}],230));
+        const dx=dest.x+dest.width/2-src.x-src.width/2, dy=dest.y+dest.height/2-src.y-src.height/2;
+        motions.push(el.animate([{transform:'none'},{transform:'translate('+dx+'px,'+dy+'px)',opacity:0}],{delay,duration:320,fill:'forwards'}));
+      }
+      delay+=420;
+    }
+    const timer=setTimeout(()=>{
+      current.settle();
+      current.reveal?.();
+    },delay);
+    current.settle=()=>{
+      clearTimeout(timer);
+      for (const m of motions) m.cancel();
+      row.remove(); current.settle=null;
+    };
+  }
+  function combinations(groups) {
+    return groups.map(({html,last})=>'<div class="endGroup'+(last?' playedNow':'')+'">'+html+'</div>').join('');
+  }
+  function tiles(S,T,line,tile,group,label,discard,c=S.result.c) {
+    const {winners,p,pts,groups}=S.result;
+    const won=winners.length ? winners.includes(0) && winners.length<S.hand.length : p===0;
+    const why=c>=0 ? line+' '+T.ending.last.replace('{}',label(c)) : line;
+    present(T.ending,why,won,false,{cards:false});
+    get('rack').inert=true;
+    const all=groups || S.table, plays=[], bySeat=S.hand.map(()=>[]);
+    get('sets').innerHTML=all.map(g=>{
+      const cards=groups ? g.tiles : g.tiles.filter(t=>S.fresh?.includes(t));
+      const last=p>=0 && cards.length>0, closing=p>=0 && (groups || g.p===p || last);
+      if (closing) bySeat[p].push({html:group(g),last});
+      else if (winners.includes(g.p)) bySeat[g.p].push({html:group(g),last:false});
+      return '<button disabled class="'+(closing?'closing':'')+(last?' playedNow':'')+'">'+group(g)+'</button>';
+    }).join('');
+    all.forEach((g,i)=>{
+      const target=get('sets').children[i], cards=groups ? g.tiles : g.tiles.filter(t=>S.fresh?.includes(t));
+      if (cards.length) plays.push({cards,target,nodes:[...target.children].filter((_,k)=>cards.includes(g.tiles[k]))});
+    });
+    const leftovers=S.hand.map((h,i)=>groups && p===i ? [] : h);
+    get('endb').insertAdjacentHTML('beforeend',hands(leftovers,T.names,pts,tile,bySeat));
+    if (c>=0) {
+      get(discard).classList.add('closing');
+      plays.push({cards:[c],target:get(discard).querySelector('.stone')});
+    }
+    if (!won && p>0) closingRow(get('rivals').children[get('out1')?3-p:p-1] || get('rivals'),'',plays,tile);
+    get('sets').querySelector('.closing')?.scrollIntoView({block:'nearest'});
+  }
+  return {playTurn, closingRow, rest, stop, present, review, boardSeats, hands, reset, seats, tiles};
+})();
+ 
+ 
+ 
+ 
+ 
+ 
+var Levels = (() => {
+  const mix = {
+    briscola: [0, 0.92],
+    riichi: [0, 0.55],
+    belote: [0.3, 0.86],
+    burraco: [0.5, 1.52],
+    buraco: [1.01, 1.29],
+    daifugo: [0, 0.93],
+    koikoi: [0, 0.79],
+    truco: [0.5, 1.38],
+    trucobr: [0, 1.4],
+    coinche: [1.13, 1.44],
+    tienlen: [0, 0.75],
+    gofish: [0, 0.95],
+    cribbage: [0, 0.9],
+    kings: [0, 0.83],
+    'buraco-aberto': [1.49, 1.71],
+    canasta: [0.88, 1.73],
+    gin: [0.57, 0.88],
+    speed: [0, 1.45],
+    basic: [1.11, 1.51],
+    romme: [0.3, 0.76],
+    rami: [0, 1.16],
+    skat: [0.3, 1.26],
+    remik: [0.51, 1.23],
+    zoliky: [0.86, 1.31],
+    hearts: [0.3, 1.14],
+    carioca: [0.53, 1.26],
+    spades: [0.8, 1.42],
+    okey: [0.3, 0.88],
+    scopa: [0, 1],
+    bridge: [0, 0.59],
+    'okey-101': [0.3, 1.38],
+    durak: [0, 0.89],
+    remiro: [0.3, 1.11],
+    tute: [0, 1.24],
+    hartenjagen: [0.3, 0.97],
+    cruce: [0.3, 1.15],
+    tarot: [0, 0.75],
+    whist: [0.3, 1.14],
+    brisca: [0, 0.86],
+    euchre: [0.3, 0.82],
+    escoba: [0, 0.85],
+    scala40: [0.3, 0.87],
+    tysiac: [1.01, 1.34],
+    pisti: [0, 1.32],
+    batak: [0, 0.64],
+    klaverjassen: [0.48, 1.1],
+    sueca: [0.3, 1.02],
+    jass: [1.15, 1.5],
+    prsi: [0, 0.62],
+    callbreak: [0.3, 0.83],
+    ohhell: [0.51, 1.07],
+    maumau: [0, 0.83],
+    marias: [0, 1.23],
+    belot: [0.98, 1.3],
+    reversi: [0.74, 1.04],
+    crazy8: [0, 0.69],
+    star: [0.54, 1.1],
+    makao: [0, 0.81],
+    pesten: [0, 0.67],
+    schnapsen: [0, 1.37],
+    pinochle: [0.3, 0.83],
+    bela: [0.3, 0.81],
+    chkobba: [0, 1.06],
+    baloot: [0.59, 1.31],
+    mill: [0.3, 0.93],
+    tressette: [0, 1.29],
+    king: [0.64, 1.2],
+    gomoku: [0.3, 1.38],
+    kierki: [0.3, 1],
+    santase: [0, 1.47],
+    'xo-3': [0.3, 0.95],
+    'xo-4': [0, 0.42],
+    'xo-5': [0, 1.12],
+    'xo-9': [1.34, 1.69],
+    sea: [0, 0.55],
+    'sos-6': [0.75, 1.17],
+    'sos-8': [0.86, 1.35],
+    'sos-10': [0.9, 1.5],
+    mancala: [0.41, 0.92],
+    'ludo-tr': [0, 0.79],
+    'yatzy-es': [0, 1.24],
+    'truco-4': [0, 1.22],
+    'trucobr-4': [0, 1.49],
+    'pisti-4': [0, 1.33],
+    'ludo-pt': [0.45, 0.91],
+    'ludo-en': [0, 0.83],
+    'ludo-de': [0, 0.62],
+    'ludo-pl': [0, 0.84],
+    'ludo-es': [0.39, 1.03],
+    'yatzy-north': [0.09, 1.44],
+    'yatzy-yahtzee': [0, 1.47],
+    'domino-0': [0.94, 1.47],
+    'domino-1': [0.88, 1.41],
+    'domino-2': [0.51, 1.04],
+    'domino-3': [0, 0.76],
+    'domino-4': [0, 0.94],
+    mexicantrain: [1.33, 1.72],
+    pisyedili: [0, 0.72],
+    whot: [0, 0.82],
+    agonia: [0, 0.68],
+    macao: [0, 0.74],
+    'sedma-ro': [0, 1.31],
+    'sedma-hu': [0, 1.41],
+    'sedma-cs': [0.41, 1.23],
+    'sedma-sk': [1.09, 1.54],
+    xeri: [0.91, 1.5],
+    tarot3: [0, 0.53],
+    'checkers-en': [0.59, 0.84],
+    'checkers-tr': [0.58, 0.83],
+    'checkers-nl': [0.6, 0.88],
+    'checkers-ru': [0.57, 0.83],
+  };
+   
+  function gear(game, level, rand = Math.random) {
+    const m = mix[game];
+    if (!m || level > 2) return level;
+    const x = m[level - 1], low = x < 1 ? 1 : 2;
+    return rand() < x - low + 1 ? low + 1 : low;
+  }
+   
+  const wrap = (game, player, rand, at = 2) => (...a) => {
+    a[at] = gear(typeof game === 'function' ? game(a[0]) : game, a[at], rand);
+    return player(...a);
+  };
+  return { mix, gear, wrap };
+})();
+if (typeof module === 'object') module.exports = Levels;
+ 
+ 
+var Sos = (() => {
+  const sizes = [6,8,10], boards = {};
+   
+  function board(n) {
+    if (boards[n]) return boards[n];
+    const rows = [], through = Array.from({length:n*n}, () => []);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (const [dx,dy] of [[1,0],[0,1],[1,1],[-1,1]]) {
+      if (x+2*dx < 0 || x+2*dx >= n || y+2*dy >= n) continue;
+      const row = [0,1,2].map(k => (y+k*dy)*n + x+k*dx);
+      rows.push(row);
+      for (const i of row) through[i].push(row);
+    }
+    return boards[n] = { rows, through };
+  }
+  function start(o = {}) {
+    const n = sizes.includes(+o.size) ? +o.size : 8;
+    return { n, b:Array(n*n).fill(0), by:Array(n*n).fill(0), score:[0,0], lines:[], turn:1, last:-1, left:n*n, winner:null };
+  }
+  const legal = (s,m) => Number.isInteger(m) && m>=0 && m<2*s.b.length && s.winner == null && s.b[m >> 1] === 0;
+  const scores = (b,[x,y,z]) => b[x] === 1 && b[y] === 2 && b[z] === 1;
+  function gain(b,through,i,letter) {
+    b[i] = letter;
+    let n = 0;
+    for (const row of through[i]) if (scores(b,row)) n++;
+    b[i] = 0;
+    return n;
+  }
+  function play(s,m) {
+    if (!legal(s,m)) return false;
+    const i = m >> 1, p = s.turn;
+    s.b[i] = (m & 1)+1; s.by[i] = p; s.last = i; s.left--;
+    const made = board(s.n).through[i].filter(row => scores(s.b,row));
+    for (const row of made) s.lines.push([...row,p]);
+    s.score[p-1] += made.length;
+    if (!made.length) s.turn = 3-p;
+    if (!s.left) s.winner = s.score[0] === s.score[1] ? 0 : s.score[0] > s.score[1] ? 1 : 2;
+    return true;
+  }
+
+  const pick = (list,rand) => list[Math.floor(rand()*list.length)];
+   
+  function opens(b,through,i,letter) {
+    b[i] = letter;
+    let yes = false;
+    for (const [x,y,z] of through[i]) {
+      const p = b[x], q = b[y], r = b[z];
+      if (!p && q === 2 && r === 1 || p === 1 && !q && r === 1 || p === 1 && q === 2 && !r) { yes = true; break; }
+    }
+    b[i] = 0;
+    return yes;
+  }
+  const empty = b => b.flatMap((v,i) => v ? [] : [i]);
+  function best(b,through,free) {
+    let top = 0, list = [];
+    for (const i of free) for (const letter of [1,2]) {
+      const n = gain(b,through,i,letter);
+      if (n > top) { top = n; list = []; }
+      if (n && n === top) list.push(i*2+letter-1);
+    }
+    return [list,top];
+  }
+   
+  function choose(s,level,rand = Math.random) {
+    if (s.winner == null) return think(s,Levels.gear('sos-'+s.n,level,rand),rand);
+  }
+   
+   
+  function think(s,level,rand) {
+    const { through } = board(s.n), b = s.b.slice(), free = empty(b), [list] = best(b,through,free);
+    const any = () => pick(free,rand)*2 + (rand() < .5 ? 1 : 0);
+    if (list.length && level > 1) return level === 3 && free.length < 8 ? exact(b,through,free,rand) : pick(list,rand);
+    if (level === 1) {
+      const all = free.flatMap(i => [i*2,i*2+1]).filter(m => gain(b,through,m >> 1,(m & 1)+1));
+      const here = s.last < 0 ? [] : all.filter(m => through[s.last].some(row => row.includes(m >> 1)));
+      if (here.length) return pick(here,rand);
+      if (all.length && rand() < .7) return pick(all,rand);
+      if (rand() < .5) return any();
+    }
+    const quiet = free.flatMap(i => [1,2].filter(letter => !opens(b,through,i,letter)).map(letter => i*2+letter-1));
+    if (level < 3) return quiet.length ? pick(quiet,rand) : any();
+    if (free.length < 8) return exact(b,through,free,rand);
+    return compare(b,through,quiet.length ? quiet : free.flatMap(i => [i*2,i*2+1]),rand);
+  }
+   
+  function exact(b,through,free,rand) {
+    const known = new Map();
+    function value(left) {
+      if (!left.length) return 0;
+      let key = 0;
+      for (const i of free) key = key*3 + b[i];
+      const seen = known.get(key);
+      if (seen !== undefined) return seen;
+      let top = -Infinity;
+      for (const i of left) { const rest = left.filter(j => j !== i); for (const letter of [1,2]) top = Math.max(top,after(i,letter,rest)); }
+      known.set(key,top);
+      return top;
+    }
+    function after(i,letter,rest) {
+      const n = gain(b,through,i,letter);
+      b[i] = letter;
+      const v = n ? n + value(rest) : -value(rest);
+      b[i] = 0;
+      return v;
+    }
+    let top = -Infinity, list = [];
+    for (const i of free) { const rest = free.filter(j => j !== i); for (const letter of [1,2]) {
+      const v = after(i,letter,rest);
+      if (v > top) { top = v; list = []; }
+      if (v === top) list.push(i*2+letter-1);
+    } }
+    return pick(list,rand);
+  }
+   
+   
+  function compare(b,through,moves,rand) {
+    const until = performance.now() + 90, copy = b.slice(), where = Array(b.length), free = [];
+    if (moves.length > 24) moves = moves.map(m => [rand(),m]).sort((x,y) => x[0]-y[0]).slice(0,24).map(x => x[1]);
+    const sum = moves.map(() => 0), tries = moves.map(() => 0);
+    function run(m) {
+      free.length = 0;
+      for (let i = 0; i < b.length; i++) { copy[i] = b[i]; if (!b[i]) { where[i] = free.length; free.push(i); } }
+      const chances = [];
+      let mine = true, diff = 0, next = m;
+      for (;;) {
+        const i = next >> 1, n = gain(copy,through,i,(next & 1)+1), last = free.pop();
+        copy[i] = (next & 1)+1;
+        if (last !== i) { free[where[i]] = last; where[last] = where[i]; }
+        if (n) diff += mine ? n : -n; else mine = !mine;
+        if (!free.length) return diff;
+        for (const [x,y,z] of through[i]) {
+          const p = copy[x], q = copy[y], r = copy[z];
+          if (!p && q === 2 && r === 1) chances.push(x*2);
+          else if (p === 1 && !q && r === 1) chances.push(y*2+1);
+          else if (p === 1 && q === 2 && !r) chances.push(z*2);
+        }
+        next = -1;
+        while (chances.length) { const c = chances.splice(rand()*chances.length|0,1)[0]; if (!copy[c >> 1]) { next = c; break; } }
+        for (let t = 0; next < 0 || t && t < 12 && opens(copy,through,next >> 1,(next & 1)+1); t++) next = free[rand()*free.length|0]*2 + (rand() < .5 ? 1 : 0);
+      }
+    }
+    for (let round = 0; round < 60; round++) for (let k = 0; k < moves.length; k++) {
+      if (round && performance.now() > until) { round = 60; break; }
+      sum[k] += run(moves[k]); tries[k]++;
+    }
+    let top = -Infinity, move;
+    sum.forEach((v,k) => { if (v/tries[k] > top) { top = v/tries[k]; move = moves[k]; } });
+    return move;
+  }
+  return { sizes, board, start, legal, play, choose };
+})();
+if (typeof module !== 'undefined') module.exports = Sos;
+ 
+ 
+const Pencil = (() => {
+  const $ = id => document.getElementById(id), cfg = JSON.parse($('cfg').textContent), T = cfg.t;
+  const lang = document.documentElement.lang, key = 'solicards-'+cfg.game+'-'+lang, board = $('board');
+  const read = (k,d) => { try { return JSON.parse(Soli.store.getItem(key+k)) ?? d; } catch { return d; } };
+  const write = (k,v) => { try { Soli.store.setItem(key+k,JSON.stringify(v)); } catch {   } };
+  const rules = {...Object.fromEntries(cfg.options.map(o => [o.id,o.def])),...read('-rules',{})};
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const saved = read('',{});
+  let level = read('-opt',2), series = saved.series || [0,0,0], starts = saved.starts || 0, game;
+  board.classList.add('pencil');
+
+   
+  const strokes = {
+    x:[['M19 17C38 36 60 61 83 84','M81 16C62 37 39 60 17 83'],['M16 21C37 39 62 59 84 80','M83 19C60 38 41 62 20 85'],['M21 15C41 40 59 58 81 85','M85 21C64 41 37 58 16 80']],
+    o:[['M57 15C32 11 14 30 16 53C18 75 37 87 56 84C77 81 88 63 84 43C80 24 65 14 47 16'],['M45 14C24 18 12 38 16 58C20 79 42 89 62 82C82 75 89 52 80 34C72 18 56 12 40 17'],['M61 17C39 9 17 23 15 47C13 70 31 87 53 85C75 83 88 65 85 44C82 26 69 14 52 15']],
+    s:[['M73 27C65 12 36 12 30 29C25 44 43 48 53 51C68 55 79 62 72 77C64 90 33 88 26 72'],['M71 24C60 11 33 15 30 32C28 46 46 49 56 53C70 58 78 68 69 79C58 91 33 86 27 74'],['M75 29C68 14 40 10 31 26C24 41 41 47 52 50C66 54 77 60 74 74C69 90 37 90 25 75']]
+  };
+  const path = (d,n = 0) => `<path d="${d}" pathLength="1"${n ? ` style="--after:${n}"` : ''}/>`;
+  const ink = (kind,i,cls = '') => `<svg class="ink ${cls}" viewBox="0 0 100 100" aria-hidden="true">${strokes[kind][(i*7+(i>>2))%3].map(path).join('')}</svg>`;
+   
+  const rule = (x,y,X,Y,k = 0) => {
+    const dx = X-x, dy = Y-y, bend = ((k*37%11)-5)/900;
+    return path(`M${x} ${y}Q${(x+X)/2 + dy*bend} ${(y+Y)/2 - dx*bend} ${X} ${Y}`,k);
+  };
+
+   
+  function first() {
+    const you = rules.first === 1 || rules.first !== 2 && starts % 2 === 0;
+    starts++;
+    return you;
+  }
+  function count(result) { series[result]++; }
+  const save = state => { if (!Friends.active) write('',{...state,series,starts}); };
+
+   
+  const sure = document.createElement('dialog');
+  let then;
+  sure.className = 'sure'; sure.setAttribute('aria-label',T.sure);
+  sure.innerHTML = `<p>${T.sure}</p><div><button>${T.keep}</button><button class="go">${T.neu}</button></div>`;
+  document.body.append(sure);
+  sure.onclick = e => {
+    if (e.target === sure || e.target.closest('button')) sure.close();
+    if (e.target.closest('.go')) then();
+  };
+  function ask(go) { if (game.busy()) { then = go; sure.showModal(); } else go(); }
+
+   
+  const chips = cfg.options.find(o => o.chips), bar = document.createElement('div'), about = document.createElement('p');
+  bar.className = 'chips'; about.className = 'about';
+  if (chips) {
+    bar.setAttribute('role','group'); bar.setAttribute('aria-label',chips.label);
+    bar.innerHTML = chips.values.map((v,i) => `<button type="button" data-v="${v}">${chips.names?.[i] ?? v+' × '+v}</button>`).join('');
+    bar.onclick = e => {
+      const v = +e.target.dataset.v;
+      if (!v || v === rules[chips.id]) return;
+      ask(() => { rules[chips.id] = v; write('-rules',rules); game.fresh(); });
+    };
+  }
+  function mark(value = rules[chips?.id]) {
+    for (const b of bar.children) b.setAttribute('aria-pressed',+b.dataset.v === value);
+    about.textContent = typeof T.about === 'string' ? T.about : T.about?.[value] ?? '';
+    about.hidden = !about.textContent;
+  }
+
+   
+  const people = document.createElement('div');
+  people.className = 'players';
+  function players(list,label,value) {
+    const one = p => `<span class="${p.pen}${p.on ? ' on' : ''}">${p.mark || ''}<em>${p.name}</em><b>${p.score}</b></span>`;
+    people.innerHTML = one(list[0])+`<small>${label} <b dir="ltr">${value}</b></small>`+one(list[1]);
+  }
+
+   
+  const say = document.createElement('p'), end = $('end');
+  say.className = 'tell'; say.setAttribute('role','status');
+  end.removeAttribute('role'); end.removeAttribute('aria-modal'); end.removeAttribute('aria-labelledby');
+  end.querySelector('.fan').remove(); $('endb').remove();
+  $('endgo').textContent = T.again;
+  $('endgo').onclick = () => game.fresh();
+  function tell(text,note = '') {
+     
+    if (!Friends.active) { EndShow.reset(); end.hidden = true; }
+    say.hidden = false;
+    if (!note && say.textContent===text) return;
+    say.textContent = text;
+    if (note) { const small = document.createElement('small'); small.textContent = note; say.append(small); }
+  }
+  function finish(text,detail) {
+    say.hidden = true;
+    const line=[text,detail].filter(Boolean).join(' · ');
+    $('endh').textContent=text;
+    if (detail) $('endh').append(Object.assign(document.createElement('small'),{textContent:detail}));
+    EndShow.review(T,line,{anchor:say,inline:true,won:text===T.won});
+  }
+
+  $('new').onclick = () => ask(() => game.fresh());
+  $('opt').value = level;
+  $('opt').onchange = e => write('-opt',level = +e.target.value);
+  const panel = $('rulesBox');
+  panel.innerHTML = `<h2>${T.rules}</h2>` + cfg.options.filter(o => !o.chips).map(o =>
+    `<label class="opt"><span>${o.label}${o.note ? '<small>'+o.note+'</small>' : ''}</span><select data-o="${o.id}">${o.values.map((v,i) =>
+      `<option value="${v}"${rules[o.id] === v ? ' selected' : ''}>${o.names?.[i] ?? v}</option>`).join('')}</select></label>`
+  ).join('') + `<p class="note">${T.rulesNote}</p><button class="done">${T.done}</button>`;
+  panel.onchange = e => {
+    if (!e.target.dataset.o) return;
+    rules[e.target.dataset.o] = +e.target.value;
+    write('-rules',rules);
+    if (e.target.dataset.o === 'first') starts = 0;
+    if (!(game.begun || game.busy)()) game.fresh();  
+  };
+  panel.onclick = e => { if (e.target === panel || e.target.closest('.done')) panel.close(); };
+  $('rules').onclick = () => panel.showModal();
+  const sty = $('sty'), look = {table:'green',back:'red',cards:'classic'}, root = document.documentElement;
+  try { Object.assign(look,JSON.parse(Soli.store.getItem('solicards-look'))); } catch {   }
+  const paint = () => { for (const k in look) root.dataset[k] = look[k]; };
+  paint();
+  sty.innerHTML = '<div data-row="table">'+['green','blue','wine','night'].map(v =>
+    `<button class="sw sw-table" data-v="${v}" aria-label="${T.styles?.table || 'Table'} ${T.styles?.[v] || v}"></button>`).join('')+'</div>';
+  sty.onclick = e => {
+    if (e.target === sty) return sty.close();
+    if (!e.target.dataset.v) return;
+    look.table = e.target.dataset.v; paint();
+    try { Soli.store.setItem('solicards-look',JSON.stringify(look)); } catch {   }
+  };
+  $('style').onclick = () => sty.showModal();
+
+   
+  function walk(grid,columns,at = i => i) {
+    grid.addEventListener('keydown',e => {
+      const step = { ArrowLeft:-1, ArrowRight:1, ArrowUp:-columns(), ArrowDown:columns() }[e.key];
+      if (!step || !e.target.dataset.i) return;
+      e.preventDefault();
+      const list = [...grid.querySelectorAll('button')], from = at(list.indexOf(e.target)), to = from+step;
+      if (to < 0 || to >= list.length || Math.abs(step) === 1 && Math.floor(to/columns()) !== Math.floor(from/columns())) return;
+      list[at(to)].focus();
+    });
+  }
+   
+   
+  const think = (move,ms = 420,on = false) => {
+    const wait = reduced.matches ? 70 : ms;
+    return on ? setTimeout(move,Computer.delay(wait)) : Computer.schedule(move,wait);
+  };
+
+   
+  function pair(r) {
+    const s = r.score || [0,0,0], done = r.end == null ? -1 : r.end < 0 ? 2 : r.end === r.host ? 0 : 1;
+    const total = s.map((n,k) => n + (k === done ? 1 : 0)), host = r.host, mine = Friends.local || Friends.seat === host;
+    const names = Friends.local ? [1,2].map(n => T.player.replace('{}',n)) : mine ? [T.you,T.friend] : [T.friend,T.you];
+    const list = [{side:host+1,name:names[0],score:total[0]},{side:2-host,name:names[1],score:total[1]}];
+    return { list:mine ? list : list.reverse(), draws:total[2] };
+  }
+  function begin(g) {
+    game = g;
+    board.append(tools,...(chips ? [bar,about] : []),people,...g.parts,say,end);
+  }
+   
+  const tools = document.createElement('div');
+  tools.className = 'tools';
+  function friends(...args) {
+    Friends.mount(...args);
+    tools.append($('friend-start'),$('last-move'));
+  }
+  return { $, cfg, T, lang, board, read, write, rules, saved, reduced, strokes, path, ink, rule, first, count, save, ask, mark, players, friends, tell, finish, walk, think, pair, begin,
+    get level() { return level; }, get series() { return series; } };
+})();
+ 
+(() => {
+  const P = Pencil, {$,T,board,rules} = P, sheet = document.createElement('div');
+  sheet.className = 'sheet letters';
+  sheet.innerHTML = '<div class="grid"></div><div class="choice" hidden><button type="button" data-l="1" aria-label="S"></button><button type="button" data-l="2" aria-label="O"></button></div>';
+  const [grid,choice] = sheet.children;
+  let {S,me = 1} = P.saved, timer, cells, art, shown = -1, room, armed = -1;
+  const pen = p => (Friends.active ? p === 1 : p === me) ? 'x' : 'o', kind = v => v === 1 ? 's' : 'o';
+  choice.querySelectorAll('button').forEach((b,k) => { b.innerHTML = `<svg class="ink" viewBox="0 0 100 100" aria-hidden="true">${P.path(P.strokes[kind(k+1)][0][0])}</svg>`; });
+
+  function frame() {
+    const n = S.n, rule = [];
+    sheet.dataset.letters = n;
+    grid.style.setProperty('--n',n);
+    for (let k = 0; k <= n; k++) rule.push(P.rule(k,0,k,n,k),P.rule(0,k,n,k,k+3));
+    grid.innerHTML = S.b.map((_,i) => `<button type="button" data-i="${i}"></button>`).join('')+
+      `<svg class="frame" viewBox="0 0 ${n} ${n}" aria-hidden="true">${rule.join('')}</svg><svg class="rows" viewBox="0 0 ${n} ${n}" aria-hidden="true"></svg>`;
+    cells = [...grid.querySelectorAll('button')]; art = grid.lastChild;
+    shown = -1;
+  }
+   
+  const scored = () => S.lines.length > 0 && S.lines.at(-1).slice(0,3).includes(S.last);
+  function render(still = false) {
+    const done = S.winner != null, side = Friends.active ? Friends.me() : me, mine = !done && S.turn === side, n = S.n;
+    const fresh = !still && S.last >= 0 && S.last !== shown;
+    close();
+    for (const [i,e] of cells.entries()) {
+      const v = S.b[i];
+      if (v && (!e.firstChild || i === S.last && fresh || e.classList.contains('tip')))
+        e.innerHTML = `<svg class="ink${i === S.last && fresh ? ' draw' : ''}" viewBox="0 0 100 100" aria-hidden="true">${P.path(P.strokes[kind(v)][(i*7+(i>>2))%3][0])}</svg>`;
+      else if (!v && e.firstChild) e.innerHTML = '';
+      e.className = (v ? pen(S.by[i]) : '')+(i === S.last ? ' last' : '');
+      e.setAttribute('aria-label',String.fromCharCode(65+i%n)+((i/n|0)+1)+(v ? ' '+'SO'[v-1] : ''));
+      e.setAttribute('aria-disabled',!mine || !!v);
+    }
+    if (art.children.length > S.lines.length) art.innerHTML = '';
+    for (const [k,[a,,c,p]] of S.lines.entries()) {
+      if (k < art.children.length) continue;
+      const at = i => [i%n+.5,(i/n|0)+.5], [x,y] = at(a), [X,Y] = at(c), dx = (X-x)*.14, dy = (Y-y)*.14;
+      art.insertAdjacentHTML('beforeend',`<g class="${pen(p)}${still ? '' : ' draw'}">${P.rule(x-dx,y-dy,X+dx,Y+dy,k)}</g>`);
+    }
+    shown = S.last;
+    const mark = p => `<svg class="ink pen" viewBox="0 0 100 100" aria-hidden="true">${P.path('M16 22C30 18 70 18 84 22')}${P.path('M18 50C34 46 66 47 82 51')}${P.path('M16 79C36 75 64 75 84 79')}</svg>`;
+    const who = (list,a,b) => P.players(list.map(p => ({...p,pen:pen(p.side),mark:mark(p.side),score:S.score[p.side-1],on:!done && S.turn === p.side})),T.wins,a+' : '+b);
+    if (Friends.active) { const {list} = P.pair(room); who(list,list[0].score,list[1].score); }
+    else who([{name:T.you,side:me},{name:T.cpu,side:3-me}],P.series[0],P.series[1]);
+    P.mark(n);
+    $('hint').disabled = !mine;
+    if (!done) P.tell(Friends.active ? '' : !mine ? T.thinking : scored() ? T.more : T.turn,!Friends.active && mine && S.n**2-S.left < 2 && T.tap);
+    else if (!Friends.active) P.finish(!S.winner ? T.draw : S.winner === me ? T.won : T.lost,S.score[me-1]+' : '+S.score[2-me]);
+    else P.tell('');
+    board.dataset.turn = done ? 'end' : mine ? 'me' : 'cpu';
+  }
+  function close() {
+    choice.hidden = true;
+    if (armed >= 0) cells[armed]?.classList.remove('armed');
+    armed = -1;
+  }
+  function update(still) {
+    clearTimeout(timer);
+    P.save({S,me});
+    render(still);
+    if (S.winner == null && S.turn !== me) timer = P.think(() => play(Sos.choose(S,P.level)),480,scored());
+  }
+  function play(m) {
+    if (Friends.play(m)) return;
+    const mine = S.turn === me;
+    if (!Sos.play(S,m)) return;
+    if (mine) Soli.played(); else Soli.speak(T.cpu,cells[m>>1].getAttribute('aria-label'),m&1?'O':'S');
+    if (S.winner != null) P.count(!S.winner ? 2 : S.winner === me ? 0 : 1);
+    update();
+  }
+  const turn = () => S.winner == null && S.turn === (Friends.active ? Friends.me() : me);
+   
+  grid.onclick = e => {
+    const b = e.target.closest('button');
+    if (!b || !turn() || S.b[b.dataset.i]) return close();
+    const i = +b.dataset.i, again = armed === i;
+    close();
+    if (again) return;
+    armed = i; b.classList.add('armed');
+    const box = b.getBoundingClientRect(), all = sheet.getBoundingClientRect();
+    choice.hidden = false;
+    choice.className = 'choice '+pen(S.turn);
+    const w = choice.offsetWidth, h = choice.offsetHeight, up = box.top-all.top-h-6;
+    choice.style.left = Math.max(2,Math.min(all.width-w-2,box.left-all.left+box.width/2-w/2))+'px';
+    choice.style.top = (up > -8 ? up : box.bottom-all.top+6)+'px';
+    if (!e.detail) choice.firstChild.focus();
+  };
+  choice.onclick = e => {
+    const l = +e.target.closest('button')?.dataset.l, i = armed;
+    if (l && i >= 0) { close(); play(i*2+l-1); if (!e.detail) cells[i].focus({preventScroll:true}); }
+  };
+  addEventListener('pointerdown',e => { if (armed >= 0 && !e.target.closest('.letters')) close(); });
+  addEventListener('keydown',e => {
+    const i = armed >= 0 ? armed : +(document.activeElement?.closest('.letters .grid button')?.dataset.i ?? -1);
+    if (e.key === 'Escape') return close();
+    const l = { s:1, o:2 }[e.key.toLowerCase()];
+    if (l && i >= 0 && !e.ctrlKey && !e.metaKey && turn() && !S.b[i]) { e.preventDefault(); play(i*2+l-1); cells[i].focus(); }
+  });
+  P.walk(grid,() => S.n);
+  $('hint').onclick = () => {
+    for (const e of cells) if (e.classList.contains('tip')) { e.innerHTML = ''; e.classList.remove('tip'); }
+    const m = Sos.choose(S,3), e = cells[m >> 1];
+    e.innerHTML = `<svg class="ink draw" viewBox="0 0 100 100" aria-hidden="true">${P.path(P.strokes[kind((m & 1)+1)][0][0])}</svg>`;
+    e.classList.add('tip');
+  };
+  function fresh() {
+    Computer.reset();
+    clearTimeout(timer);
+    S = Sos.start({size:rules.size}); me = P.first() ? 1 : 2;
+    frame(); update();
+  }
+  P.begin({ parts:[sheet], fresh, busy:() => S.winner == null && S.n*S.n-S.left > 3 });
+  P.friends(Sos,rules,(s,r) => {
+    clearTimeout(timer);
+    const other = !S || s.n !== S.n || !cells || !room;
+    S = s; room = r;
+    if (other) frame();
+    render(other);
+  },() => '',[T.blue,T.red]);
+  Friends.solo(() => { if (S) { frame(); update(true); } else fresh(); });
+})();

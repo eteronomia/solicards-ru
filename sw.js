@@ -21,9 +21,17 @@ async function usable(path,r) {
 async function save(name,url,response) {
   if (!await usable(new URL(url,location.origin).pathname,response)) return;
   const cache = await caches.open(name);
+   
   await cache.put(url,response);
   const keys = await cache.keys(), limit = name === pages ? 10 : 120;
-  for (const key of keys.slice(0,Math.max(0,keys.length-limit))) await cache.delete(key);
+  if (keys.length <= limit) return;
+  let candidates = keys;
+  if (name === files) {
+    const saved = await (await caches.open(pages)).matchAll();
+    const html = (await Promise.all(saved.map(r => r.text()))).join('\n');
+    candidates = keys.filter(key => !html.includes(new URL(key.url).pathname));
+  }
+  for (const key of candidates.slice(0,keys.length-limit)) await cache.delete(key);
 }
 self.addEventListener('install',(e) => {
    
@@ -60,7 +68,7 @@ self.addEventListener('fetch',(e) => {
     catch {
       const hit = await cached();
       if (hit) return hit;
-      if (page && pathname === '/') {
+      if (page && (pathname === '/' || /^\/[a-z]{2}(?:-[a-z]+)?\/$/.test(pathname))) {
         const keys = await (await caches.open(pages)).keys();
         for (const key of keys.reverse()) {
           const url = new URL(key.url);

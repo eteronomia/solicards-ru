@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 220" fill="none" stroke="#394559" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" aria-hidden="true">
+  <path d="M23 197Q43 187 38 134L34 71 23 21M30 13l16 30Q77 23 139 26T222 14Q201 38 131 37T56 63Q45 73 49 136T65 197" fill="#f3d9ac"/>
+  <path stroke-width="1.3" opacity=".8" d="M32 193Q47 185 41 104M47 164l3 16m-7-84l-1-30q14-35 88-33M33 36l5 13m97-20q43 5 65-6M29 199l17-19m8 13-7-7"/>
+  <path stroke="#317459" fill="#90be81" stroke-width="2.3" d="M60 34Q54 14 74 9q2 15-14 25ZM81 29q3-24 25-21-5 16-25 21ZM63 51Q84 50 85 69 66 66 63 51ZM195 30q19 0 20 23-19-4-20-23ZM208 25q21-12 31 5-17 8-31-5ZM35 43Q14 24 6 46q13 6 29-3Z"/>
+  <path stroke-width="2.3" d="M99 24q-2 9 1 15l1 116M104 25l1 13M177 26l3 129M182 25l1 11"/>
+  <path d="M92 152l98-2-1 8-98 2Z" fill="#edb768"/><path stroke-width="1.2" d="M96 156l72-2"/>
+  <path stroke="#488162" stroke-width="2.4" d="M9 200q43-6 69 0m9 1q48-4 92-2m13-1q30-3 49 0M16 197l-5-8m8 7 3-10m44 11-2-10m5 10 5-9m127 7-6-10m9 10 4-7m8 8 4-21m-2 17-6-9m7 4 8-7"/>
+  <path stroke="#da7040" stroke-width="4" d="M220 174q-13-7-5-9l5 3q0-12 6-7l-2 8q12-4 7 3l-9 3Z"/>
+  <path stroke-width="1.6" d="M194 83q7-4 11 5 1-9 10-10m-3 20q4-3 8 3 1-6 7-8"/>
+  <g stroke="#244776" stroke-width="3.6"><g class="hm-part" opacity="1"><path d="M142 62 C105 61 107 109 141 108 C175 107 177 64 142 62 Z M135 64q-9-11-3-10t9 7q1-12 8-10t-3 10" fill="#fffdf3"/><path d="M131 81v2m19-3v2m-16 10q8 9 15-1"/><path stroke="#e88963" stroke-width="4" d="M121 88l4-1m31-1l4 1"/></g><g class="hm-part" opacity="1"><path d="M140 109q-2 17 1 43"/><path stroke="#cf5537" stroke-width="6" d="M136 112l9-1m-4 3q8 8 20 5"/></g><g class="hm-part" opacity="1"><path d="M140 120q-12 7-35-9m-1-3q-10-2-8 5t8 0"/></g><g class="hm-part" opacity="1"><path d="M141 121q19 1 35-16m1-3q8-5 8 3t-8 2"/></g><g class="hm-part" opacity="1"><path d="M141 151l-21 7-11 20-8-4q-5 2-1 6l10 4 2-5"/></g><g class="hm-part" opacity="1"><path d="M142 151l21 8 15 16 7-6q5-1 3 4l-10 9-4-5"/></g></g></svg>
