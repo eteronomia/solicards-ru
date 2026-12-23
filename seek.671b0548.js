@@ -1,0 +1,66 @@
+ 
+const aliases = {
+  tangram:'tangram|七巧板|タングラム|칠교놀이|탱그램',
+  hangman:'hangman|jogo da forca|adam asmaca|galgenmaennchen|ahorcado|impiccato|wisielec|pendu',
+  kanji:'和同開珎|漢字穴埋め|二字熟語|脳トレ|かんじパズル',
+  sudoku:'ナンバープレース',
+  bubbles:'bubble shooter|bubbles|bubble pop|jeux de bulles|sparabolle|spara bolle|burbujas|bolhas|balon patlatma|bublinky|kuplapeli',
+  scramble:'anagram|anagrams|word scramble|unscramble|word jumble|anagrammi|anagramas|anagrammes|buchstabensalat|wortsalat|kelime karıştırma|анаграммы|アナグラム|文字並べ替え',
+  pairs:'memory|memorama|matching pairs|concentration|pelmanism|jogo da memória|memotest|paare finden|gioco delle coppie|jeu des paires|jeu de mémoire|hafıza oyunu|eşleştirme|神経衰弱|めくりカード|짝맞추기|翻牌|мемори|найди пару|لعبة الذاكرة|משחק הזיכרון',
+  connect:'mahjong connect|二角取り|사천성|麻将连连看|麻將連連看',
+  crossword:'parole crociate|cruciverba|kreuzwortraetsel',
+  namegame:'stadt land fluss|basta|alto el lapiz|adedonha|stop|petit bac|panstwa miasta|nomi cose citta|isim sehir hayvan|name place animal thing',
+  pctruthdare:'truth or dare questions|truth and dare|obbligo o verità domande|wahrheit oder pflicht fragen|doen durven of de waarheid',
+  pcnever:'never have i ever questions|ich hab noch nie fragen|yo nunca nunca|non ho mai domande|eu nunca',
+  pcrather:'would you rather questions for kids|preferiresti domande|würdest du eher fragen|que prefieres',
+  pcthis:'this or that questions|either or', pclikely:'who is most likely to questions',
+  pctalk:'icebreaker questions|conversation starters|questions for couples|domande per conoscersi',
+  coin:'coin flip|coin toss|heads or tails|testa o croce|cara o cruz|cara ou coroa|pile ou face|kopf oder zahl|münzwurf|orzeł czy reszka|yazı tura|kop of munt|kruis of munt|krona eller klave|орёл или решка|コイントス|동전 던지기|抛硬币|擲硬幣',
+  dice:'dice roller|d6|d20|dadi|dados|würfeln|rzut kostką|zar|tärning|terning|кубик|кости|サイコロ|주사위|骰子',
+  wheel:'spin the wheel|wheel of names|random name picker|wheel spinner|name wheel|yes or no wheel|glücksrad selbst erstellen|ruota dei nomi|ruleta de nombres|roue de la fortune|roleta da sorte|koło fortuny|çarkıfelek|рулетка|колесо фортуны|ルーレット|돌림판|룰렛|转盘|轉盤',
+  lots:'random name picker|random team generator|name draw|draw straws|names out of a hat|random number generator|zufallsgenerator|losen|sorteggio|estrazione|sorteo|generador de equipos|tirage au sort|sorteio|losowanie|kura|ladder lottery|amidakuji|случайное число|жребий|あみだくじ|くじ引き|チーム分け|사다리타기|제비뽑기|팀 나누기|抽签|抽籤|分组',
+  rps:'rock paper scissors|ro sham bo|roshambo|schnick schnack schnuck|ching chang chong|knobeln|morra cinese|carta forbice sasso|pedra papel tesoura|joquempo|jokenpo|piedra papel tijera|cachipun|pierre papier ciseaux|chifoumi|shifumi|steen papier schaar|papier kamień nożyce|sten sax påse|sten saks papir|kivi paperi sakset|цу е фа|камень ножницы бумага|janken|じゃんけん|グーチョキパー|가위바위보|剪刀石头布|剪刀石頭布|猜拳',
+  bingo:'bingo caller|bingo card generator|printable bingo cards|bingo number generator|bingo spielen|bingozahlen|estrattore numeri bingo|cartones de bingo|bingo casero|cartelas de bingo|sorteador de bingo|loto cartons|tirage loto|bingokaart maken|karty do bingo|бинго карточки|лото|ビンゴカード 作成|ビンゴマシーン|빙고|宾果|賓果',
+  hunt:'treasure hunt|scavenger hunt clues|scavenger hunt riddles|treasure hunt clues for kids|birthday party games|schnitzeljagd|schnitzeljagd rätsel|schatzsuche|schatzjagd|kindergeburtstag|geburtstag|caccia al tesoro|indovinelli caccia al tesoro|caccia al tesoro indizi|compleanno|chasse au trésor|énigme chasse au trésor|jeu de piste|anniversaire|caça ao tesouro|pistas para caça ao tesouro|gincana|aniversário|gymkana|gincana|yincana|búsqueda del tesoro|cumpleaños|speurtocht kinderfeestje|speurtocht maken|schattenjacht|verjaardag|skattejagt|fødselsdag|poszukiwanie skarbów|podchody|urodziny|skattjakt|skattjakt ledtrådar|barnkalas|födelsedag|rebusløp|skattejakt|bursdag',
+  huntlist:'scavenger hunt|scavenger hunt ideas|nature scavenger hunt|photo scavenger hunt|outdoor scavenger hunt|schnitzeljagd aufgaben|fotojagd|waldrallye|suchliste|caccia al tesoro nel bosco|caccia al tesoro fotografica|chasse au trésor nature|chasse aux objets|chasse aux photos|lista de caça ao tesouro|caça às fotos|gymkana fotográfica|gymkana de objetos|zoeklijst|fotospeurtocht|natuurspeurtocht|skattejagt liste|fotojagt|podchody zadania|zadania na podchody|skattjakt lista|letarlista|fotojakt|let og finn|skattejakt liste',
+  pcmime:'charades generator|charades ideas|ジェスチャーゲーム お題|gioco dei mimi|pantomime begriffe',
+  reaction:'reaction time test|reflex test|reflex game|reaction speed|traffic light|reaktionszeit|reaktionsspiel|reflextest|ampeltest|test de reflejos|tiempo de reacción|juego de reflejos|teste de reação|tempo de reação|temps de réaction|test de réflexes|tempo di reazione|test di reazione|czas reakcji|refleks|время реакции|тест на рефлексы|скорость реакции|час реакції|швидкість реакції|tepki süresi|反応速度|反射神経ゲーム|10秒チャレンジ|반응속도|순발력',
+  clicks:'click speed test|clicks per second|cps|click test|click counter|jitter click|spacebar test|klicktest|klicks pro sekunde|clics por segundo|test de clics|cliques por segundo|teste de clique|clics par seconde|test de clic|clic al secondo|kliknięcia na sekundę|test klikania|клики в секунду|скорость кликов|кпс|кліки за секунду|saniyede tıklama|tıklama testi|連打|連打速度|クリック測定|클릭 속도|초당 클릭|연타',
+  numbers:'schulte|schulte table|schulte grid|find the numbers|concentration game|speed reading|schulte tafel|konzentrationsspiel|tabla schulte|juego de concentración|tabela schulte|jogo de concentração|tableau de schulte|jeu de concentration|gioco di concentrazione|tablica schulte|gra na koncentrację|скорочтение|концентрация внимания|швидкочитання|концентрація уваги|hızlı okuma|dikkat oyunu|1から25|数字を順番に|숫자 찾기|집중력 게임',
+  mystery:'lateral thinking puzzles|situation puzzles|yes or no riddles|mystery riddles|ウミガメのスープ 問題|水平思考クイズ|だんご|海龜湯題目|情境猜謎|Laterale Rätsel|Rätselgeschichten|Ja Nein Geschichten|historias misteriosas para resolver|acertijos de pensamiento lateral|enigmas para resolver|pensamento lateral|énigmes policières|énigmes à résoudre|jeu d’énigmes oui ou non|zagadki detektywistyczne|zagadki kryminalne|enigmi da risolvere|misteri da risolvere|storie da risolvere|indovinelli gialli|загадки-детективи|загадки-данетки|детективные загадки|바다거북 수프|추리퀴즈|추리 게임',
+  twisters:'tongue twisters for kids|hard tongue twisters|tonguetwisters|peter piper|早口言葉 難しい|はやくちことば|trabalenguas para niños|trabalenguas cortos|tekerleme|şaşırtmaca|scioglilingua difficili|zungenbrecher für kinder|trava lingua|tungevridere|tongtwisters|발음 연습 문장|kielenmurteet|hokemat|tungebrekkere|绕口令',
+  klondike:'classic solitaire|solitaire|solitario|patience|pasjans|косынка', mines:'minesweeper|buscaminas|campo minato|démineur',
+  jigsaw:'jigsaw puzzles|puzzle|yapboz', lines:'color lines|kulki',
+  wordsearch:'word search|wordsearch|suchsel|caça palavras|crucipuzzle|kelime avı|поиск слов|пошук слів|ワードサーチ',
+  matches:'matches|match puzzle|streichhölzer|cerillos|fósforos|palillos|allumette|fiammifero|zapałki|kibrit',
+  snake:'nokia|serpiente|viborita|cobrinha|serpent|schlange|wąż|yılan|змейка|змійка|貪吃蛇|뱀 게임|지렁이|ヘビゲーム|دودة|נחש|साँप',
+  ludo:'parchís|parcheesi|pachisi|mensch ärgere dich nicht|petits chevaux|chińczyk|kızma birader',
+  jackaroo:'jackaroo|jakaroo|tock|toc|dog|جكارو|جاكرو', gomoku:'tic tac toe|five in a row|caro', reversi:'othello', checkers:'draughts|damas|dames',
+  shogi:'japanese chess|将棋|しょうぎ|詰将棋|쇼기|日本將棋', xiangqi:'chinese chess', star:'chinese checkers', mill:'nine mens morris', mahjong:'mah jongg|mahjong solitaire|shanghai|shanghai solitaire|mah jong',
+  freecell:'carta blanca', koikoi:'hanafuda', yatzy:'yahtzee|generala', basic:'rummy', gin:'gin rummy',
+  tictactoe:'tic tac toe|noughts and crosses|xo|ox|gato|filetto|jogo do galo', seabattle:'морской бой|barquitos|touché coulé|schiffchen|vaporase', dots:'dots and boxes|quadratini|petits carrés|szewc',
+  riichi:'4人麻雀|リーチ麻雀|マージャン|japanese mahjong|mah jongg'
+};
+const fold = s => s.toLowerCase().normalize('NFKD').replace(/\p{Diacritic}/gu,'')
+  .replace(/ł/g,'l').replace(/ı/g,'i').replace(/ß/g,'ss').replace(/[^\p{L}\p{N}\p{M}]/gu,'');
+ 
+const wordsOf = name => name.split(/[^\p{L}\p{N}\p{M}]+/u).map((_,i,all) => fold(all.slice(i).join(''))).filter(Boolean);
+const keysOf = ({id,name,url}) => [name,id,url.split('/').at(-2),...(aliases[id] || '').split('|')].flatMap(wordsOf);
+ 
+const fits = (keys,q) => keys.some(q.length<4 && /^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}]/u.test(q) ? s=>s.startsWith(q) : s=>s.includes(q));
+const page = document.getElementById('seek');
+const status = page.nextElementSibling, groups = document.querySelectorAll('.group');
+const rows = [...document.querySelectorAll('.group li')].map(li => {
+  const a = li.firstChild;
+  return {li, a, keys:keysOf({id:a.dataset.id, name:a.querySelector('b').textContent, url:a.pathname})};
+});
+const find = () => {
+  const q = fold(page.value);
+  for (const {li,keys} of rows) li.hidden = !fits(keys,q);
+  for (const section of groups) section.hidden = !section.querySelector('li:not([hidden])');
+  const first = rows.find(({li}) => !li.hidden)?.a;
+  status.textContent = first ? '' : status.dataset.none;
+  return first;
+};
+page.oninput = find;
+page.form.onsubmit = e => { e.preventDefault(); if (page.value) find()?.click(); };
