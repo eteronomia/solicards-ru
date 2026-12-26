@@ -1,0 +1,59 @@
+.jigsaw [hidden] { display:none !important }
+.jigsaw .felt { color:var(--color-paper); padding:16px }
+.jigsaw .felt:has(#play:not([hidden])) { padding:10px }
+.jigsaw #rotate[aria-pressed=true], #edges[aria-pressed=true] { background:var(--color-brass); color:var(--color-ink) }
+#pictures { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:18px 16px }
+#pictures button { position:relative; border:none; background:none; padding:0; color:inherit; font:500 17px/1.3 var(--font-body); white-space:normal; align-self:start }
+#pictures img { width:100%; height:auto; display:block; border:3px solid var(--color-paper); border-radius:5px; box-shadow:0 3px 8px #0005; margin-bottom:7px }
+#pictures button:hover img { border-color:var(--color-brass) }
+#pictures b:not(:empty) { position:absolute; top:7px; right:7px; background:var(--color-accent); border-radius:50%; font:bold 21px/32px var(--font-body); width:32px; box-shadow:0 0 0 2px var(--color-paper) }
+.j-tools { display:flex; align-items:center; gap:8px; justify-content:center; font-variant-numeric:tabular-nums }
+.j-tools button, .j-table button { background:#0002; border-color:#efdfb98a; color:var(--color-paper); min-height:40px; padding:0 12px }
+.j-tools button:hover:not(:disabled), .j-table button:hover:not(:disabled) { background:#fff2 }
+#fit { display:grid; place-items:center }
+#progress { margin-inline-start:12px }
+#time { width:5ch; text-align:right; margin-inline-start:8px }
+.j-table { position:relative }
+#puzzle { width:100%; display:block; touch-action:none; cursor:grab }
+#puzzle:active { cursor:grabbing }
+.j-table button { position:absolute; bottom:37px; width:40px; height:74px; padding:0; font-size:32px }
+#next { right:0 }
+#prev { left:0 }
+#reference { padding:0; border:3px solid var(--color-paper); background:var(--color-paper); border-radius:6px; max-width:96vw }
+#reference::backdrop { background:#081710cc }
+#reference > div { display:flex; align-items:center; gap:8px; padding:0 0 3px 10px; color:var(--color-ink); font:16px/1.2 var(--font-body) }
+#reference button { margin-left:auto; font-size:26px }
+#preview, #final { max-width:100%; max-height:min(80svh, 90svh - 56px); display:block; margin:auto }
+#complete, #loading { text-align:center; line-height:1.4; text-wrap:balance }
+#final { max-height:calc(100svh - 390px); min-height:150px; object-fit:contain; margin-bottom:14px }
+#credit { font:700 20px/1.4 var(--font-display) }
+#artist { margin-top:5px; font-size:17px }
+#complete p { margin:8px 0 }
+#j-result { display:flex; flex-wrap:wrap; gap:10px 12px; justify-content:center; align-items:center }
+#j-result > :is(p,#daily-stats,.back-today) { flex:0 0 100% }
+#complete #daily-stats { margin:0 auto 12px }
+@media (max-width:900px) { #pictures { grid-template-columns:repeat(3,minmax(0,1fr)) } }
+@media (max-width:760px) {
+  #pictures { grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px 10px }
+  #pictures button { font-size:15px }
+  .jigsaw .felt { padding:12px 10px }
+  .jigsaw .felt:has(#play:not([hidden])) { padding:7px 4px }
+  .j-tools { font-size:15px; gap:5px }
+  .j-tools button { padding:0 7px; font-size:14px; white-space:normal }
+  #progress { margin-left:3px; white-space:nowrap }
+  #time { width:auto }
+  .jigsaw .bar #day { padding-inline:6px; justify-content:center }
+  .jigsaw .bar #day span { display:inline }
+  .jigsaw:not(.embed) .bar #day { min-height:40px }
+  .jigsaw:not(.embed) .bar #day svg { display:none }
+}
+@media (max-width:440px) {
+  .embed.jigsaw .bar-controls:has(#day) { grid-template-columns:auto 1fr }
+  .embed.jigsaw .bar-controls:has(#opt[hidden]) #day { grid-column:1/-1 }
+}
+@media (max-width:365px) { #time { display:none } }
+ 
+@media (orientation:landscape) and (max-height:500px) and (min-width:500px) and (pointer:coarse) {
+  .jigsaw:not(.embed) .felt:has(#play:not([hidden])) { padding:6px 10px }
+  .jigsaw:not(.embed) .j-table button { bottom:4px; height:66px }
+}

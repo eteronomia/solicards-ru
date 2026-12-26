@@ -1,0 +1,67 @@
+.manilleTable .tag { max-width: 29%; padding-inline: 8px; overflow: hidden; text-overflow: ellipsis; }
+.manilleTable .say { z-index: 620; font: 700 16px/1.15 var(--font-body); }
+.manilleTable .contract { right: 8px; translate: 0; border-radius: var(--radius); }
+@media (min-width: 761px) {
+  .manilleTable:not(.short-table) .contract { left: calc(50% + 118px); right: auto; }
+}
+.manilleTable .card:is(.ahead,.closing) { outline: 2px solid #ffda7c; outline-offset: 2px; }
+.manilleTable .say .suit-sign { background-color: var(--color-paper); border-radius: 3px; }
+#end .fan i { animation: none; }
+.manilleTable .manillePick { translate: -50% -50%; transform: none; width: min(320px,85%); padding: 10px; }
+.manillePick .nums { display: grid; width: 100%; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.manillePick button { min-height: 44px; padding: 5px 8px; font-size: 17px; }
+.manillePick button[aria-label] { font-size: 30px; padding: 0 8px; }
+.manillePick button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.manillePick .suit-sign { width: 23px; }
+.manilleTable.jumbo .mine.overlap .face :is(b,u) {
+  inset: 5% auto auto 0; width: min(var(--step),40px); text-align: center;
+  font-size: min(22px,calc(var(--step)*.68));
+}
+.manilleTable.jumbo .mine.overlap .face u { top: 36%; }
+.manilleTable.jumbo .mine.overlap .face em { display: none; }
+ 
+.botifarra .card .face { color: var(--color-ink); }
+.botifarra .face b { font-family: var(--font-body); }
+.botifarra.jumbo .face em {
+  inset: 31% 0 1%;
+  background: var(--deck) calc(var(--r)*100%/11) calc(var(--s)*100%/3) / 1200% 400% no-repeat;
+  width: 68%; margin: auto;
+}
+.botifarra.jumbo .face em span { display: none; }
+.botifarra.jumbo .card .face u { font-size: calc(var(--cw)*.31); }
+.botifarra.jumbo .mine.overlap .face u { top: 45%; }
+.botifarra .mine.overlap .face .suit-sign { width: min(24px,calc(var(--step)*.78)); }
+#sty.barajaStyle .sw-cards[data-v="classic"] {
+  height: 129px; background: white var(--deck) calc(800%/11) 100% / 1200% 400% !important;
+}
+#sty.barajaStyle .sw-cards[data-v="big"]::after { content: none; }
+#sty.barajaStyle .sw-cards[data-v="big"] { font-size: 30px; }
+.manillePaper { display: none; }
+@media print {
+  body > :not(main), main > :not(.manillePaper) { display: none !important; }
+  .manillePaper { display: block; font-size: 11pt; line-height: 1.28; color: black; }
+  .manillePaper h2 { font: 700 18pt var(--font-display); margin: 0 0 10pt; }
+  .manillePaper ol { padding-left: 18pt; }
+  .manillePaper li { margin-bottom: 5pt; }
+  .manillePaper table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  .manillePaper :is(th,td) { border: 1px solid; padding: 0; height: 17pt; }
+}
+.manilleTable:not(.botifarra) .pickTrump .nums { grid-template-columns: repeat(4,1fr); }
+.manilleTable:not(.botifarra) .pickTrump button:nth-child(n+5) { grid-column: span 2; }
+.manilleTable.manillen .pickTrump button:last-child { grid-column: 1 / -1; }
+.manilleTable .manillePick p { font-size: 17px; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .manilleTable .manillePick { width: 78%; padding-block: 6px; gap: 4px; }
+  .manilleTable .manillePick p { margin: 0; }
+  .manilleTable .manillePick button { padding-inline: 4px; font-size: 16px; }
+  .manilleTable .pickTrump button[aria-label] { font-size: 26px; }
+  .manilleTable .say { font-size: 15px; }
+  .manilleTable .contract { font-size: 14px; padding-inline: 8px; }
+}
+@media (max-height: 500px) and (min-width: 500px) {
+  .manilleTable.botifarra .pickTrump .nums { grid-template-columns: repeat(3,1fr); }
+}
+
+@media (min-width:761px) {
+  .bar #day.help { width:auto; padding-inline:12px; font-weight:600; }
+}

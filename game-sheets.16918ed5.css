@@ -1,0 +1,37 @@
+.print-game { max-width: 1060px; }
+.print-game a { color: var(--color-baize-2); }
+.paper-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 17px; margin-bottom: 8px; }
+.paper-tools button, .paper-tools button:hover { color: white; background: var(--color-baize-2); border-color: var(--color-baize-2); }
+.paper-tools button:hover { text-decoration: underline; }
+.paper-content { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); gap: 36px; margin-top: 20px; line-height: 1.45; }
+.paper-art { background: white; color: #24231f; align-self: start; border: 1px solid var(--color-rule); }
+.paper-art svg { width: 100%; display: block; }
+.paper-art .cut-square { padding: 4%; }
+.cut-models { display: grid; grid-template-columns: repeat(4,1fr); padding: 0 4% 3%; gap: 5%; }
+.cut-models figure { text-align: center; font-size: 16px; margin: 0; }
+.cut-models svg { height: 66px; margin-bottom: 5px; }
+.paper-foot { display: none; }
+.paper-more { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--color-rule); }
+@media (max-width: 740px) {
+  .paper-content { grid-template-columns: 1fr; gap: 22px; }
+  .cut-models svg { height: 48px; }
+  .paper-tools { column-gap: 12px; }
+}
+@media print {
+  @page { margin: 12mm; }
+  body { background: white; color: black; }
+  body > :not(main) { display: none !important; }
+  .paper-tools, .paper-play, .paper-more, .paper-rules h2 { display: none; }
+  .text.one.print-game { padding: 0; font-size: 11pt; line-height: 1.32; }
+  .print-game h1 { font-size: 19pt; margin: 0 0 4mm; }
+  .paper-content { display: block; margin: 0; line-height: inherit; }
+  .paper-art { margin: auto; width: 174mm; border: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .paper-art .cut-square { width: 148mm; margin: 0 auto 6mm; padding: 0; }
+  .cut-models { padding: 0; }
+  .cut-models figure { font-size: 11pt; }
+  .cut-models svg { height: 28mm; }
+  .paper-rules { margin-top: 5mm; }
+  .paper-rules p { max-width: none; }
+  .paper-rules p + p { margin-top: 1.5mm; }
+  .paper-foot { display: block; margin-top: 4mm; font-size: 10pt; }
+}

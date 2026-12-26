@@ -1,0 +1,68 @@
+.searched {max-width:1120px;padding-bottom:48px;line-height:1.4}
+.searched :is(h1,h2,h3) {font:700 clamp(23px,2.1vw,30px)/1.2 var(--font-display);letter-spacing:-.02em;text-wrap:balance;margin:0}
+.searched h1 {font-size:clamp(29px,3.35vw,46px);text-align:center;margin:20px auto 23px}
+.searched p {margin:8px 0;text-wrap:pretty}
+.searched a,.searched summary {color:var(--color-accent);text-decoration-thickness:1px}
+.searched a:hover {text-decoration-thickness:2px}
+.searched :is(article,nav,section) {scroll-margin-top:14px}
+.country-feature {display:flex;align-items:center;justify-content:center;gap:clamp(20px,4vw,54px);color:#fffaed;background:#114933 url(/img/felt.svg);border:6px solid var(--color-walnut);box-shadow:inset 0 0 0 2px var(--color-brass);border-radius:var(--radius);padding:24px 32px}
+.country-feature img {width:30%;height:auto;max-width:288px;transform:rotate(-5deg)}
+.country-feature div {max-width:47ch}
+.country-feature h2 {color:#ffe3ab}
+.country-feature a {display:inline-block;margin-top:8px;padding:10px 24px;border-radius:var(--radius);background:#ffe3ab;color:var(--color-walnut-2);font-weight:700;text-decoration:none}
+.country-feature a:is(:hover,:focus-visible) {background:#fff8e6;outline-color:#fff8e6}
+.searched nav {display:flex;justify-content:space-between;align-items:baseline;gap:16px;border-bottom:1px solid var(--color-rule);margin-bottom:26px}
+.searched nav>a {flex:none;padding:14px 0}
+.searched nav:has(details[open]) {flex-wrap:wrap;gap:0}
+.searched nav details[open] {width:100%}
+.searched summary {cursor:pointer;font-weight:600;padding:14px 0}
+.searched summary:hover {text-decoration:underline;text-underline-offset:4px}
+.country-index {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));column-gap:12px}
+.country-index a {display:flex;align-items:center;min-height:44px;font-size:17px}
+.country-list>p {max-width:73ch;color:var(--color-ink-2);font-size:17px;margin-bottom:20px}
+.country-list>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:4%}
+.country-list article {display:flex;gap:18px;border-top:1px solid var(--color-rule);padding:22px 4px;font-size:17px}
+.country-list article:target {background:#ffe8b5}
+.country-list article img {flex:none;object-fit:contain;filter:drop-shadow(0 2px 2px #40230833)}
+.country-list h3 {font-size:23px;margin-bottom:3px}
+.country-list b {font-weight:600;color:var(--color-baize)}
+.country-list small,.country-more,.country-source {font-size:16px}
+.country-list small {color:var(--color-ink-2)}
+.country-list .country-play {font-weight:650}
+.country-list .country-more {margin-bottom:0;line-height:1.65}
+.searched #press {border-top:2px solid var(--color-rule);padding:25px 0;margin-top:20px;font-size:17px}
+.searched #press p {max-width:70ch;margin:16px 0}
+.searched #press details {max-width:600px;border-block:1px solid var(--color-rule)}
+.searched #press details div {display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;font-size:16px;border-top:1px solid var(--color-rule)}
+.searched #press details a {padding:12px 0}
+.searched #press small {font-size:15px;color:var(--color-ink-2)}
+@media (max-width:900px) {
+  .country-list article {gap:10px}
+  .country-list article img {width:64px;height:83px}
+  .country-feature {padding:20px}
+}
+@media (max-width:760px) {
+  .country-list>div {display:block}
+  .country-list article {padding:18px 0;gap:14px}
+  .country-list h3 {font-size:21px}
+  .searched h1 {margin:10px 0 15px}
+  .searched nav {font-size:17px;margin-bottom:18px}
+  .country-feature {font-size:17px}
+}
+@media (max-width:570px) {
+  .country-feature {display:block;text-align:center;padding:10px 16px 18px;border-width:4px}
+  .country-feature img {display:block;width:148px;margin:0 auto 6px}
+  .country-feature p {text-wrap:balance;line-height:1.3}
+  .country-feature a {margin-top:4px}
+  .country-list>p {font-size:16px}
+  .country-index {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .searched #press details div {gap:8px;font-size:15px}
+}
+@media print {
+  .wrap.head,footer,.searched nav,.searched #press details,.searched #press p:first-of-type,.searched>a {display:none!important}
+  .searched,.country-feature {padding:0}
+  .country-feature {color:inherit;background:none;border:0;box-shadow:none}
+  .country-feature h2 {color:inherit}
+  .country-list>div {display:block}
+  .country-list article,.searched #press {break-inside:avoid}
+}

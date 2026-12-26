@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 250">
+ <title>Weli</title>
+ <defs>
+  <g id="bell" stroke="#382618" stroke-width="1.5" stroke-linecap="round">
+   <circle r="14" fill="#efb331"/>
+   <path fill="#438050" d="M-13 3H13Q9 13 0 14T-13 3"/>
+   <path fill="#bb3927" d="M-14 -2Q0 -5 14 -2V3Q0 0 -14 3Z"/>
+   <path d="M0 -14V-10M0 13V16" stroke-width="4"/>
+  </g>
+  <g id="row">
+   <use href="#bell" x="30" y="61"/><use href="#bell" x="80" y="61"/><use href="#bell" x="130" y="61"/>
+   <text x="10" y="30" font-size="27" font-weight="bold" fill="#392618">VI</text>
+   <path d="M10 87H150M10 92H150" stroke="#9c5e28" stroke-width="2"/>
+   <path d="M80 35C71 27 66 22 66 16Q68 5 80 13Q92 5 94 16C94 22 89 27 80 35Z" fill="#b52d25" stroke="#392618" stroke-width="2"/>
+  </g>
+ </defs>
+ <rect width="160" height="250" fill="#fffbed"/>
+ <use href="#row"/><use href="#row" transform="rotate(180 80 125)"/>
+ <text x="80" y="138" text-anchor="middle" fill="#392618" font-size="40" font-weight="bold">WELI</text>
+</svg>

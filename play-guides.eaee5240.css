@@ -1,0 +1,39 @@
+.play-guide { max-width: 1080px; line-height: 1.48; }
+.play-guide a, .play-guide h2, .play-guide h3 span { color: var(--color-baize-2); }
+.play-guide nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 24px; margin: 20px 0; }
+.play-guide nav a, .play-along { display: inline-block; padding: 8px 0; }
+.play-guide nav button { margin-left: auto; }
+.play-guide section { margin: 28px 0 42px; scroll-margin-top: 16px; }
+.play-items { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,405px),1fr)); gap: 20px 44px; }
+.play-items article { border-top: 1px solid var(--color-rule); padding-top: 14px; display: flow-root; }
+.play-items h3 { font: 700 23px/1.26 var(--font-display); margin: 0 0 7px; }
+.play-items .play-place { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+.play-items .play-place + p { margin-top: 0; }
+.play-items svg { float: right; width: min(40%,160px); margin: 0 0 10px 15px; }
+.play-sources summary { cursor: pointer; font-weight: 600; }
+.play-ref { font-size: 16px; color: var(--color-ink-2); }
+.play-ref a { display: inline-block; padding: 8px; font-weight: 600; }
+@media (max-width: 600px) {
+  .play-guide nav { gap: 0 16px; font-size: 17px; }
+  .play-guide nav button { margin: 0; min-height: 40px; }
+  .play-guide section { margin-top: 20px; }
+  .play-guide .lead { font-size: 19px; }
+}
+@media print {
+  @page { margin: 12mm; }
+  body { background: white; color: black; }
+  body > :not(main) { display: none !important; }
+  .play-guide :is(nav,.play-sources,.play-ref,.play-along) { display: none; }
+  .text.one.play-guide { padding: 0; font-size: 11pt; line-height: 1.35; }
+  .play-guide h1 { font-size: 21pt; }
+  .play-guide .lead, .play-items .play-place { font-size: 11pt; margin-bottom: 1mm; }
+  .play-guide section { margin: 3mm 0; }
+  .play-guide h2 { font-size: 16pt; break-after: avoid; }
+  .play-items h3 { font-size: 13pt; margin-bottom: 1mm; }
+  .play-items { display: block; }
+  .play-items article { break-inside: avoid; padding: 1.5mm 0; }
+  .play-guide p { max-width: none; }
+  .play-items svg { width: 41mm; margin-bottom: 0; }
+  .play-guide #group-2 { break-before: page; }
+  .play-guide #group-2 svg { width: 53mm; }
+}
