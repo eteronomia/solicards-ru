@@ -22,7 +22,10 @@ async function save(name,url,response) {
   if (!await usable(new URL(url,location.origin).pathname,response)) return;
   const cache = await caches.open(name);
    
-  await cache.put(url,response);
+   
+   
+   
+  await cache.put(String(url).split('#')[0],response);
   const keys = await cache.keys(), limit = name === pages ? 10 : 120;
   if (keys.length <= limit) return;
   let candidates = keys;

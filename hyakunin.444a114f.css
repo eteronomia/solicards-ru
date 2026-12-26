@@ -1,0 +1,125 @@
+#board.hyakunin {
+  color:var(--color-paper); text-align:center; min-height:0;
+  --gap:clamp(5px,1vw,12px); --cw:min(10.2vw,calc((100% - 9 * var(--gap))/10),12.8svh);
+}
+.hyakunin [hidden],#h-book [hidden],#h-variants[hidden],#h-paper { display:none }
+.h-tools,#h-hands,.h-print { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:center }
+.h-tools select { height:42px; min-height:42px; max-width:63%; font-size:16px; --edge:10px }
+.h-tools select:disabled { opacity:1; color:inherit; -webkit-text-fill-color:currentColor; background:none; border-color:transparent; padding:0 6px!important; text-align:center }
+ 
+#h-cards:empty { min-height:min(309px,39.3svh,26vw) }
+#h-read { min-height:100px; margin:4px auto 10px; align-content:center; text-wrap:balance }
+#h-read strong,#h-action strong { display:block; font:700 clamp(20px,2vw,26px)/1.45 var(--font-display) }
+#h-read strong span,.h-verse span { display:inline-block }
+#h-read small { display:block; font-size:16px; line-height:1.55 }
+#h-read small:first-child,#h-read strong:only-child { word-break:keep-all; text-wrap:wrap }
+#h-cards { display:grid; grid-template-columns:repeat(auto-fit,var(--cw)); justify-content:center; gap:var(--gap); container-type:inline-size }
+.h-wide #h-cards { grid-template-columns:repeat(10,var(--cw)) }
+.hyakunin .h-card {
+  width:100%; min-height:0; aspect-ratio: .68; padding:0; border:clamp(2px,.3vw,4px) solid #53763c;
+  background:#fff9e6; border-radius:3px; box-shadow:0 1px 0 #f7ebc7,0 3px 5px #081c1599;
+  opacity:1; color:#211c15; container-type:inline-size; touch-action:manipulation
+}
+.hyakunin .h-card:disabled { color:#211c15; opacity:1; cursor:default; -webkit-text-fill-color:currentColor }
+.h-kana { display:flex; flex-direction:row-reverse; justify-content:center; height:100%; padding-block:5%; font:500 25.2cqw/1.2 var(--font-display); letter-spacing:.025em }
+.h-kana span { writing-mode:vertical-rl; white-space:nowrap; text-align:start }
+.hyakunin .h-right { outline:3px solid #ffd379; background:#fff1b7 }
+.hyakunin .h-wrong { outline:3px solid #fa9179; background:#ffdfcd }
+@media(hover:hover) { .hyakunin .h-card:enabled:hover { background:#fff3cb; border-color:#bb883c } }
+#h-count,#h-hands { margin:12px auto 8px; font-size:17px; font-variant-numeric:tabular-nums }
+.hyakunin .go { min-width:10em; font-weight:700; margin-top:3px }
+#h-hands span { padding:5px 10px; border-bottom:2px solid transparent }
+#h-hands .h-now { border-color:#ffd379; color:#ffe2a5 }
+#h-piles { display:flex; justify-content:center; align-items:center; gap:clamp(20px,4vw,48px); margin-block:16px }
+#h-stock,#h-face {
+  width:min(36vw,26svh,214px); aspect-ratio:5/7; display:grid; place-items:center;
+  padding:0; border-radius:3px; line-height:1.5; font-family:var(--font-display); font-size:clamp(16px,2vw,22px)
+}
+#h-stock { color:#ffefcd; background:#324632; border:3px double #c8b583; outline:1px solid #d6bd82; outline-offset:-9px; box-shadow:0 2px #f4e3bf,0 4px #375144,0 6px #f4e3bf,0 9px 9px #10231e77 }
+#h-stock:disabled { opacity:1; box-shadow:none; border:1px solid #c8b583; background:none; outline:none }
+#h-face { position:relative; box-shadow:inset 0 0 0 1px #fff6; overflow:hidden }
+#h-face .h-printing { position:absolute; inset:0 }
+@media(prefers-reduced-motion:no-preference) {
+  #h-face .h-printing { animation:h-turn-card .22s ease-out }
+  @keyframes h-turn-card { from { transform:perspective(700px) rotateY(-80deg) } }
+}
+.h-printing { display:block; width:100%; height:100%; background:url(/img/hyakunin-1680.webp) 0 0/1000% 1000%; border:2px solid #254b30 }
+#h-action { min-height:5em; line-height:1.55 }
+#h-action strong { display:inline; font-size:1.1em }
+#h-variants { margin:12px 0 }
+#h-end { text-align:center }
+#poems { display:block; max-width:960px; margin:36px auto; padding-top:16px }
+#poems > p { margin:12px 0 }
+#h-query { display:block; font:inherit; width:min(100%,32em); padding:10px; border-radius:var(--radius); background:#fffdf6; border:1px solid var(--color-ink); margin:6px 0 14px }
+.h-print { justify-content:flex-start }
+#h-book { margin:20px auto }
+#h-book article { padding:20px 0; border-top:1px solid var(--color-rule); display:grid; grid-template-columns:auto 1fr; gap:6px 20px; align-items:center; break-inside:avoid }
+#h-book h3,#h-book p { margin:0; max-width:none; font-size:17px; line-height:1.65 }
+#h-book p:not(:first-of-type) { grid-column:1/-1 }
+#h-book small { font-size:14px; color:var(--color-ink-2) }
+#h-book p small { display:inline-block; min-width:8em }
+#h-book strong { color:var(--color-accent) }
+#h-book .h-verse { font:700 clamp(19px,2.4vw,25px)/1.6 var(--font-display); text-wrap:balance }
+@media(max-width:919px) {
+  #h-cards:empty { min-height:min(405px,39.5svh) }
+  #h-cards { grid-template-columns:repeat(auto-fit,min(16svh,calc((100% - 4 * var(--gap))/5))) }
+  .h-wide #h-cards { grid-template-columns:repeat(5,min(16vw,9.3svh)) }
+  .h-playing .h-tools { display:none }
+  .h-playing #h-read { min-height:146px; margin:2px auto 6px }
+  .h-playing #h-read small { line-height:1.32 }
+  .h-playing #h-count { margin-block:7px 4px }
+  #h-take .h-tools { flex-wrap:nowrap; gap:5px }
+  #h-range { min-width:0; width:12em }
+  #h-size,#h-speed { flex:none }
+  .h-wide #h-count { display:inline-block; margin:8px 10px 8px 0; font-size:14px }
+  .h-wide #h-start { min-width:7em; margin-top:7px; padding-inline:8px; font-size:15px }
+  #h-read { min-height:80px }
+  #h-read small { font-size:14px }
+  #h-read strong { font-size:18px }
+  #h-book h3,#h-book p { font-size:16px }
+  #poems > p { font-size:16px; margin-block:8px }
+  #h-book { margin-top:10px }
+  #h-book article { display:block; padding-block:12px }
+  #h-book p small { display:block; margin-top:5px }
+  .h-tools select,.h-print button { font-size:14px; --edge:6px; height:40px; min-height:40px }
+  .h-print button { padding:0 8px }
+  #h-hands { gap:3px; margin-block:6px }
+  #h-piles { margin-block:10px 14px }
+  #h-hands span { font-size:14px; padding:4px }
+  #h-hands b { display:block }
+  #h-action { font-size:16px; min-height:5.1em }
+  #h-count { font-size:15px }
+}
+@media(max-width:499px) { #h-cards:empty { min-height:32.5svh } }
+@media(max-width:499px) and (max-height:640px) {
+  #h-read { min-height:68px; margin-block:2px 6px }
+  #h-stock,#h-face { width:min(34vw,19svh) }
+}
+@media(min-width:500px) and (max-height:500px) {
+  #h-cards:empty { min-height:27.7svh }
+  #h-cards,.h-wide #h-cards { grid-template-columns:repeat(auto-fit,min(8.7vw,21svh,calc((100% - 9 * var(--gap))/10))) }
+  .h-wide #h-cards { grid-template-columns:repeat(10,min(16svh,calc((100% - 9 * var(--gap))/10))) }
+  .h-playing #h-read { min-height:92px }
+  #h-read { min-height:55px; margin:4px auto }
+  #h-count { display:inline-block; margin:10px 20px }
+  #h-flip:not([hidden]) { display:grid; grid-template-columns:1fr 1fr; align-items:center }
+  #h-piles { grid-row:1/5; grid-column:1; gap:16px }
+  #h-stock,#h-face { width:min(19vw,43svh) }
+  #h-turn { justify-self:center }
+}
+@media print {
+  @page { margin:10mm; size:A4 portrait }
+  body > :not(main), main > :not(#h-paper) { display:none!important }
+  body,main { margin:0!important; padding:0!important; background:white!important }
+  #h-paper { display:block; font-size:0; text-align:center; print-color-adjust:exact; -webkit-print-color-adjust:exact }
+  .h-cut { display:inline-flex; vertical-align:top; align-items:center; flex-direction:column; width:60mm; height:85mm; padding:2mm; border:1mm solid #254b30; break-inside:avoid; font:11pt/1.4 var(--font-display); text-align:left }
+  .h-cut b { font-size:9pt; margin-block:1mm }
+  .h-cut .h-printing { width:35mm; height:49mm; flex:none; border:none }
+  .h-cut .h-kana { font-size:39pt; padding:3mm 0 }
+}
+#h-cards > span { aspect-ratio:.68; width:100% }
+#h-start[hidden] { display:inline-block; visibility:hidden }
+.hyakunin.finished #h-start { display:none }
+ 
+.h-kana .h-six { font-size:83.3333%; line-height:1.44 }
+.h-example { width:80px; height:118px; container-type:inline-size; color:#211c15; background:#fff9e6; border:3px solid #53763c }
