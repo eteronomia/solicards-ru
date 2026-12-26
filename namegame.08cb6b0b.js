@@ -1,0 +1,1078 @@
+ 
+const EndShow = (() => {
+  const get = id => document.getElementById(id);
+  let current;
+   
+  if (typeof document==='undefined') return;  
+  const result = document.createElement('span');
+  result.className = 'game-result';
+  result.setAttribute('role','status');
+  result.setAttribute('aria-atomic','true');
+  document.body.append(result);
+  function reset() {
+    stop();
+    current?.settle?.();
+    if (!current) return;
+    const {board, see, back, panel} = current;
+    const replay = panel.contains(document.activeElement) || document.activeElement===see;
+    if (replay) document.activeElement.blur();
+    current.keys?.abort();
+    if (current.reveal) removeEventListener('resize',current.reveal);
+    current.shape?.disconnect();
+    board.classList.remove('finished');
+    const review = get('handReview');
+    if (review) {
+      review.remove();
+      if (current.scroll != null) scrollTo({top:current.scroll,behavior:'instant'});
+    }
+    current.fan?.remove();
+    current.hide();
+    see.closest('.soloFinish,.boardFinish')?.remove(); see.remove(); back.remove(); get('trail')?.remove();
+    current = null;
+    result.textContent = '';
+     
+    if (replay) Soli.returnToBoard(board);
+  }
+
+   
+   
+  function rest(done) {
+    stop();
+    if (reduced()) return;
+    const timer=setTimeout(()=>{ cancel=null; done(); },1500);
+    cancel=()=>{ clearTimeout(timer); cancel=null; };
+  }
+
+   
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cancel;
+  function stop() { cancel?.(); }
+  function party({board, pictures, delay=900, label}, done) {
+    stop();
+    if (reduced()) return;
+    let timer, frame, layer, hidden=[], active=true;
+    function finish(show=true,event) {
+      if (!active) return;
+      active=false; cancel=null;
+      clearTimeout(timer); cancelAnimationFrame(frame);
+      removeEventListener('keydown',key,true);
+      if (layer) { layer.remove(); layer.width=layer.height=0; }
+      for (const el of hidden) el.style.visibility='';
+      if (show) done?.(event);
+    }
+    function key(e) {
+      if (['Escape','Enter',' '].includes(e.key)) {
+        e.preventDefault(); e.stopImmediatePropagation(); finish();
+      }
+    }
+    cancel=()=>finish(false);
+     
+    const start=performance.now();
+    frame=requestAnimationFrame(async()=>{
+      if (reduced() || !board.isConnected) return finish(false);
+      const scale=Math.min(2,devicePixelRatio);
+      let W=innerWidth, H=innerHeight;
+      let items;
+      try {
+        items=await pictures();
+      } catch (err) { console.error(err); return finish(); }
+      if (!active) return;
+      if (!items.length) return finish();
+      timer=setTimeout(launch,Math.max(0,delay-(performance.now()-start)));
+      function launch() {
+        if (reduced() || !board.isConnected) return finish(false);
+        const cv=layer=document.createElement('canvas'), x=cv.getContext('2d');
+        cv.id='trail'; cv.width=W*scale; cv.height=H*scale;
+        cv.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:9999;cursor:pointer;touch-action:none';
+        cv.tabIndex=0; cv.setAttribute('role','button'); cv.setAttribute('aria-label',label || '✓');
+        x.scale(scale,scale); x.strokeStyle='rgba(30,24,18,.55)';
+        cv.onclick=e=>finish(true,e); addEventListener('keydown',key,true);
+        document.body.append(cv); cv.focus({preventScroll:true});
+        timer=setTimeout(()=>finish(),12000);
+        let fly=[], n=0, tick=0;
+        const count=Math.min(items.length,60);
+        function resize() {
+           
+          const dx=(innerWidth-W)/2, dy=innerHeight-H;
+          const trail=document.createElement('canvas');
+          trail.width=cv.width; trail.height=cv.height;
+          trail.getContext('2d').drawImage(cv,0,0);
+          W=innerWidth; H=innerHeight;
+          cv.width=W*scale; cv.height=H*scale;
+          x.drawImage(trail,dx*scale,dy*scale);
+          x.scale(scale,scale); x.strokeStyle='rgba(30,24,18,.55)';
+          for (const c of fly) { c.x+=dx; c.y+=dy; }
+          for (const c of items) {
+            c.x=Math.max(0,Math.min(W-c.w,c.x+dx));
+            c.y=Math.max(0,Math.min(H-c.h,c.y+dy));
+          }
+        }
+        (function cascade() {
+          if (innerWidth!==W || innerHeight!==H) resize();
+          if (n<count && tick++%6===0) {
+            const item=items[n++%items.length];
+            if (item.hide) { item.hide.style.visibility='hidden'; hidden.push(item.hide); }
+            fly.push({...item,vx:(Math.random()<.6?-1:1)*(2+Math.random()*5.5),vy:-Math.random()*5});
+          }
+          for (const c of fly) {
+            c.x+=c.vx; c.vy+=.6; c.y+=c.vy;
+            if (c.y+c.h>H) { c.y=H-c.h; c.vy*=-.86; }
+            x.drawImage(c.image,c.sx,c.sy,c.sw,c.sh,c.x,c.y,c.w,c.h);
+            if (c.border) x.strokeRect(c.x+.5,c.y+.5,c.w-1,c.h-1);
+          }
+          fly=fly.filter(c=>c.x>-c.w && c.x<W);
+          if (n===count && !fly.length) return finish();
+          frame=requestAnimationFrame(cascade);
+        })();
+      }
+    });
+  }
+
+   
+   
+  function tuck(board, bar) {
+    const box = board.getBoundingClientRect(), height = board.clientHeight;
+    let low = 0;
+    for (const e of board.children) {
+      if (!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') continue;
+       
+      const move = /translate\((-?[\d.]+)px, ?(-?[\d.]+)px\)/.exec(e.style.transform), r = e.getBoundingClientRect();
+      const x = move ? e.offsetLeft+Number(move[1]) : r.left-box.left, y = move ? e.offsetTop+Number(move[2]) : r.top-box.top;
+      const w = move ? e.offsetWidth : r.width, h = move ? e.offsetHeight : r.height;
+      if (w && h && x < box.width-2 && x+w > 2 && y < height-2 && y+h > 2) low = Math.max(low,y+h);
+    }
+    const free = height-low;
+    bar.style.marginTop = low && free > 40 ? Math.round(24-free)+'px' : '';
+  }
+
+   
+   
+  function trim(list) {
+    if (!(list?.scrollHeight > list?.clientHeight)) return;
+    list.classList.remove('trimmed'); list.style.maxHeight = '';
+    const face = '.pip,.mini,.stone', box = e => e.getBoundingClientRect(), {top,bottom} = box(list), y = list.scrollTop;
+    const card = [...list.querySelectorAll(face)].find(e => box(e).bottom+y > bottom);
+    if (!card || box(card).top+y+box(card).height*.6 < bottom-18) return;
+    const hand = card.closest('.endHands > section,.reviewCards'), first = hand && box(hand.querySelector(face)).top > box(card).top-6;
+    const room = box(first ? hand : card.closest('.endGroup') || card).top+y-top-4;  
+    if (room > 60 && room < list.clientHeight) { list.classList.add('trimmed'); list.style.maxHeight = room+'px'; }
+  }
+
+  function present(words, line, won, solo = false, options = {}) {
+    const {board = get('board'), panel = get(solo ? 'won' : 'end'), anchor, inline, bar, cards = true, cascade = false, plain = false} = options;
+    const actions = solo || anchor ? null : bar || get('actions');
+    const first = !current;
+    if (!current) {
+      const see = document.createElement('button'), back = document.createElement('button');
+      const desk = board.closest('.desk'), dialog = typeof panel.showModal === 'function';
+      function hide() {
+        if (dialog) panel.close();
+        else panel.hidden = true;
+        if (!inline && !dialog) desk.inert = false;
+        if (anchor && see.parentNode) see.parentNode.hidden = false;
+      }
+      current = {board, panel, see, back, hide, scroll:bar ? scrollY : null};
+      if (bar) {
+        tuck(board,bar);
+        current.shape = new ResizeObserver(() => tuck(board,bar));
+        current.shape.observe(board);
+      }
+      board.classList.add('finished');
+      see.id = 'seeResult'; see.textContent = words.see;
+      back.id = 'seeTable'; back.textContent = words.back;
+      if (anchor) {
+        const bar = document.createElement('div'), why = document.createElement('span');
+        bar.className = 'boardFinish'; bar.dir = 'auto'; why.id = 'result-reason';
+        current.why = why; bar.append(why,see); anchor.after(bar);
+         
+         
+        const main = panel.querySelector('.go');
+        if (plain) see.dataset.plain = 'true'; else if (main) main.after(back); else panel.append(back);
+      } else panel.querySelector(solo ? '#again' : '#endgo').after(back);
+       
+       
+      const reveal = () => requestAnimationFrame(() => {
+        if (!see.isConnected) return;
+        if (dialog ? panel.open : !panel.hidden) { trim(panel.querySelector('#endb')); return; }
+        const row=board.querySelector('.closingRow');
+        if (row) {
+          row.scrollIntoView({block:'nearest',behavior:'instant'});
+          return;
+        }
+        const {top,bottom:edge} = board.getBoundingClientRect();
+         
+         
+         
+        const bottom = Math.max(anchor===board ? edge : 0,
+          ...[see, board.querySelector('.seas .own'), bar && get('scoreline')].map(e => e?.getBoundingClientRect().bottom || 0));
+        if (bottom > innerHeight || top < 0 && bottom-top < innerHeight)
+          scrollBy({top:Math.max(top-6,bottom-innerHeight+6),behavior:'instant'});
+      });
+      if (!solo) {
+        current.reveal=reveal;
+        addEventListener('resize',reveal);
+         
+        if (document.readyState === 'complete') reveal();
+        else addEventListener('pageshow',() => document.fonts.ready.then(() => requestAnimationFrame(reveal)),{once:true});
+      }
+
+      function open(event) {
+         
+        if (event?.detail) {
+          const guard=e=>{
+            if (e.detail && Math.hypot(e.clientX-event.clientX,e.clientY-event.clientY)<24) {
+              e.preventDefault(); e.stopImmediatePropagation();
+            }
+          };
+          panel.addEventListener('click',guard,true);
+          setTimeout(()=>panel.removeEventListener('click',guard,true),320);
+        }
+        if (won && cards && (solo || bar || board.classList.contains('rummy')) && !panel.querySelector('.fan')) {
+          const fan=current.fan=document.createElement('div');
+          fan.className='fan'; fan.setAttribute('aria-hidden','true');
+          const faces=[...document.querySelectorAll('#board .card.up:not(.joker) .face,#handReview .mini,#board .closing.hf')];
+          for (let i=0;i<4;i++) {
+            const item=document.createElement('i');
+            item.style.cssText='--n:'+i+';--s:'+i+';--r:0';
+            if (!solo && faces.length) {
+              const css=getComputedStyle(faces[i%faces.length]);
+              if (css.backgroundImage!=='none') {
+                item.style.backgroundImage=css.backgroundImage;
+                item.style.backgroundSize=css.backgroundSize;
+                item.style.backgroundPosition=css.backgroundPosition;
+              }
+            }
+            fan.append(item);
+          }
+          panel.prepend(fan);
+        }
+        stop(); current.settle?.(); delete see.dataset.celebrate;
+        if (dialog) panel.showModal();
+        else panel.hidden = false;
+        if (inline) see.parentNode.hidden = true;
+        else if (!dialog) desk.inert = true;
+        if (!plain) {
+          back.focus({preventScroll:!inline});
+          if (inline) panel.scrollIntoView({block:'nearest'});
+        } else if (document.readyState === 'complete') {
+          if (Soli.keyboard) { panel.tabIndex = -1; panel.focus({preventScroll:true}); }
+          panel.scrollIntoView({block:'nearest'});
+        }
+        panel.scrollTop = 0;
+        const report=panel.querySelector('#endb');
+        if (report) report.scrollTop = 0;
+        trim(report);
+        const list = panel.querySelector('.sk-list');
+        if (list) list.scrollTop = list.scrollHeight;
+      }
+      back.onclick = () => {
+        hide();
+        see.focus({preventScroll:!solo});
+        if (!solo) reveal();
+      };
+      see.onclick = open;
+       
+      if (!dialog && !inline) {
+        current.keys=new AbortController();
+        panel.addEventListener('keydown',event=>{
+          if (event.key==='Escape') {
+            event.preventDefault(); event.stopPropagation(); back.onclick(); return;
+          }
+          if (event.key!=='Tab') return;
+          const items=[...panel.querySelectorAll('button:enabled,a[href],input:enabled,select:enabled,[tabindex="0"]')]
+            .filter(el=>el.tabIndex>=0 && el.getClientRects().length && !el.closest('[inert]'));
+          const start=items[0], end=items.at(-1);
+          if (event.target===(event.shiftKey ? start : end)) {
+            event.preventDefault();
+            (event.shiftKey ? end : start).focus();
+          }
+        },{signal:current.keys.signal});
+      }
+      if (plain) open();
+      else if (won && !reduced()) {
+        see.dataset.won='true';
+        if (cascade) {
+          see.dataset.celebrate='true';
+          party({...options,board,label:words.see},open);
+        } else if (inline && !board.classList.contains('chess')) open();
+         
+        else rest(open);
+      }
+      if (solo) {
+        const bar = document.createElement('div');
+        bar.className = 'soloFinish';
+        current.why = document.createElement('span');
+        current.why.id = 'result-reason';
+        bar.append(current.why,see); board.before(bar);
+        bar.scrollIntoView({block:'nearest'});
+      }
+    }
+    if (current.why) current.why.textContent = line.replaceAll(' · ','\u00a0· ');  
+     
+    if ((solo || anchor || bar) && !says(result,line)) result.textContent=line;
+    if (actions) {
+      const message = bar ? bar.querySelector('p') : get('message');
+      if (!says(message,line)) pieces(message,line);
+      if (!actions.contains(current.see)) actions.append(current.see);
+    }
+    if (!first) return;
+    const reason = current.why || (bar ? bar.querySelector('p') : get('message'));
+    if (reason) {
+      reason.id ||= 'result-reason';
+      current.see.setAttribute('aria-describedby',reason.id);
+    }
+    if (Soli.keyboard && (document.activeElement===document.body || board.contains(document.activeElement)))
+      current.see.focus({preventScroll:true});
+  }
+
+   
+  const says = (e, line) => e.textContent===(globalThis.ownDigits?.(line) ?? line);
+
+   
+  function pieces(e, line) {
+    const text = document.createElement('span'), parts = line.split(' · ');
+    parts.forEach((part,i) => {
+       
+      const end = part.lastIndexOf('. ')+2, whole = document.createElement('span');
+      const cut = part.length < 26 ? 0 : end > 1 && part.length-end < 26 ? end : part.lastIndexOf(' ')+1;
+      whole.className = 'whole'; whole.textContent = part.slice(cut)+(i < parts.length-1 ? ' ·' : '');
+      text.append(part.slice(0,cut),whole,i < parts.length-1 ? ' ' : '');
+    });
+    e.replaceChildren(text);
+  }
+
+   
+  function review(T, line, {board = get('board'), anchor = board, panel = get('end'), inline = false, won = false, ...options} = {}) {
+    if (current && (current.panel !== panel || !current.see.isConnected)) reset();
+    present(T.ending,line,won,false,{board,anchor,panel,inline,cards:false,...options});
+  }
+
+   
+  function hands(sets, names, points, face, groups=[], first=0) {
+    const seats = sets.map((_,i) => i);
+    if (first > 0) seats.unshift(...seats.splice(first,1));
+    return '<div class="endHands">' + seats.map(i =>
+      '<section data-seat="'+i+'"><header>'+names[i]+ ' · '+points[i]+'</header>'+combinations(groups[i] || [])+'<div class="leftovers">'+sets[i].map(c=>face(c)).join('')+'</div></section>'
+    ).join('')+'</div>';
+  }
+   
+  function seats(T, key, read, write, refresh, positions) {
+    const defaults = T.names.slice(), saved = read(key, []);
+    const custom = Array.isArray(saved) ? saved : [];
+     
+    const clean = text => typeof text === 'string' ? text.replace(/[<>&"$]/g,'').trim().slice(0,20) : '';
+    function labels(n) {
+      if (positions) return positions(n);
+      if (n === 2) return defaults.slice(0,2);
+      const full = [defaults[0],T.firstSeat,defaults[2],defaults[3]];
+      if (n === 3) full.splice(2,1);
+      return full;
+    }
+    function apply(n) {
+      T.seatLabels = labels(n);
+      T.names = T.seatLabels.map((name,i) => clean(custom[i]) || name);
+       
+      T.brief = T.names.map((name,i) => {
+         
+        if (positions || !i || n === 2 || clean(custom[i]) || i === 2 && T.partner && defaults[2].startsWith(T.partner)) return name;
+        return T.shortSeats[n === 3 && i === 2 ? 2 : i-1];
+      });
+      T.tags = innerWidth > 760 && !Soli.sideways() ? T.names : T.brief;
+    }
+    function edit(panel, n, describe = name => name) {
+      const field = document.createElement('details'), title = document.createElement('summary');
+      field.className = 'seatNames'; title.textContent = T.playerNames; field.append(title);
+      labels(n).forEach((name,i) => {
+        const label = document.createElement('label'), input = document.createElement('input');
+        input.maxLength = 20; input.autocomplete = 'off'; input.value = clean(custom[i]);
+        input.onchange = event => event.stopPropagation();
+        input.oninput = () => { custom[i] = clean(input.value); write(key,custom); refresh(); };
+        label.append(describe(name,i),input); field.append(label);
+      });
+      panel.querySelector('.seatNames')?.remove();
+      panel.querySelector('.done').before(field);
+    }
+    return {apply,edit,name:(i,fallback) => clean(custom[i]) || fallback};
+  }
+  function boardSeats(T, labels, refresh) {
+    const read = key => { try { return JSON.parse(Soli.store.getItem(key)); } catch {} };
+    const write = (key,value) => { try { Soli.store.setItem(key,JSON.stringify(value)); } catch {} };
+    const key = 'solicards-names-'+location.pathname;
+    return seats({names:[],playerNames:T.playerNames},key,read,write,refresh,labels);
+  }
+   
+   
+   
+  function playTurn(S,rules,level,move) {
+    const first=rules.choose(S,level);
+    const lays=a=>a && ['lay','add','exchange'].includes(a.type);
+    if (reduced() || !lays(first)) return move(first);
+    const trial=structuredClone(S), actions=[first];
+    for (let i=0;i<24;i++) {
+      const action=actions[i];
+      if (!rules.play(trial,structuredClone(action))) break;
+      if (trial.result) {
+        if ((trial.result.closer ?? trial.result.p)!==S.turn) break;
+        for (const [j,a] of actions.entries()) move(a,j<actions.length-1);
+        return;
+      }
+      if (trial.turn!==S.turn || !lays(action) || trial.phase!=='play') break;
+      const next=rules.choose(trial,level);
+      if (!lays(next) && next.type!=='discard') break;
+      actions.push(next);
+    }
+    move(first);
+  }
+
+   
+   
+  function closingRow(seat,label,plays,face) {
+    if (current.replayed) {
+      current.settle?.();
+      return;
+    }
+    if (reduced() || !seat) return;
+    const steps=plays.filter(step=>step.cards.length && step.target);
+    if (!steps.length) return;
+    current.replayed=true;
+    const board=current.board, row=document.createElement('div'), cards=steps.flatMap(s=>s.cards);
+    row.className='closingRow'; row.dir='auto';
+    row.innerHTML='<strong></strong><div>'+cards.map(c=>face(c)).join('')+'</div>';
+    row.firstChild.textContent=label;
+    board.append(row);
+    const spread=row.lastChild, pieces=[...spread.children], motions=[];
+    const b=board.getBoundingClientRect(), at=seat.getBoundingClientRect();
+    row.style.top=(at.bottom-b.top+4)+'px';
+    const width=pieces[0].offsetWidth;
+    const overlap=Math.min(3,(b.width-26-width*pieces.length)/Math.max(1,pieces.length-1));
+    spread.style.setProperty('--overlap',overlap+'px');
+    row.style.left=Math.max(0,Math.min(b.width-row.offsetWidth,at.left+at.width/2-b.left-row.offsetWidth/2))+'px';
+    let index=0, delay=1500+Math.max(0,cards.length-4)*100;
+     
+    if (!label) motions.push(row.animate({backgroundColor:'transparent',boxShadow:'0 0 0 transparent'},{delay,duration:250,fill:'forwards'}));
+    for (const step of steps) {
+      const dest=step.target.getBoundingClientRect();
+      const targets=step.nodes?.length ? step.nodes : [step.target];
+      for (const el of targets) motions.push(el.animate([{opacity:0},{opacity:1}],{delay:delay+230,duration:90,fill:'backwards'}));
+      for (const c of step.cards) {
+        const el=pieces[index++], src=el.getBoundingClientRect();
+        motions.push(el.animate([{transform:'rotateY(90deg)'},{transform:'none'}],230));
+        const dx=dest.x+dest.width/2-src.x-src.width/2, dy=dest.y+dest.height/2-src.y-src.height/2;
+        motions.push(el.animate([{transform:'none'},{transform:'translate('+dx+'px,'+dy+'px)',opacity:0}],{delay,duration:320,fill:'forwards'}));
+      }
+      delay+=420;
+    }
+    const timer=setTimeout(()=>{
+      current.settle();
+      current.reveal?.();
+    },delay);
+    current.settle=()=>{
+      clearTimeout(timer);
+      for (const m of motions) m.cancel();
+      row.remove(); current.settle=null;
+    };
+  }
+  function combinations(groups) {
+    return groups.map(({html,last})=>'<div class="endGroup'+(last?' playedNow':'')+'">'+html+'</div>').join('');
+  }
+  function tiles(S,T,line,tile,group,label,discard,c=S.result.c) {
+    const {winners,p,pts,groups}=S.result;
+    const won=winners.length ? winners.includes(0) && winners.length<S.hand.length : p===0;
+    const why=c>=0 ? line+' '+T.ending.last.replace('{}',label(c)) : line;
+    present(T.ending,why,won,false,{cards:false});
+    get('rack').inert=true;
+    const all=groups || S.table, plays=[], bySeat=S.hand.map(()=>[]);
+    get('sets').innerHTML=all.map(g=>{
+      const cards=groups ? g.tiles : g.tiles.filter(t=>S.fresh?.includes(t));
+      const last=p>=0 && cards.length>0, closing=p>=0 && (groups || g.p===p || last);
+      if (closing) bySeat[p].push({html:group(g),last});
+      else if (winners.includes(g.p)) bySeat[g.p].push({html:group(g),last:false});
+      return '<button disabled class="'+(closing?'closing':'')+(last?' playedNow':'')+'">'+group(g)+'</button>';
+    }).join('');
+    all.forEach((g,i)=>{
+      const target=get('sets').children[i], cards=groups ? g.tiles : g.tiles.filter(t=>S.fresh?.includes(t));
+      if (cards.length) plays.push({cards,target,nodes:[...target.children].filter((_,k)=>cards.includes(g.tiles[k]))});
+    });
+    const leftovers=S.hand.map((h,i)=>groups && p===i ? [] : h);
+    get('endb').insertAdjacentHTML('beforeend',hands(leftovers,T.names,pts,tile,bySeat,p>=0 ? p : winners[0]));
+    if (c>=0) {
+      get(discard).classList.add('closing');
+      plays.push({cards:[c],target:get(discard).querySelector('.stone')});
+    }
+    if (!won && p>0) closingRow(get('rivals').children[get('out1')?3-p:p-1] || get('rivals'),'',plays,tile);
+    get('sets').querySelector('.closing')?.scrollIntoView({block:'nearest'});
+  }
+  return {playTurn, closingRow, rest, stop, present, review, boardSeats, hands, reset, seats, tiles};
+})();
+ 
+const NameGame = (() => {
+   
+  const editions = {
+    de:['ABCDEFGHIJKLMNOPRSTUVWZ',6,5,10,20],
+    es:['ABCDEFGHIJLMNOPRSTUV',6,5,10,10],
+    pt:['ABCDEFGHIJLMNOPQRSTUVXZ',6,5,10,10],
+    pl:['ABCDEFGHIJKLŁMNOPRSTUWZ',6,5,10,15],
+    fr:['ABCDEFGHIJLMNOPQRSTUVZ',6,1,2,2],
+    it:['ABCDEFGILMNOPRSTUVZ',6,5,10,20],
+    tr:['ABCÇDEFGHIİKLMNOÖPRSŞTUÜVYZ',5,5,10,20],
+    en:['ABCDEFGHIJKLMNOPRSTW',4,5,10,10]
+  };
+  function fold(lang, word) {
+    const s=word.normalize('NFC').toLocaleUpperCase(lang).replace(/[^\p{L}\p{M}\p{N}]/gu,'');
+    if (lang==='fr') return s.replace(/Œ/g,'OE').replace(/Æ/g,'AE').normalize('NFD').replace(/\p{M}/gu,'');
+    if (lang==='tr') return s.normalize('NFD').replace(/\u0302/g,'').normalize('NFC');
+     
+    if (lang==='es') return s.normalize('NFD').replace(/(N\u0303)|\p{M}/gu,'$1').normalize('NFC');
+    return ['pt','it','en'].includes(lang) ? s.normalize('NFD').replace(/\p{M}/gu,'') : s;
+  }
+  function starts(lang,word,letter) {
+    const initial=fold(lang,word).charAt(0);
+    return initial===letter || ((lang==='de' || lang==='pl') && initial.normalize('NFD')[0]===letter);
+  }
+  function draw(lang, used) {
+    const left=[...editions[lang][0]].filter(c=>!used.includes(c));
+    return left[Math.floor(Math.random()*left.length)];
+  }
+  function score(lang, letter, rows, struck) {
+    const [,n,shared,unique,only]=editions[lang];
+    const valid=rows.map((row,i)=>Array.from({length:n},(_,j)=>{
+      const word=row[j]||'';
+      return !struck[i][j] && starts(lang,word,letter) ? fold(lang,word) : '';
+    }));
+    return valid.map(row=>row.map((word,j)=>{
+      if (!word) return 0;
+      const column=valid.map(other=>other[j]).filter(Boolean);
+      return column.length===1 ? only : column.indexOf(word)===column.lastIndexOf(word) ? unique : shared;
+    }));
+  }
+  const roundOptions=lang=>[1,2,3,5,editions[lang][0].length];
+  function create({lang,screen,seconds,rounds}) {
+    if (!Object.hasOwn(editions,lang) || typeof lang!=='string' || typeof screen!=='boolean' ||
+        ![60,90,120].includes(seconds) || !roundOptions(lang).includes(rounds)) throw Error('options');
+    return {game:'namegame',lang,screen,seconds,rounds,host:0,phase:'lobby',used:[],history:[],players:[],turn:0};
+  }
+  function tally(r) {
+    const struck=r.votes.map(row=>row.map(v=>v.length>(r.quorum||r.players.length)/2));
+    const points=score(r.lang,r.used.at(-1),r.rows,struck);
+    const round=points.map(row=>row.reduce((a,b)=>a+b,0));
+    const total=round.map((n,i)=>r.history.reduce((sum,h)=>sum+h[i],n));
+    return {struck,points,round,total};
+  }
+   
+  function join(r,seat) {
+    if ((!seat && r.screen) || r.players.includes(seat)) return false;
+    r.players.push(seat);
+    for (const scores of r.history) scores.push(0);
+    if (r.phase==='write') {
+      const row=Array(editions[r.lang][1]).fill('');
+      r.rows.push(row);
+      r.votes.push(row.map(()=>[]));
+    }
+    return true;
+  }
+  function change(r,seat,a,now,here) {
+    const host=seat===here.indexOf(true), i=r.players.indexOf(seat), n=editions[r.lang][1];
+    if (r.phase==='write' && now>=r.until) {
+      r.phase='review';
+      return true;
+    }
+    if (a.turn!==r.turn) return false;
+    if (host && a.kind==='again' && r.phase==='end') {
+      const turn=r.turn+1;
+      Object.assign(r,create(r),{turn,rows:[],votes:[]});
+    } else if (host && a.kind==='draw' && (r.phase==='lobby'||r.phase==='review')) {
+      if (r.used.length>=r.rounds) return false;
+      if (!r.used.length) {
+        const players=here.flatMap((on,k)=>on && (k || !r.screen)?[k]:[]);
+        if (players.length<2) return false;
+        r.players=players;
+      } else {
+        r.history.push(tally(r).round);
+        here.forEach((on,k)=>{ if (on) join(r,k); });
+      }
+      r.used.push(draw(r.lang,r.used));
+      r.rows=r.players.map(()=>Array(n).fill(''));
+      r.quorum=0;
+      r.votes=r.rows.map(row=>row.map(()=>[]));
+      r.phase='write';
+      r.until=now+r.seconds*1000;
+      r.caller=null;
+      r.turn++;
+    } else if (i>=0 && r.phase==='write' && ['write','stop'].includes(a.kind)) {
+      if (!Array.isArray(a.row) || a.row.length!==n || a.row.some(x=>typeof x!=='string'||x.length>40)) return false;
+      if (a.kind==='stop') {
+        if (!a.row.every(x=>starts(r.lang,x,r.used.at(-1)))) return false;
+        r.phase='review';
+        r.caller=seat;
+      }
+       
+      r.rows[i]=a.row.map(word=>word.replace(/[\p{Cc}\p{Cs}\p{Bidi_Control}\u2028\u2029]/gu,''));
+    } else if (i>=0 && r.phase==='review' && a.kind==='vote') {
+      if (!Number.isInteger(a.i) || !Number.isInteger(a.j) || !r.rows[a.i]?.[a.j]?.trim()) return false;
+       
+      r.quorum=r.players.filter(s=>here[s]).length;
+      r.votes=r.votes.map(row=>row.map(votes=>votes.filter(s=>here[s])));
+      const word=fold(r.lang,r.rows[a.i][a.j]);
+      const add=!r.votes[a.i][a.j].includes(seat);
+      r.rows.forEach((row,k)=>{
+        if (k!==a.i && (!word || fold(r.lang,row[a.j])!==word)) return;
+        const votes=r.votes[k][a.j].filter(s=>s!==seat);
+        if (add) votes.push(seat);
+        r.votes[k][a.j]=votes;
+      });
+    } else if (host && r.phase==='review' && a.kind==='finish' && r.used.length===r.rounds) {
+      r.phase='end';
+    } else return false;
+    return true;
+  }
+  function view(r,seat) {
+    if (r.phase!=='write') return r;
+    const {rows,votes,...visible}=r;
+    return {...visible,own:rows[r.players.indexOf(seat)]};
+  }
+  return {editions,fold,starts,draw,score,roundOptions,create,tally,join,change,view};
+})();
+if (typeof module!=='undefined') module.exports=NameGame;
+(() => {
+  const N=NameGame, $=id=>document.getElementById(id);
+  const {name,columns,answers,t,points,editions}=JSON.parse($('cfg').textContent);
+  const lang=document.documentElement.lang, letters=N.editions[lang][0], board=$('board');
+  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const button=(id,label,primary=false,attrs='')=>`<button id="ng-${id}" class="${primary?'ng-main':''}" ${attrs}>${esc(label)}</button>`;
+  const line=html=>`<div class="ng-line">${html}</div>`;
+  const note=html=>`<div class="ng-note">${html}</div>`;
+  const player=s=>t.player+' '+(s+Number(!r.screen));
+  const options=(id,label,values,current)=>`<label>${label} <select id="ng-${id}">${values.map(v=>`<option ${v===current?'selected':''}>${v}</option>`).join('')}</select></label>`;
+  let mode='paper',seconds=90,rounds=3,screen=false,r,seat=0,here=[],code='',ws,retry,offset=0;
+  let wait,idle,lastReply,timer,loading=false,error='',attempt=0,version=0,pendingStop=false;
+  const settings=()=>({lang,screen,seconds,rounds,game:'namegame'});
+  const round=()=>t.round+' '+r.used.length+' / '+r.rounds;
+  const lead=()=>!code || seat===here.indexOf(true);
+  const active=()=>r?.phase==='write';
+  const left=()=>Math.max(0,Math.ceil((r.until-Date.now()-offset)/1000));
+  const clock=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+  const labels=()=>columns.map(c=>`<span>${esc(c)}</span>`).join('');
+  const card=c=>`<div class="ng-card">${c}</div>`;
+  const face=()=>`<div class="ng-face">${card(r?.used.at(-1)||'?')}
+    <div><strong>${code && r.players.includes(seat)?player(seat)+' · ':''}${r ? round() : ''}</strong><div role="timer" id="ng-time">${clock(r?left():seconds)}</div>
+    <div class="ng-track"><div id="ng-fill"></div></div></div></div>`;
+  function home() {
+    const tabs=['paper','solo','room'].map(k=>button(k,t[k],false,`aria-pressed="${mode===k}"`)).join('');
+    const setup=line(options('seconds',t.seconds,[60,90,120],seconds)+options('rounds',t.rounds,N.roundOptions(lang),rounds));
+    const room=`<label class="ng-check"><input id="ng-screen" type="checkbox" ${screen?'checked':''}> ${t.screen} (${t.noSeat})</label>
+      ${button('host',t.host,true)}<form id="ng-form"><input id="ng-code" placeholder="${t.code}" aria-label="${t.code}" inputmode="numeric" pattern="[1-9][0-9]{6}" maxlength="7" required>${button('join',t.join)}</form>`;
+    return `<div class="ng-setup">${line(tabs)}<div class="ng-pair">${face()}${note(
+      `<div class="ng-columns">${labels()}</div>`+setup+(mode==='room'?room:button('draw',t.draw,true)))}</div>
+      ${error?`<p role="alert">${esc(error)}</p>`:''}</div>`;
+  }
+  let shareField=false;
+  const roomLink=()=>location.origin+location.pathname.replace(/^\/embed\//,'/')+'#room='+code;
+  const linkField=()=>`<input readonly aria-label="${esc(t.share)}" value="${esc(roomLink())}">`;
+  const present=()=>here.filter((on,i)=>on && (i || !r.screen)).length;
+  function lobby() {
+    return `<div class="ng-lobby">${note(`<strong>${t.code}</strong><div id="ng-number">${code}</div>
+      <p>${t.rounds} · ${r.rounds} &nbsp; ${t.seconds} · ${r.seconds}</p>
+      <p>${t.waiting} · <span id="ng-present">${present()}</span> / 40</p>
+      <strong>${!seat && r.screen?t.screen:player(seat)}</strong>
+      ${!lead()?'':button('draw',t.draw,true,present()<2?'disabled':'')}`)}
+      ${line((shareField?linkField():button('share',t.share))+button('leave',t.leave))}</div>`;
+  }
+  async function share(b) {
+    const url=roomLink();
+    try {
+      await navigator.clipboard.writeText(url);
+      b.textContent=t.copied;
+    } catch {
+      if (url!==roomLink() || !$('ng-share')) return;
+      shareField=true;
+      $('ng-share').outerHTML=linkField();
+      board.querySelector('.ng-lobby input').select();
+    }
+  }
+  function writing() {
+    const input=mode==='solo'||(code && r.players.includes(seat));
+    const fields=columns.map((c,i)=>`<label>${esc(c)}<input dir="auto" maxlength="40" autocomplete="off" spellcheck="false" enterkeyhint="${i===columns.length-1?'done':'next'}" value="${esc(r.own?.[i]||'')}"></label>`);
+    return `<div class="ng-pair ${input?'ng-writing':'ng-caller'}">${face()}
+      ${input?note(`<div class="ng-fields">${fields.join('')}</div>`+button('stop',t.stop,true)):
+        `<div class="ng-categories">${labels()}</div>${mode==='paper'?button('stop',t.stop,true):''}`}
+      </div><p id="ng-net" role="status" hidden>${t.connecting}</p>`;
+  }
+  function solo() {
+    const examples=answers[letters.indexOf(r.used.at(-1))];
+    return note(`<table><thead><tr><th></th><th>${t.you}</th><th>${t.examples}</th></tr></thead>
+      <tbody>${columns.map((c,j)=>`<tr><th>${esc(c)}</th><td dir="auto">${esc(r.own[j])||'·'}</td><td>${esc(examples[j])||'·'}</td></tr>`).join('')}</tbody></table>`);
+  }
+  function review() {
+    const canVote=r.phase==='review' && r.players.includes(seat);
+    const cell=(i,j)=>{
+      const word=r.rows[i][j].trim();
+      const text=`<span dir="auto">${esc(word)||'·'}</span> <b></b> <small></small>`;
+      const inner=word && canVote?`<button data-i="${i}" data-j="${j}">${text}</button>`:text;
+      return `<td>${inner}</td>`;
+    };
+    const sum=title=>`<tr><th>${title}</th>${'<td></td>'.repeat(r.players.length)}</tr>`;
+    return `<div class="ng-scroll" style="--count:${r.players.length}"><table><thead><tr><th>${t.letter} ${r.used.at(-1)}</th>
+      ${r.players.map(s=>`<th class="${s===seat?'ng-mine':''}">${player(s)}</th>`).join('')}</tr></thead><tbody>
+      ${columns.map((c,j)=>`<tr><th>${esc(c)}</th>${r.players.map((_,i)=>cell(i,j)).join('')}</tr>`).join('')}
+      </tbody><tfoot>${sum(t.round)}${sum(t.total)}</tfoot></table></div>${canVote?`<p>${t.vote}</p>`:''}`;
+  }
+   
+  function scores() {
+    const table=board.querySelector('.ng-scroll table');
+    const {points,struck,round,total}=N.tally(r);
+    r.players.forEach((_,i)=>{
+      columns.forEach((_,j)=>{
+        const cell=table.tBodies[0].rows[j].cells[i+1], votes=r.votes[i][j];
+        cell.classList.toggle('ng-out',struck[i][j]);
+        cell.querySelector('button')?.setAttribute('aria-pressed',votes.includes(seat));
+        cell.querySelector('b').textContent=points[i][j];
+        cell.querySelector('small').innerHTML=votes.length?`<svg class="sign" viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 2.5 7 7m0-7-7 7"/></svg> ${votes.length}/${r.quorum||r.players.length}`:'';
+      });
+      table.tFoot.rows[0].cells[i+1].textContent=round[i];
+      table.tFoot.rows[1].cells[i+1].textContent=total[i];
+    });
+  }
+  function outcome() {
+    const {total}=N.tally(r), high=Math.max(...total);
+    const winners=r.players.filter((_,i)=>high && total[i]===high);
+    const label=winners.length>1?t.tie:t.winner;
+    return {won:winners.includes(seat),heading:high?`<h2>${label} · ${winners.map(player).join(', ')} · ${high}</h2>`:''};
+  }
+  function summary() {
+    const {round,total}=N.tally(r);
+    return outcome().heading+`<div class="ng-scroll"><table><thead><tr><th>${t.player}</th>
+      ${r.used.map(c=>`<th>${c}</th>`).join('')}<th>${t.total}</th></tr></thead><tbody>
+      ${r.players.map((s,i)=>`<tr><th>${player(s)}</th>${[...r.history,round,total].map(row=>`<td>${row[i]}</td>`).join('')}</tr>`).join('')}
+      </tbody></table></div><button id="ng-again" class="go">${esc(t.again)}</button>`;
+  }
+  function reviewAction() {
+    const last=r.used.length===r.rounds;
+    return r.phase==='end'?'':!lead()?'':!last?button('draw',t.next,true):
+      code?button('finish',t.finish,true):button('again',t.again,true);
+  }
+  function stopped() {
+    const why=r.caller==null?t.timeout:code?player(r.caller)+' · '+t.stop:'';
+    const heading=r.phase==='end' && outcome().heading;
+    return (heading || `<h2>${[r.used.at(-1),round(),why].filter(Boolean).join(' · ')}</h2>`)+
+      (code?review():mode==='solo'?solo():note(`<div class="ng-columns">${labels()}</div><p>${esc(points.match(/[^.]+\./g).slice(0,2).join(''))}</p>`))+line(reviewAction());
+  }
+  function tick() {
+    const n=left();
+    Soli.write($('ng-time'),clock(n));
+    $('ng-fill').style.width=(n*100/r.seconds)+'%';
+    if (n) {
+       
+      if (timer==null) {
+        board.querySelectorAll('input').forEach(el=>el.disabled=false);
+        validate();
+        awake();
+        timer=setInterval(tick,200);
+      }
+      if (code && !wait && Date.now()-lastReply>=10000) send('sync');
+      return;
+    }
+    clearInterval(timer);
+    timer=null;
+    if (!code) stop(false);
+    else {
+      awake();
+      board.querySelectorAll('input,button').forEach(el=>el.disabled=true);
+      send('time');
+    }
+  }
+  let lock;
+  function awake() {
+    if (active() && !document.hidden && left()) {
+      lock??=navigator.wakeLock?.request('screen').catch(()=>{});
+    } else {
+      lock?.then(handle=>handle?.release()).catch(()=>{});
+      lock=null;
+    }
+  }
+  document.addEventListener('visibilitychange',()=>{
+    awake();
+    if (!document.hidden && r && code) send('sync');
+  });
+  function render(ending=false) {
+    awake();
+    clearInterval(timer);
+    const x=board.querySelector('.ng-scroll')?.scrollLeft||0;
+    board.innerHTML=loading?line(t.connecting):!r?home():r.phase==='lobby'?lobby():active()?writing():stopped();
+    if (code && !loading && ['review','end'].includes(r?.phase)) scores();
+    const panel=$('ng-summary');
+    if (!loading && r?.phase==='end') {
+      if (ending || !panel.querySelector('#seeTable')) {
+        EndShow.reset();
+        panel.innerHTML=summary();
+        panel.querySelector('#ng-again')?.addEventListener('click',()=>send('again'));
+        EndShow.review(t,round(),{board,panel,won:ending && outcome().won});
+      }
+       
+      panel.querySelector('#ng-again').hidden=!lead();
+    } else {
+      EndShow.reset();
+      panel.replaceChildren();
+    }
+    if (x && board.querySelector('.ng-scroll')) board.querySelector('.ng-scroll').scrollLeft=x;
+    $('ng-print').disabled=active()||loading;
+    if (active() && !loading) {
+      validate();
+      timer=setInterval(tick,200);
+      tick();
+    }
+  }
+  function validate() {
+    const inputs=[...board.querySelectorAll('.ng-fields input')];
+    if (!inputs.length) return;
+    r.own=inputs.map(el=>el.value);
+    inputs.forEach(el=>el.setAttribute('aria-invalid',String(!!el.value && !N.starts(lang,el.value,r.used.at(-1)))));
+    $('ng-stop').disabled=!r.own.every(x=>N.starts(lang,x,r.used.at(-1)));
+  }
+  const local='ng-local-'+lang;
+  function saveLocal() {
+    try { sessionStorage.setItem(local,JSON.stringify({mode,r})); } catch {}
+  }
+  function restoreLocal() {
+    try {
+      const saved=JSON.parse(sessionStorage.getItem(local));
+      if (!saved || !['paper','solo'].includes(saved.mode)) return;
+      const {used,own,until,phase,caller}=saved.r;
+      const game=N.create(saved.r);
+      if (game.lang!==lang || !['write','review'].includes(phase) || !Number.isFinite(until) ||
+          !Array.isArray(used) || !used.length || used.length>game.rounds || new Set(used).size!==used.length ||
+          !used.every(c=>[...letters].includes(c)) || !Array.isArray(own) || own.length!==columns.length ||
+          !own.every(word=>typeof word==='string' && word.length<=40)) return;
+      r={...game,used,own,until,phase,caller};
+      mode=saved.mode;
+      seconds=r.seconds;
+      rounds=r.rounds;
+    } catch {}
+  }
+  function draw() {
+    Soli.played();
+    if (code) return send('draw');
+    r??=N.create(settings());
+    r.used.push(N.draw(lang,r.used));
+    r.own=columns.map(()=>'');
+    r.phase='write';
+    r.until=Date.now()+1000*seconds;
+    saveLocal();
+    render();
+  }
+  function stop(manual) {
+    if (code) {
+      pendingStop=true;
+      return send('stop',{row:r.own});
+    }
+    r.caller=manual && left()?0:null;
+    r.phase='review';
+    saveLocal();
+    render();
+  }
+  function answered() {
+    clearTimeout(wait);
+    wait=null;
+  }
+  function expectReply(socket) {
+    wait??=setTimeout(()=>{
+      if (ws!==socket) return;
+       
+      socket.onclose({code:1006});
+      socket.close();
+    },7000);
+  }
+   
+  function listen(socket) {
+    clearTimeout(idle);
+    idle=setTimeout(()=>{
+      if (ws!==socket) return;
+      if (!document.hidden && !wait && socket.readyState===1) {
+        socket.send('ping');
+        expectReply(socket);
+      }
+      listen(socket);
+    },25000);
+  }
+  function send(kind,data={}) {
+    if (loading || ws?.readyState!==1) return;
+    ws.send(JSON.stringify({kind,turn:r.turn,...data}));
+    if (kind!=='write') expectReply(ws);
+  }
+  function reset() {
+    if (!code && r) try { sessionStorage.removeItem(local); } catch {}
+    version++;
+    clearTimeout(retry);
+    clearTimeout(idle);
+    answered();
+    ws?.close();
+    ws=r=null;
+    offset=seat=attempt=0;
+    loading=shareField=pendingStop=false;
+    if (code && location.hash==='#room='+code) history.replaceState(null,'',location.pathname+location.search);
+    code=error='';
+    printSheets(rounds);
+    render();
+  }
+  function fail(message=t.unavailable) {
+    reset();
+    mode='room';
+    error=message;
+    render();
+  }
+  async function host() {
+    const job=++version;
+    loading=true;
+    render();
+    try {
+      let res;
+      for (let tries=0;tries<3 && job===version;tries++) {
+        res=await fetch('/api/room/namegame',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(settings())});
+        if (res.status!==409) break;
+      }
+      if (!res.ok) throw Error();
+      const data=await res.json();
+      if (job===version) connect(data.id,data.key);
+    } catch { if (job===version) fail(t.createError); }
+  }
+  function connecting() {
+    loading=true;
+    if (active()) $('ng-net').hidden=false;
+    else render();
+  }
+  function connect(id,key,guest) {
+    mode='room';
+    code=id;
+    connecting();
+    if (!key) try { key=sessionStorage.getItem('ng-'+id); } catch {}
+     
+    if (!key) guest??=['namegame',Soli.newSeatKey()];
+    const socket=ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/api/room/'+id,key||guest);
+    expectReply(socket);
+    socket.onmessage=e=>{
+      if (ws!==socket) return;
+      answered();
+      listen(socket);
+      if (e.data==='pong') return;
+      lastReply=Date.now();
+      const msg=JSON.parse(e.data);
+      key=msg.key;
+      try { sessionStorage.setItem('ng-'+id,key); } catch {
+        if (msg.r.lang!==lang) return fail();
+      }
+      if (msg.r.lang!==lang) {
+        const link=document.querySelector(`link[hreflang="${msg.r.lang}"]`);
+        const path=editions?.[msg.r.lang] || (link && new URL(link.href).pathname);
+        if (!path) return fail();
+        ws=null;
+        socket.close();
+        location.replace(path+'#room='+id);
+        return;
+      }
+      if (location.hash!=='#room='+id) history.replaceState(null,'','#room='+id);
+      attempt=0;
+      offset=msg.now-Date.now();
+      const wasLead=lead();
+      here=msg.here;
+      seat=msg.seat;
+      if (!loading && r?.phase==='lobby' && msg.r.phase==='lobby' && wasLead===lead() && r.turn===msg.r.turn) {
+        $('ng-present').textContent=present();
+        if (lead()) $('ng-draw').disabled=present()<2;
+        return;
+      }
+      if (msg.r.phase!=='lobby') shareField=false;
+       
+      if (active() && msg.r.phase==='write' && r.turn===msg.r.turn) {
+        if (loading) {
+          loading=false;
+          if (r.own) send(pendingStop?'stop':'write',{row:r.own});
+          $('ng-net').hidden=true;
+        }
+        tick();
+        return;
+      }
+      if (!loading && r?.phase==='review' && msg.r.phase==='review' && r.turn===msg.r.turn) {
+        r=msg.r;
+        scores();
+        if (wasLead!==lead()) board.querySelector('.ng-line').innerHTML=reviewAction();
+        return;
+      }
+      loading=pendingStop=false;
+      const ending=msg.r.phase==='end' && r?.phase!=='end';
+      if (r?.rounds!==msg.r.rounds) printSheets(msg.r.rounds);
+      r=msg.r;
+      render(ending);
+    };
+    socket.onclose=e=>{
+      if (ws!==socket) return;
+      answered();
+      ws=null;
+      if (e.code===4001) {
+        try { sessionStorage.removeItem('ng-'+id); } catch {}
+        return fail(t.replaced);
+      }
+      if (e.code===4004 || e.code===4008 || (++attempt>3 && !key)) return fail();
+      connecting();
+      retry=setTimeout(()=>connect(id,key,guest),1000*Math.min(attempt,5));
+    };
+  }
+  board.onchange=e=>{
+    if (e.target.id==='ng-screen') screen=e.target.checked;
+    if (e.target.id==='ng-rounds') { rounds=+e.target.value; printSheets(rounds); }
+    if (e.target.id==='ng-seconds') {
+      seconds=+e.target.value;
+      Soli.write($('ng-time'),clock(seconds));
+    }
+  };
+  board.oninput=e=>{
+    if (!e.target.closest('.ng-fields')) return;
+    Soli.played();
+    pendingStop=false;
+    validate();
+    if (code) send('write',{row:r.own});
+    else saveLocal();
+  };
+  board.onkeydown=e=>{
+    if (e.key==='Enter' && e.target.closest('.ng-fields') && !e.isComposing) {
+      const next=e.target.parentNode.nextElementSibling;
+      if (next) next.querySelector('input').focus(); else e.target.blur();
+    }
+  };
+  board.onsubmit=e=>{ e.preventDefault(); connect($('ng-code').value); };
+  board.onclick=e=>{
+    const b=e.target.closest('button');
+    if (!b) return;
+    const id=b.id.slice(3);
+    if (['paper','solo','room'].includes(id)) { mode=id; error=''; render(); }
+    else if (id==='host') host();
+    else if (id==='share') share(b);
+    else if (id==='leave') reset();
+    else if (id==='draw') draw();
+    else if (id==='stop') stop(true);
+    else if (id==='again') code?send('again'):reset();
+    else if (id==='finish') send('finish');
+    else if (b.dataset.i) send('vote',{i:+b.dataset.i,j:+b.dataset.j});
+  };
+  $('new').onclick=()=>{
+    if (!r) { mode='paper'; reset(); }
+    else Soli.confirmNew(t,reset);
+  };
+  function printSheets(count) {
+    const page=`<div><h2>${esc(name)}</h2><p>${[...letters].join(' · ')}</p><table><thead><tr>
+      ${[t.letter,...columns,t.total].map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead>
+      <tbody>${('<tr>'+'<td></td>'.repeat(columns.length+2)+'</tr>').repeat(12)}</tbody></table><p>${esc(points)}</p></div>`;
+    $('ng-sheet').innerHTML=page.repeat(Math.ceil(count/12));
+  }
+  $('ng-print').onclick=()=>window.print();
+  const roomId=()=>location.hash.match(/^#room=([1-9]\d{6})$/)?.[1];
+  window.addEventListener('hashchange',()=>{
+    const id=roomId();
+    if (id && id!==code) {
+      reset();
+      connect(id);
+    } else if (!id && code) history.replaceState(null,'','#room='+code);
+  });
+  const id=roomId();
+  if (!id) restoreLocal();
+  printSheets(rounds);
+  if (id) connect(id); else render();
+})();

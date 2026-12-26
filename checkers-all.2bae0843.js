@@ -1,0 +1,1054 @@
+ 
+const EndShow = (() => {
+  const get = id => document.getElementById(id);
+  let current;
+   
+  if (typeof document==='undefined') return;  
+  const result = document.createElement('span');
+  result.className = 'game-result';
+  result.setAttribute('role','status');
+  result.setAttribute('aria-atomic','true');
+  document.body.append(result);
+  function reset() {
+    stop();
+    current?.settle?.();
+    if (!current) return;
+    const {board, see, back, panel} = current;
+    const replay = panel.contains(document.activeElement) || document.activeElement===see;
+    if (replay) document.activeElement.blur();
+    current.keys?.abort();
+    if (current.reveal) removeEventListener('resize',current.reveal);
+    current.shape?.disconnect();
+    board.classList.remove('finished');
+    const review = get('handReview');
+    if (review) {
+      review.remove();
+      if (current.scroll != null) scrollTo({top:current.scroll,behavior:'instant'});
+    }
+    current.fan?.remove();
+    current.hide();
+    see.closest('.soloFinish,.boardFinish')?.remove(); see.remove(); back.remove(); get('trail')?.remove();
+    current = null;
+    result.textContent = '';
+     
+    if (replay) Soli.returnToBoard(board);
+  }
+
+   
+   
+  function rest(done) {
+    stop();
+    if (reduced()) return;
+    const timer=setTimeout(()=>{ cancel=null; done(); },1500);
+    cancel=()=>{ clearTimeout(timer); cancel=null; };
+  }
+
+   
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cancel;
+  function stop() { cancel?.(); }
+  function party({board, pictures, delay=900, label}, done) {
+    stop();
+    if (reduced()) return;
+    let timer, frame, layer, hidden=[], active=true;
+    function finish(show=true,event) {
+      if (!active) return;
+      active=false; cancel=null;
+      clearTimeout(timer); cancelAnimationFrame(frame);
+      removeEventListener('keydown',key,true);
+      if (layer) { layer.remove(); layer.width=layer.height=0; }
+      for (const el of hidden) el.style.visibility='';
+      if (show) done?.(event);
+    }
+    function key(e) {
+      if (['Escape','Enter',' '].includes(e.key)) {
+        e.preventDefault(); e.stopImmediatePropagation(); finish();
+      }
+    }
+    cancel=()=>finish(false);
+     
+    const start=performance.now();
+    frame=requestAnimationFrame(async()=>{
+      if (reduced() || !board.isConnected) return finish(false);
+      const scale=Math.min(2,devicePixelRatio);
+      let W=innerWidth, H=innerHeight;
+      let items;
+      try {
+        items=await pictures();
+      } catch (err) { console.error(err); return finish(); }
+      if (!active) return;
+      if (!items.length) return finish();
+      timer=setTimeout(launch,Math.max(0,delay-(performance.now()-start)));
+      function launch() {
+        if (reduced() || !board.isConnected) return finish(false);
+        const cv=layer=document.createElement('canvas'), x=cv.getContext('2d');
+        cv.id='trail'; cv.width=W*scale; cv.height=H*scale;
+        cv.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:9999;cursor:pointer;touch-action:none';
+        cv.tabIndex=0; cv.setAttribute('role','button'); cv.setAttribute('aria-label',label || '✓');
+        x.scale(scale,scale); x.strokeStyle='rgba(30,24,18,.55)';
+        cv.onclick=e=>finish(true,e); addEventListener('keydown',key,true);
+        document.body.append(cv); cv.focus({preventScroll:true});
+        timer=setTimeout(()=>finish(),12000);
+        let fly=[], n=0, tick=0;
+        const count=Math.min(items.length,60);
+        function resize() {
+           
+          const dx=(innerWidth-W)/2, dy=innerHeight-H;
+          const trail=document.createElement('canvas');
+          trail.width=cv.width; trail.height=cv.height;
+          trail.getContext('2d').drawImage(cv,0,0);
+          W=innerWidth; H=innerHeight;
+          cv.width=W*scale; cv.height=H*scale;
+          x.drawImage(trail,dx*scale,dy*scale);
+          x.scale(scale,scale); x.strokeStyle='rgba(30,24,18,.55)';
+          for (const c of fly) { c.x+=dx; c.y+=dy; }
+          for (const c of items) {
+            c.x=Math.max(0,Math.min(W-c.w,c.x+dx));
+            c.y=Math.max(0,Math.min(H-c.h,c.y+dy));
+          }
+        }
+        (function cascade() {
+          if (innerWidth!==W || innerHeight!==H) resize();
+          if (n<count && tick++%6===0) {
+            const item=items[n++%items.length];
+            if (item.hide) { item.hide.style.visibility='hidden'; hidden.push(item.hide); }
+            fly.push({...item,vx:(Math.random()<.6?-1:1)*(2+Math.random()*5.5),vy:-Math.random()*5});
+          }
+          for (const c of fly) {
+            c.x+=c.vx; c.vy+=.6; c.y+=c.vy;
+            if (c.y+c.h>H) { c.y=H-c.h; c.vy*=-.86; }
+            x.drawImage(c.image,c.sx,c.sy,c.sw,c.sh,c.x,c.y,c.w,c.h);
+            if (c.border) x.strokeRect(c.x+.5,c.y+.5,c.w-1,c.h-1);
+          }
+          fly=fly.filter(c=>c.x>-c.w && c.x<W);
+          if (n===count && !fly.length) return finish();
+          frame=requestAnimationFrame(cascade);
+        })();
+      }
+    });
+  }
+
+   
+   
+  function tuck(board, bar) {
+    const box = board.getBoundingClientRect(), height = board.clientHeight;
+    let low = 0;
+    for (const e of board.children) {
+      if (!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') continue;
+       
+      const move = /translate\((-?[\d.]+)px, ?(-?[\d.]+)px\)/.exec(e.style.transform), r = e.getBoundingClientRect();
+      const x = move ? e.offsetLeft+Number(move[1]) : r.left-box.left, y = move ? e.offsetTop+Number(move[2]) : r.top-box.top;
+      const w = move ? e.offsetWidth : r.width, h = move ? e.offsetHeight : r.height;
+      if (w && h && x < box.width-2 && x+w > 2 && y < height-2 && y+h > 2) low = Math.max(low,y+h);
+    }
+    const free = height-low;
+    bar.style.marginTop = low && free > 40 ? Math.round(24-free)+'px' : '';
+  }
+
+   
+   
+  function trim(list) {
+    if (!(list?.scrollHeight > list?.clientHeight)) return;
+    list.classList.remove('trimmed'); list.style.maxHeight = '';
+    const face = '.pip,.mini,.stone', box = e => e.getBoundingClientRect(), {top,bottom} = box(list), y = list.scrollTop;
+    const card = [...list.querySelectorAll(face)].find(e => box(e).bottom+y > bottom);
+    if (!card || box(card).top+y+box(card).height*.6 < bottom-18) return;
+    const hand = card.closest('.endHands > section,.reviewCards'), first = hand && box(hand.querySelector(face)).top > box(card).top-6;
+    const room = box(first ? hand : card.closest('.endGroup') || card).top+y-top-4;  
+    if (room > 60 && room < list.clientHeight) { list.classList.add('trimmed'); list.style.maxHeight = room+'px'; }
+  }
+
+  function present(words, line, won, solo = false, options = {}) {
+    const {board = get('board'), panel = get(solo ? 'won' : 'end'), anchor, inline, bar, cards = true, cascade = false, plain = false} = options;
+    const actions = solo || anchor ? null : bar || get('actions');
+    const first = !current;
+    if (!current) {
+      const see = document.createElement('button'), back = document.createElement('button');
+      const desk = board.closest('.desk'), dialog = typeof panel.showModal === 'function';
+      function hide() {
+        if (dialog) panel.close();
+        else panel.hidden = true;
+        if (!inline && !dialog) desk.inert = false;
+        if (anchor && see.parentNode) see.parentNode.hidden = false;
+      }
+      current = {board, panel, see, back, hide, scroll:bar ? scrollY : null};
+      if (bar) {
+        tuck(board,bar);
+        current.shape = new ResizeObserver(() => tuck(board,bar));
+        current.shape.observe(board);
+      }
+      board.classList.add('finished');
+      see.id = 'seeResult'; see.textContent = words.see;
+      back.id = 'seeTable'; back.textContent = words.back;
+      if (anchor) {
+        const bar = document.createElement('div'), why = document.createElement('span');
+        bar.className = 'boardFinish'; bar.dir = 'auto'; why.id = 'result-reason';
+        current.why = why; bar.append(why,see); anchor.after(bar);
+         
+         
+        const main = panel.querySelector('.go');
+        if (plain) see.dataset.plain = 'true'; else if (main) main.after(back); else panel.append(back);
+      } else panel.querySelector(solo ? '#again' : '#endgo').after(back);
+       
+       
+      const reveal = () => requestAnimationFrame(() => {
+        if (!see.isConnected) return;
+        if (dialog ? panel.open : !panel.hidden) { trim(panel.querySelector('#endb')); return; }
+        const row=board.querySelector('.closingRow');
+        if (row) {
+          row.scrollIntoView({block:'nearest',behavior:'instant'});
+          return;
+        }
+        const {top,bottom:edge} = board.getBoundingClientRect();
+         
+         
+         
+        const bottom = Math.max(anchor===board ? edge : 0,
+          ...[see, board.querySelector('.seas .own'), bar && get('scoreline')].map(e => e?.getBoundingClientRect().bottom || 0));
+        if (bottom > innerHeight || top < 0 && bottom-top < innerHeight)
+          scrollBy({top:Math.max(top-6,bottom-innerHeight+6),behavior:'instant'});
+      });
+      if (!solo) {
+        current.reveal=reveal;
+        addEventListener('resize',reveal);
+         
+        if (document.readyState === 'complete') reveal();
+        else addEventListener('pageshow',() => document.fonts.ready.then(() => requestAnimationFrame(reveal)),{once:true});
+      }
+
+      function open(event) {
+         
+        if (event?.detail) {
+          const guard=e=>{
+            if (e.detail && Math.hypot(e.clientX-event.clientX,e.clientY-event.clientY)<24) {
+              e.preventDefault(); e.stopImmediatePropagation();
+            }
+          };
+          panel.addEventListener('click',guard,true);
+          setTimeout(()=>panel.removeEventListener('click',guard,true),320);
+        }
+        if (won && cards && (solo || bar || board.classList.contains('rummy')) && !panel.querySelector('.fan')) {
+          const fan=current.fan=document.createElement('div');
+          fan.className='fan'; fan.setAttribute('aria-hidden','true');
+          const faces=[...document.querySelectorAll('#board .card.up:not(.joker) .face,#handReview .mini,#board .closing.hf')];
+          for (let i=0;i<4;i++) {
+            const item=document.createElement('i');
+            item.style.cssText='--n:'+i+';--s:'+i+';--r:0';
+            if (!solo && faces.length) {
+              const css=getComputedStyle(faces[i%faces.length]);
+              if (css.backgroundImage!=='none') {
+                item.style.backgroundImage=css.backgroundImage;
+                item.style.backgroundSize=css.backgroundSize;
+                item.style.backgroundPosition=css.backgroundPosition;
+              }
+            }
+            fan.append(item);
+          }
+          panel.prepend(fan);
+        }
+        stop(); current.settle?.(); delete see.dataset.celebrate;
+        if (dialog) panel.showModal();
+        else panel.hidden = false;
+        if (inline) see.parentNode.hidden = true;
+        else if (!dialog) desk.inert = true;
+        if (!plain) {
+          back.focus({preventScroll:!inline});
+          if (inline) panel.scrollIntoView({block:'nearest'});
+        } else if (document.readyState === 'complete') {
+          if (Soli.keyboard) { panel.tabIndex = -1; panel.focus({preventScroll:true}); }
+          panel.scrollIntoView({block:'nearest'});
+        }
+        panel.scrollTop = 0;
+        const report=panel.querySelector('#endb');
+        if (report) report.scrollTop = 0;
+        trim(report);
+        const list = panel.querySelector('.sk-list');
+        if (list) list.scrollTop = list.scrollHeight;
+      }
+      back.onclick = () => {
+        hide();
+        see.focus({preventScroll:!solo});
+        if (!solo) reveal();
+      };
+      see.onclick = open;
+       
+      if (!dialog && !inline) {
+        current.keys=new AbortController();
+        panel.addEventListener('keydown',event=>{
+          if (event.key==='Escape') {
+            event.preventDefault(); event.stopPropagation(); back.onclick(); return;
+          }
+          if (event.key!=='Tab') return;
+          const items=[...panel.querySelectorAll('button:enabled,a[href],input:enabled,select:enabled,[tabindex="0"]')]
+            .filter(el=>el.tabIndex>=0 && el.getClientRects().length && !el.closest('[inert]'));
+          const start=items[0], end=items.at(-1);
+          if (event.target===(event.shiftKey ? start : end)) {
+            event.preventDefault();
+            (event.shiftKey ? end : start).focus();
+          }
+        },{signal:current.keys.signal});
+      }
+      if (plain) open();
+      else if (won && !reduced()) {
+        see.dataset.won='true';
+        if (cascade) {
+          see.dataset.celebrate='true';
+          party({...options,board,label:words.see},open);
+        } else if (inline && !board.classList.contains('chess')) open();
+         
+        else rest(open);
+      }
+      if (solo) {
+        const bar = document.createElement('div');
+        bar.className = 'soloFinish';
+        current.why = document.createElement('span');
+        current.why.id = 'result-reason';
+        bar.append(current.why,see); board.before(bar);
+        bar.scrollIntoView({block:'nearest'});
+      }
+    }
+    if (current.why) current.why.textContent = line.replaceAll(' · ','\u00a0· ');  
+     
+    if ((solo || anchor || bar) && !says(result,line)) result.textContent=line;
+    if (actions) {
+      const message = bar ? bar.querySelector('p') : get('message');
+      if (!says(message,line)) pieces(message,line);
+      if (!actions.contains(current.see)) actions.append(current.see);
+    }
+    if (!first) return;
+    const reason = current.why || (bar ? bar.querySelector('p') : get('message'));
+    if (reason) {
+      reason.id ||= 'result-reason';
+      current.see.setAttribute('aria-describedby',reason.id);
+    }
+    if (Soli.keyboard && (document.activeElement===document.body || board.contains(document.activeElement)))
+      current.see.focus({preventScroll:true});
+  }
+
+   
+  const says = (e, line) => e.textContent===(globalThis.ownDigits?.(line) ?? line);
+
+   
+  function pieces(e, line) {
+    const text = document.createElement('span'), parts = line.split(' · ');
+    parts.forEach((part,i) => {
+       
+      const end = part.lastIndexOf('. ')+2, whole = document.createElement('span');
+      const cut = part.length < 26 ? 0 : end > 1 && part.length-end < 26 ? end : part.lastIndexOf(' ')+1;
+      whole.className = 'whole'; whole.textContent = part.slice(cut)+(i < parts.length-1 ? ' ·' : '');
+      text.append(part.slice(0,cut),whole,i < parts.length-1 ? ' ' : '');
+    });
+    e.replaceChildren(text);
+  }
+
+   
+  function review(T, line, {board = get('board'), anchor = board, panel = get('end'), inline = false, won = false, ...options} = {}) {
+    if (current && (current.panel !== panel || !current.see.isConnected)) reset();
+    present(T.ending,line,won,false,{board,anchor,panel,inline,cards:false,...options});
+  }
+
+   
+  function hands(sets, names, points, face, groups=[], first=0) {
+    const seats = sets.map((_,i) => i);
+    if (first > 0) seats.unshift(...seats.splice(first,1));
+    return '<div class="endHands">' + seats.map(i =>
+      '<section data-seat="'+i+'"><header>'+names[i]+ ' · '+points[i]+'</header>'+combinations(groups[i] || [])+'<div class="leftovers">'+sets[i].map(c=>face(c)).join('')+'</div></section>'
+    ).join('')+'</div>';
+  }
+   
+  function seats(T, key, read, write, refresh, positions) {
+    const defaults = T.names.slice(), saved = read(key, []);
+    const custom = Array.isArray(saved) ? saved : [];
+     
+    const clean = text => typeof text === 'string' ? text.replace(/[<>&"$]/g,'').trim().slice(0,20) : '';
+    function labels(n) {
+      if (positions) return positions(n);
+      if (n === 2) return defaults.slice(0,2);
+      const full = [defaults[0],T.firstSeat,defaults[2],defaults[3]];
+      if (n === 3) full.splice(2,1);
+      return full;
+    }
+    function apply(n) {
+      T.seatLabels = labels(n);
+      T.names = T.seatLabels.map((name,i) => clean(custom[i]) || name);
+       
+      T.brief = T.names.map((name,i) => {
+         
+        if (positions || !i || n === 2 || clean(custom[i]) || i === 2 && T.partner && defaults[2].startsWith(T.partner)) return name;
+        return T.shortSeats[n === 3 && i === 2 ? 2 : i-1];
+      });
+      T.tags = innerWidth > 760 && !Soli.sideways() ? T.names : T.brief;
+    }
+    function edit(panel, n, describe = name => name) {
+      const field = document.createElement('details'), title = document.createElement('summary');
+      field.className = 'seatNames'; title.textContent = T.playerNames; field.append(title);
+      labels(n).forEach((name,i) => {
+        const label = document.createElement('label'), input = document.createElement('input');
+        input.maxLength = 20; input.autocomplete = 'off'; input.value = clean(custom[i]);
+        input.onchange = event => event.stopPropagation();
+        input.oninput = () => { custom[i] = clean(input.value); write(key,custom); refresh(); };
+        label.append(describe(name,i),input); field.append(label);
+      });
+      panel.querySelector('.seatNames')?.remove();
+      panel.querySelector('.done').before(field);
+    }
+    return {apply,edit,name:(i,fallback) => clean(custom[i]) || fallback};
+  }
+  function boardSeats(T, labels, refresh) {
+    const read = key => { try { return JSON.parse(Soli.store.getItem(key)); } catch {} };
+    const write = (key,value) => { try { Soli.store.setItem(key,JSON.stringify(value)); } catch {} };
+    const key = 'solicards-names-'+location.pathname;
+    return seats({names:[],playerNames:T.playerNames},key,read,write,refresh,labels);
+  }
+   
+   
+   
+  function playTurn(S,rules,level,move) {
+    const first=rules.choose(S,level);
+    const lays=a=>a && ['lay','add','exchange'].includes(a.type);
+    if (reduced() || !lays(first)) return move(first);
+    const trial=structuredClone(S), actions=[first];
+    for (let i=0;i<24;i++) {
+      const action=actions[i];
+      if (!rules.play(trial,structuredClone(action))) break;
+      if (trial.result) {
+        if ((trial.result.closer ?? trial.result.p)!==S.turn) break;
+        for (const [j,a] of actions.entries()) move(a,j<actions.length-1);
+        return;
+      }
+      if (trial.turn!==S.turn || !lays(action) || trial.phase!=='play') break;
+      const next=rules.choose(trial,level);
+      if (!lays(next) && next.type!=='discard') break;
+      actions.push(next);
+    }
+    move(first);
+  }
+
+   
+   
+  function closingRow(seat,label,plays,face) {
+    if (current.replayed) {
+      current.settle?.();
+      return;
+    }
+    if (reduced() || !seat) return;
+    const steps=plays.filter(step=>step.cards.length && step.target);
+    if (!steps.length) return;
+    current.replayed=true;
+    const board=current.board, row=document.createElement('div'), cards=steps.flatMap(s=>s.cards);
+    row.className='closingRow'; row.dir='auto';
+    row.innerHTML='<strong></strong><div>'+cards.map(c=>face(c)).join('')+'</div>';
+    row.firstChild.textContent=label;
+    board.append(row);
+    const spread=row.lastChild, pieces=[...spread.children], motions=[];
+    const b=board.getBoundingClientRect(), at=seat.getBoundingClientRect();
+    row.style.top=(at.bottom-b.top+4)+'px';
+    const width=pieces[0].offsetWidth;
+    const overlap=Math.min(3,(b.width-26-width*pieces.length)/Math.max(1,pieces.length-1));
+    spread.style.setProperty('--overlap',overlap+'px');
+    row.style.left=Math.max(0,Math.min(b.width-row.offsetWidth,at.left+at.width/2-b.left-row.offsetWidth/2))+'px';
+    let index=0, delay=1500+Math.max(0,cards.length-4)*100;
+     
+    if (!label) motions.push(row.animate({backgroundColor:'transparent',boxShadow:'0 0 0 transparent'},{delay,duration:250,fill:'forwards'}));
+    for (const step of steps) {
+      const dest=step.target.getBoundingClientRect();
+      const targets=step.nodes?.length ? step.nodes : [step.target];
+      for (const el of targets) motions.push(el.animate([{opacity:0},{opacity:1}],{delay:delay+230,duration:90,fill:'backwards'}));
+      for (const c of step.cards) {
+        const el=pieces[index++], src=el.getBoundingClientRect();
+        motions.push(el.animate([{transform:'rotateY(90deg)'},{transform:'none'}],230));
+        const dx=dest.x+dest.width/2-src.x-src.width/2, dy=dest.y+dest.height/2-src.y-src.height/2;
+        motions.push(el.animate([{transform:'none'},{transform:'translate('+dx+'px,'+dy+'px)',opacity:0}],{delay,duration:320,fill:'forwards'}));
+      }
+      delay+=420;
+    }
+    const timer=setTimeout(()=>{
+      current.settle();
+      current.reveal?.();
+    },delay);
+    current.settle=()=>{
+      clearTimeout(timer);
+      for (const m of motions) m.cancel();
+      row.remove(); current.settle=null;
+    };
+  }
+  function combinations(groups) {
+    return groups.map(({html,last})=>'<div class="endGroup'+(last?' playedNow':'')+'">'+html+'</div>').join('');
+  }
+  function tiles(S,T,line,tile,group,label,discard,c=S.result.c) {
+    const {winners,p,pts,groups}=S.result;
+    const won=winners.length ? winners.includes(0) && winners.length<S.hand.length : p===0;
+    const why=c>=0 ? line+' '+T.ending.last.replace('{}',label(c)) : line;
+    present(T.ending,why,won,false,{cards:false});
+    get('rack').inert=true;
+    const all=groups || S.table, plays=[], bySeat=S.hand.map(()=>[]);
+    get('sets').innerHTML=all.map(g=>{
+      const cards=groups ? g.tiles : g.tiles.filter(t=>S.fresh?.includes(t));
+      const last=p>=0 && cards.length>0, closing=p>=0 && (groups || g.p===p || last);
+      if (closing) bySeat[p].push({html:group(g),last});
+      else if (winners.includes(g.p)) bySeat[g.p].push({html:group(g),last:false});
+      return '<button disabled class="'+(closing?'closing':'')+(last?' playedNow':'')+'">'+group(g)+'</button>';
+    }).join('');
+    all.forEach((g,i)=>{
+      const target=get('sets').children[i], cards=groups ? g.tiles : g.tiles.filter(t=>S.fresh?.includes(t));
+      if (cards.length) plays.push({cards,target,nodes:[...target.children].filter((_,k)=>cards.includes(g.tiles[k]))});
+    });
+    const leftovers=S.hand.map((h,i)=>groups && p===i ? [] : h);
+    get('endb').insertAdjacentHTML('beforeend',hands(leftovers,T.names,pts,tile,bySeat,p>=0 ? p : winners[0]));
+    if (c>=0) {
+      get(discard).classList.add('closing');
+      plays.push({cards:[c],target:get(discard).querySelector('.stone')});
+    }
+    if (!won && p>0) closingRow(get('rivals').children[get('out1')?3-p:p-1] || get('rivals'),'',plays,tile);
+    get('sets').querySelector('.closing')?.scrollIntoView({block:'nearest'});
+  }
+  return {playTurn, closingRow, rest, stop, present, review, boardSeats, hands, reset, seats, tiles};
+})();
+ 
+ 
+ 
+ 
+ 
+ 
+var Levels = (() => {
+  const mix = {
+    briscola: [0, 0.92],
+    riichi: [0, 0.55],
+    belote: [0.3, 0.86],
+    burraco: [0.5, 1.52],
+    buraco: [1.01, 1.29],
+    daifugo: [0, 0.93],
+    koikoi: [0, 0.79],
+    truco: [0.5, 1.38],
+    trucobr: [0, 1.4],
+    coinche: [1.13, 1.44],
+    tienlen: [0, 0.75],
+    gofish: [0, 0.95],
+    cribbage: [0, 0.9],
+    kings: [0, 0.83],
+    'buraco-aberto': [1.49, 1.71],
+    canasta: [0.88, 1.73],
+    gin: [0.57, 0.88],
+    speed: [0, 1.45],
+    basic: [1.11, 1.51],
+    romme: [0.3, 0.76],
+    rami: [0, 1.16],
+    skat: [0.3, 1.26],
+    remik: [0.51, 1.23],
+    zoliky: [0.86, 1.31],
+    hearts: [0.3, 1.14],
+    carioca: [0.53, 1.26],
+    spades: [0.8, 1.42],
+    okey: [0.3, 0.88],
+    scopa: [0, 1],
+    bridge: [0, 0.59],
+    'okey-101': [0.3, 1.38],
+    durak: [0, 0.89],
+    remiro: [0.3, 1.11],
+    tute: [0, 1.24],
+    hartenjagen: [0.3, 0.97],
+    cruce: [0.3, 1.15],
+    tarot: [0, 0.75],
+    whist: [0.3, 1.14],
+    brisca: [0, 0.86],
+    euchre: [0.3, 0.82],
+    escoba: [0, 0.85],
+    scala40: [0.3, 0.87],
+    tysiac: [1.01, 1.34],
+    pisti: [0, 1.32],
+    batak: [0, 0.64],
+    klaverjassen: [0.48, 1.1],
+    sueca: [0.3, 1.02],
+    jass: [1.15, 1.5],
+    prsi: [0, 0.62],
+    callbreak: [0.3, 0.83],
+    ohhell: [0.51, 1.07],
+    maumau: [0, 0.83],
+    marias: [0, 1.23],
+    belot: [0.98, 1.3],
+    reversi: [0.74, 1.04],
+    crazy8: [0, 0.69],
+    star: [0.54, 1.1],
+    makao: [0, 0.81],
+    pesten: [0, 0.67],
+    schnapsen: [0, 1.37],
+    pinochle: [0.3, 0.83],
+    bela: [0.3, 0.81],
+    chkobba: [0, 1.06],
+    baloot: [0.59, 1.31],
+    mill: [0.3, 0.93],
+    tressette: [1.49, 1.71],
+    king: [0.64, 1.2],
+    gomoku: [0.3, 1.38],
+    kierki: [0.3, 1],
+    santase: [0, 1.47],
+    'xo-3': [0.3, 0.95],
+    'xo-4': [0, 0.42],
+    'xo-5': [0, 1.12],
+    'xo-9': [1.34, 1.69],
+    sea: [0, 0.55],
+    'sos-6': [0.75, 1.17],
+    'sos-8': [0.86, 1.35],
+    'sos-10': [1.3, 1.66],
+    mancala: [0.41, 0.92],
+    'ludo-tr': [0, 0.79],
+    'yatzy-es': [0, 1.24],
+    'truco-4': [0, 1.22],
+    'trucobr-4': [0, 1.49],
+    'pisti-4': [0, 1.33],
+    'ludo-pt': [0.45, 0.91],
+    'ludo-en': [0, 0.83],
+    'ludo-de': [0, 0.62],
+    'ludo-pl': [0, 0.84],
+    'ludo-es': [0.39, 1.03],
+    'yatzy-north': [0.09, 1.44],
+    'yatzy-yahtzee': [0, 1.47],
+    'domino-0': [0.94, 1.47],
+    'domino-1': [0.88, 1.41],
+    'domino-2': [0.51, 1.04],
+    'domino-3': [0, 0.76],
+    'domino-4': [0, 0.94],
+    mexicantrain: [1.33, 1.72],
+    pisyedili: [0, 0.72],
+    whot: [0, 0.82],
+    agonia: [0, 0.68],
+    macao: [0.2, 0.74],
+    'sedma-ro': [0, 1.31],
+    'sedma-hu': [0, 1.41],
+    'sedma-cs': [0.41, 1.23],
+    'sedma-sk': [1.09, 1.54],
+    xeri: [0.91, 1.5],
+    tarot3: [0, 0.86],
+    tysiac2: [1.25, 1.57],
+    vandatta: [0, 0.62],
+    schafkopf: [0, 1.16],
+    doppelkopf: [0, 1.1],
+    'backgammon-bg': [0.26, 0.75],
+    'checkers-en': [0.58, 0.86],
+    'checkers-tr': [0.58, 0.83],
+    'checkers-nl': [0.6, 0.88],
+    'checkers-ru': [0.57, 0.83],
+    'backgammon-tavla': [0.85, 1.06],
+    'backgammon-shesh': [0.85, 1.06],
+    'backgammon-portes': [0.85, 1.06],
+    'dots-3': [0.38, 1.35],
+    'dots-4': [0.15, 1.21],
+    'dots-5': [0.61, 1.35],
+    'dots-6': [0.62, 1.37],
+    xiangqi: [1.38, 1.7],
+    mangala: [0.59, 1.21],
+    'backgammon-narde': [0, 0.65],
+    'backgammon-moultezim': [0, 0.65],
+    'backgammon-fevga': [0, 0.59],
+    'backgammon-plakoto': [0.01, 0.81],
+    'backgammon-tapa': [0.02, 0.86],
+    'backgammon-gul': [0, 0.9],
+    toc: [1.03, 1.46],
+    jackaroo: [1.04, 1.46],
+    dog: [1, 1.47],
+  };
+   
+  function gear(game, level, rand = Math.random) {
+    const m = mix[game];
+    if (!m || level > 2) return level;
+    const x = m[level - 1], low = x < 1 ? 1 : 2;
+    return rand() < x - low + 1 ? low + 1 : low;
+  }
+   
+  const wrap = (game, player, rand, at = 2) => (...a) => {
+    a[at] = gear(typeof game === 'function' ? game(a[0]) : game, a[at], rand);
+    return player(...a);
+  };
+  return { mix, gear, wrap };
+})();
+if (typeof module === 'object') module.exports = Levels;
+ 
+ 
+ 
+var Checkers = (() => {
+  const sets = {
+    ru:{ back:true, fly:true, crown:true, quiet:15 },
+    en:{ first:-1, quiet:40 },
+    pl:{ back:true, fly:true, most:true, quiet:15 },
+    it:{ flip:true, most:true, italian:true, quality:true, quiet:40 },
+    nl:{ n:10, back:true, fly:true, most:true, quiet:25 },
+    es:{ flip:true, light:true, fly:true, most:true, quality:true, quiet:20 },
+    pt:{ back:true, fly:true, most:true, quiet:25 },
+    tr:{ straight:true, fly:true, most:true, quiet:25 },
+    de:{ immediate:true, fly:true, quiet:25 }
+  };
+  sets.uk = sets.ru; sets.fr = sets.nl;
+  for (const r of new Set(Object.values(sets))) {
+    const n = r.n ||= 8;
+    r.first ||= 1;
+     
+     
+    r.strength = 'checkers-'+(r.straight ? 'tr' : n>8 ? 'nl' : r.fly ? 'ru' : 'en');
+    const dirs = r.straight ? [[-1,0],[0,-1],[0,1],[1,0]] : [[-1,-1],[-1,1],[1,-1],[1,1]];
+    r.next = dirs.map(([dy,dx]) => Array.from({length:n*n},(_,i) => {
+      const y = Math.floor(i/n)+dy, x = i%n+dx;
+      return x<0 || y<0 || x>=n || y>=n ? -1 : y*n+x;
+    }));
+    r.cells = r.next[0].map((_,i) => i).filter(i => r.straight || (i%n+Math.floor(i/n))%2 !== +!!r.flip);
+  }
+  function start(id) {
+    const { n, first:turn, cells, straight } = sets[id], b = Array(n*n).fill(0);
+    for (const i of cells) {
+      const y = Math.floor(i/n);
+      if (!straight || y && y<n-1) b[i] = y<n/2-1 ? -1 : y>n/2 ? 1 : 0;
+    }
+    return { id,b,turn,quiet:0,limit:0,history:[],last:null };
+  }
+  const edge = (i,p,n) => p>0 ? i<n : i>=n*(n-1);
+  function moves({id,b,turn:p}) {
+    const r = sets[id], { n, next } = r, jumps = [], steps = [], path = [], take = [];
+    let best = -1;
+    function jump(i,king,prev,kings,first) {
+      const fly = king && r.fly;
+      let more = false;
+      for (let d=0; d<4; d++) {
+        if (!king && !r.back && (r.straight ? d===(p>0?3:0) : (d<2)!==(p>0))) continue;
+        if (r.straight && prev===3-d) continue;
+        const line = next[d];
+        let j = line[i];
+        if (fly) while (b[j]===0) j = line[j];
+        const victim = -p*b[j];
+        if (!(victim>0) || !king && r.italian && victim===2 || take.includes(j)) continue;
+         
+         
+        const start = jumps.length;
+        let continues = false;
+        for (let k=line[j]; b[k]===0; k=line[k]) {
+          more = true;
+          if (r.straight) b[j] = 0;
+          path.push(k); take.push(j);
+          jump(k,king || r.crown && edge(k,p,n),d,kings+victim-1,first || (victim===2 ? take.length : 0));
+          take.pop(); path.pop();
+          if (r.straight) b[j] = -p*victim;
+          if (!fly || r.immediate) break;
+          if (r.crown) {
+            const n = take.length+1;
+            if (jumps.at(-1).take.length>n) {
+              if (!continues) while (jumps[start].take.length===n) jumps.splice(start,1);
+              continues = true;
+            } else if (continues) jumps.pop();
+          }
+        }
+      }
+      if (more || !take.length) return;
+       
+      let rank = r.most ? take.length*10000 : 0;
+      if (r.quality) rank += kings*100 + (r.italian ? (king ? 5000 : 0)-first : 0);
+      if (rank<best) return;
+      if (rank>best) { best = rank; jumps.length = 0; }
+      jumps.push({path:path.slice(),take:take.slice(),piece:p*(king || edge(i,p,n) ? 2 : 1)});
+    }
+    for (const i of r.cells) {
+      if (b[i]*p<=0) continue;
+      const king = b[i]===2*p;
+      b[i] = 0; path.push(i);
+      jump(i,king,-1,0,0);
+      path.pop(); b[i] = king ? 2*p : p;
+      if (jumps.length) continue;
+      for (let d=0; d<4; d++) {
+        if (!king && (r.straight ? d===(p>0?3:0) : (d<2)!==(p>0))) continue;
+        const line = next[d];
+        for (let j=line[i]; b[j]===0; j=line[j]) {
+          steps.push({path:[i,j],take:[],piece:king || edge(j,p,n) ? 2*p : p});
+          if (!king || !r.fly) break;
+        }
+      }
+    }
+    return jumps.length ? jumps : steps;
+  }
+   
+  const key = s => String.fromCharCode(s.turn,...s.b);
+  function after(s,m) {
+    const {id,turn:p} = s, b = s.b.slice(), from = m.path[0], capture = m.take.length;
+    const king = b[from]===2*p, reversible = !capture && (king || id==='tr' && (from>>3)===(m.path.at(-1)>>3));
+    b[from] = 0;
+    for (const i of m.take) b[i] = 0;
+    b[m.path.at(-1)] = m.piece;
+    const t = { id,b,turn:-p,last:m,quiet:reversible ? s.quiet+1 : 0,
+      history:reversible ? s.history.concat(key(s)) : [],limit:0 };
+    const r = sets[id];
+    t.draw = t.quiet>=2*r.quiet;
+    if (t.history.length>=4) {
+      const k = key(t), i = t.history.indexOf(k);
+      if (i>=0 && t.history.indexOf(k,i+1)>=0) t.draw = true;
+    }
+     
+    if (id==='es' && !capture && king) {
+      const pieces=r.cells.filter(i=>s.b[i]);
+      if (pieces.length===4 && pieces.every(i=>Math.abs(s.b[i])===2)) {
+        const strong=pieces.reduce((v,i)=>v+s.b[i],0)/2;
+        if (Math.abs(strong)===2 && pieces.some(i=>i%9===0 && s.b[i]===strong)) {
+          t.limit=s.limit+1;
+          if (t.limit>=24) t.draw=true;
+        }
+      }
+    }
+    if (r.crown || r.n===10 || r.straight || id==='pt') {
+      let a=0, z=0, aw=0, zw=0;
+      for (const i of r.cells) {
+        if (b[i]>0) { a++; if (b[i]===2) aw++; }
+        if (b[i]<0) { z++; if (b[i]===-2) zw++; }
+      }
+      if (a===1 && z===1 && (r.straight ? aw || zw : !r.crown && aw && zw) && !moves(t)[0]?.take.length) t.draw = true;
+      const strong = z===1 && zw ? 1 : a===1 && aw ? -1 : 0;
+      const many = strong>0 ? a : z, kings = strong>0 ? aw : zw;
+      if (strong && many===2 && kings && !r.straight) {
+        t.limit = capture || !king && m.piece!==p && (p!==strong || kings===1) ? 0 : s.limit+1;
+        if (t.limit>=10) t.draw = true;
+      } else if (strong && (r.crown ? kings>=3 : r.n===10 && many===3 && kings)) {
+        const established = !capture && (king || m.piece===p || kings>(r.crown ? 3 : 1));
+        t.limit = established ? s.limit + (r.crown ? +(p===strong) : 1) : 0;
+        if (t.limit >= (r.crown ? 15 : 32)) t.draw = true;
+      }
+    }
+    return t;
+  }
+  const result = (s,list=moves(s)) => !list.length ? -s.turn : s.draw ? 0 : null;
+  function value(s,positional) {
+    const { n,cells,fly } = sets[s.id];
+    let score=0, count=0, balance=0;
+    for (const i of cells) {
+      const v = s.b[i];
+      if (!v) continue;
+      const p = v>0 ? 1 : -1, king = v===2*p;
+      count++; balance+=p;
+      score += p*(king ? (fly ? 290 : 175) : 100);
+      if (!positional) continue;
+      const x = i%n, y = Math.floor(i/n), advance = p>0 ? n-1-y : y;
+      const centre = n-1-Math.abs(x-(n-1)/2)-Math.abs(y-(n-1)/2);
+      score += p*(king ? centre*3 : centre + (advance ? advance*advance*.65 : 9));
+    }
+    return s.turn*(score + (positional ? 65*balance/count : 0));
+  }
+   
+   
+  function careless(s,list,rand) {
+    const looks = rand()<.5;
+    let best = -Infinity, pick;
+    for (const m of list) {
+      const t = after(s,m), ms = moves(t);
+      if (!ms.length) return m;
+      const lost = looks ? 100*Math.max(...ms.map(r => r.take.length)) : 0;
+      const v = 60*rand()-value(t,true)-lost;
+      if (v>best) { best=v; pick=m; }
+    }
+    return pick;
+  }
+   
+   
+   
+   
+   
+  function choose(s,level,rand=Math.random,positional=true) {
+    const list = moves(s);
+    if (list.length<2) return list[0];
+    if (level===1) return careless(s,list,rand);
+    const end = performance.now()+80, small = s.b.filter(Boolean).length<=5;
+    let left = small ? 5000 : 1350;
+    const stop = {}, win = 100000;
+    function search(t,d,lo,hi,ply) {
+      if (--left<0 || !(left%32) && performance.now()>end) throw stop;
+      const ms = moves(t);
+      if (!ms.length) return ply-win;
+      if (t.draw) return 0;
+      if (d<=0 && !ms[0].take.length) return value(t,positional);
+      let best = -Infinity;
+      for (const m of ms) {
+        const v = -search(after(t,m),d-1,-hi,-lo,ply+1);
+        if (v>best) best=v;
+        if (v>lo) lo=v;
+        if (lo>=hi) break;
+      }
+      return best;
+    }
+    for (let i=list.length-1;i;i--) {
+      const j = Math.floor(rand()*(i+1));
+      [list[i],list[j]]=[list[j],list[i]];
+    }
+    const depth = small ? 18 : 8;
+    let pick = list[0];
+    try {
+      for (let d=1;d<=depth;d++) {
+        let best = -Infinity, next;
+        for (const m of list) {
+          const v = -search(after(s,m),d-1,-Infinity,-best,1);
+          if (v>best) { best=v; next=m; }
+        }
+        pick = next;
+        if (Math.abs(best)>win-100) break;
+        list.splice(list.indexOf(pick),1); list.unshift(pick);
+      }
+    } catch (e) { if (e!==stop) throw e; }
+    return pick;
+  }
+   
+  return { sets,start,moves,after,result,
+    choose:(s,level,rand=Math.random,...a) => choose(s,Levels.gear(sets[s.id].strength,level,rand),rand,...a) };
+})();
+if (typeof module !== 'undefined') module.exports = Checkers;
+
+;(function checkersLanguage(engine, lang) {
+  engine.sets[lang] ??= lang === 'uz' ? engine.sets.ru : engine.sets.en;
+})(Checkers,document.documentElement.lang);
+ 
+ 
+(() => {
+  const $ = id => document.getElementById(id), cfg = JSON.parse($('cfg').textContent), T = cfg.t;
+  const lang = document.documentElement.lang, key = 'solicards-checkers-'+lang, board = $('board');
+  const read = (k,d) => { try { return JSON.parse(Soli.store.getItem(key+k)) ?? d; } catch { return d; } };
+  const write = (k,v) => { try { Soli.store.setItem(key+k,JSON.stringify(v)); } catch {} };
+  const rules = { first:0,mark:true,big:0,...read('-rules',{}) }, saved = read('',{});
+  const wins = saved.wins || [0,0];
+  let { S,me,mark,path=[] } = saved, level = read('-opt',2), timer, list, winner, hint, plan;
+   
+  if (S?.id==='es' && S.b.some((v,i)=>v && !Checkers.sets.es.cells.includes(i))) S=null;
+  if (S && path.length && !Checkers.moves(S).some(m=>path.every((i,k)=>i===m.path[k]))) path=[];
+  const save = () => !Friends.active && write('',{S,me,mark,path,wins});
+  const stone = v => v ? '<i class="stone'+(v<0?' dark':'')+(Math.abs(v)===2?' king':'')+'"></i>' : '';
+  const routes = () => list.filter(m => path.every((i,k) => i===m.path[k]));
+  board.innerHTML = '<div class="players"></div><div class="squares"></div><div class="message" role="status"></div>';
+  const grid = board.children[1], score = $('scoreline');
+  function render() {
+    const r = Checkers.sets[S.id], n = r.n, b = S.b.slice(), pos = path.at(-1), chain = path.length>1;
+    const mine = S.turn===me && winner==null, taking = list[0]?.take.length, options = routes();
+    const starts = new Set(list.map(m=>m.path[0])), targets = new Set(options.map(m=>m.path[path.length]));
+    const hit = chain ? options[0].take.slice(0,path.length-1) : [];
+    if (chain) {
+      let v = b[path[0]];
+      b[path[0]]=0;
+      if (r.straight) for (const i of hit) b[i]=0;
+      if (r.crown && path.some(i=>Math.floor(i/n)===(S.turn>0?0:n-1))) v=S.turn*2;
+      b[pos]=v;
+    }
+    const side = p => '<span>'+stone(p)+(Friends.active?Friends.name(p):p===me?T.you:T.cpu)+' <b>'+b.filter(v=>v*p>0).length+'</b></span>';
+    board.firstChild.innerHTML = side(me)+side(-me);
+    score.innerHTML = '<span>'+T.wins+' <b>'+wins[0]+'</b></span><span>'+T.losses+' <b>'+wins[1]+'</b></span>';
+    board.lastChild.textContent = winner!=null ? '' : !mine ? T.thinking : chain ? T.chain : path.length ? T.land : taking && mark ? T.must : Friends.active ? '' : T.turn;
+    $('hint').disabled = !mine;
+    grid.style.setProperty('--n',n);
+    grid.classList.toggle('straight',!!r.straight);
+    grid.innerHTML = b.map((_,k) => {
+      const i = (Friends.active?Friends.facing():me)>0 ? k : b.length-1-k, v=b[i], x=i%n, y=Math.floor(i/n);
+      const start = mine && !chain && starts.has(i), target = mine && path.length && targets.has(i);
+      const cls = [(x+y+!!r.flip+!!r.light)%2?'walnut':'maple', i===pos?'chosen':'',
+        start && (!taking || mark) ? taking?'forced':'ready':'',target?'target':'',hint===i?'tip':'',
+        hit.includes(i)?'taken':'',!path.length && S.last?.path.includes(i)?'recent':''].join(' ');
+      const label = String.fromCharCode(97+x)+(n-y)+(v?' '+(Friends.active?Friends.name(Math.sign(v)):v*me>0?T.you:T.cpu)+' '+(Math.abs(v)===2?T.king:T.man):'');
+      return '<button data-i="'+i+'" class="'+cls+'" aria-label="'+label+'"'+(start || target?'':' disabled')+'>'+stone(v)+'</button>';
+    }).join('');
+    board.dataset.turn = mine?'me':winner==null?'cpu':'end';
+    board.dataset.step = path.length;
+  }
+  function title() {
+    if (!winner && S.id==='es' && S.limit===24) return T.draw+' · '+T.forzosa;
+    if (!winner) return S.limit===10 && S.b.filter(Boolean).length===3 && T.fiveMoves
+      ? T.draw+' · '+T.fiveMoves : T.draw;
+    return winner===me ? T.won : T.lost;
+  }
+  function finish() {
+    const end = $('end');
+    end.querySelector('.fan').hidden = true;
+    $('endh').textContent = title();
+    $('endb').innerHTML = '<div class="checkers-end">'+stone(winner*2)+'</div><p>'+T.wins+' '+wins[0]+' · '+T.losses+' '+wins[1]+'</p>';
+    $('endgo').textContent = T.again;
+    const reason=S.b.some(v=>v*S.turn>0) ? T.ending.blocked : T.ending.captured;
+    EndShow.review(T,winner ? title()+' · '+reason : title(),{won:winner===me});
+  }
+  function update(count=false) {
+    clearTimeout(timer);
+    plan=null; list = Checkers.moves(S); winner = Checkers.result(S,list);
+    if (count && winner) wins[+(winner!==me)]++;
+    save(); render();
+    if (winner!=null) timer=setTimeout(finish,650);
+    else if (S.turn!==me) timer=Computer.schedule(() => {
+      const move = Checkers.choose(S,level);
+      const n=Checkers.sets[S.id].n;
+      Soli.speak(T.cpu,move.path.map(i=>String.fromCharCode(97+i%n)+(n-Math.floor(i/n))).join(' → '));
+      path=[move.path[0]];
+      function jump() {
+        path.push(move.path[path.length]);
+        if (path.length===move.path.length) return play(move);
+        render(); timer=setTimeout(jump,Computer.delay(520));
+      }
+      jump();
+    },650);
+  }
+  function play(m) { if (Friends.play(m.path)) return; if (S.turn===me) Soli.played(); S=Checkers.after(S,m); path=[]; hint=null; update(true); }
+  grid.onclick = e => {
+    const el = e.target.closest('button');
+    if (!el || el.disabled) return;
+    const i=+el.dataset.i;
+    hint=null;
+    if (path.length && routes().some(m=>m.path[path.length]===i)) {
+      path.push(i);
+      const m=routes()[0];
+      if (m.path.length===path.length) return play(m);
+    } else path = path[0]===i ? [] : [i];
+    save(); render();
+    if (!e.detail) grid.querySelector('.target,button:enabled')?.focus({preventScroll:true});
+  };
+  $('hint').onclick = () => {
+    plan ||= Checkers.choose(S,3);
+    if (path.length<2) path=[plan.path[0]];
+    else if (!path.every((i,k)=>plan.path[k]===i))
+      plan=routes().reduce((a,b)=>b.take.length>a.take.length?b:a);
+    hint=plan.path[path.length]; render();
+  };
+  function fresh() {
+    EndShow.reset();
+    Computer.reset();
+    $('end').hidden=true; board.closest('.desk').inert=false;
+    S=Checkers.start(rules.big?'nl':lang); me=rules.first?-S.turn:S.turn;
+    mark=rules.mark; path=[]; hint=null; update();
+  }
+  const sure = document.createElement('dialog');
+  sure.className='sure'; sure.setAttribute('aria-label',T.sure);
+  sure.innerHTML='<p>'+T.sure+'</p><div><button>'+T.keep+'</button><button class="go">'+T.neu+'</button></div>';
+  document.body.append(sure);
+  sure.onclick = e => {
+    if (e.target===sure || e.target.closest('button')) sure.close();
+    if (e.target.closest('.go')) fresh();
+  };
+  $('new').onclick = () => S.last && winner==null ? sure.showModal() : fresh();
+  $('endgo').onclick = fresh;
+  $('opt').value=level;
+  $('opt').onchange = e => { level=+e.target.value; write('-opt',level); };
+  const panel=$('rulesBox');
+  $('rules').onclick = () => {
+    panel.innerHTML='<h2>'+T.rules+'</h2>'+cfg.options.map(o => '<label class="opt">'+
+      (o.values?'':'<input type="checkbox" data-o="'+o.id+'"'+(rules[o.id]?' checked':'')+'>')+
+      '<span>'+o.label+'<small>'+o.note+'</small></span>'+(o.values?'<select data-o="'+o.id+'">'+o.values.map((v,i)=>
+        '<option value="'+v+'"'+(rules[o.id]===v?' selected':'')+'>'+o.names[i]+'</option>').join('')+'</select>':'')+'</label>').join('')+
+      '<p class="note">'+T.rulesNote+'</p><button class="done">'+T.done+'</button>';
+    panel.showModal();
+  };
+  panel.onchange = ({target:b}) => { rules[b.dataset.o]=b.type==='checkbox'?b.checked:+b.value; write('-rules',rules); };
+  panel.onclick = e => { if (e.target===panel || e.target.closest('.done')) panel.close(); };
+  const root=document.documentElement, sty=$('sty'), look={table:'green',back:'red',cards:'classic'};
+  try { Object.assign(look,JSON.parse(Soli.store.getItem('solicards-look'))); } catch {}
+  const paint = () => { for (const k in look) root.dataset[k]=look[k]; };
+  paint();
+  sty.innerHTML=Object.entries({table:['green','blue','wine','night']}).map(([k,vs]) =>
+    '<div data-row="'+k+'">'+vs.map(v=>'<button class="sw sw-'+k+'" data-k="'+k+'" data-v="'+v+'" aria-label="'+(T.styles?.[k]||k)+' '+(T.styles?.[v]||v)+'"></button>').join('')+'</div>').join('');
+  sty.onclick = e => {
+    if (e.target===sty) return sty.close();
+    const b=e.target.closest('button'); if (!b) return;
+    look[b.dataset.k]=b.dataset.v; paint();
+    try { Soli.store.setItem('solicards-look',JSON.stringify(look)); } catch {}
+  };
+  $('style').onclick=()=>sty.showModal();
+  Friends.mount(Checkers,rules,s=>{
+    clearTimeout(timer); S=s; me=Friends.me(); mark=rules.mark;
+    path=[]; hint=null; list=Checkers.moves(S); winner=Checkers.result(S,list); render();
+  },({id},route)=>{
+    const n=Checkers.sets[id].n;
+    if(id==='es' && !Checkers.sets.es.cells.includes(route[0])) route=route.map(i=>i^7);
+    return route.map(i=>String.fromCharCode(97+i%n)+(n-Math.floor(i/n))).join(' → ');
+  },Checkers.start(lang).turn<0?[cfg.friends[19],cfg.friends[18]]:undefined);
+  Friends.solo(()=>{ if (S) update(); else fresh(); });
+})();
