@@ -1,0 +1,41 @@
+ 
+#board.oldmaid.duel { min-height: 0; overflow: visible; }
+.oldmaid .card { touch-action: manipulation; cursor: default; }
+.oldmaid.ready .card { transition: transform .5s cubic-bezier(.3,.1,.2,1); }
+.oldmaid.ready .card i { transition: transform .4s cubic-bezier(.3,.1,.2,1), box-shadow .2s; }
+.oldmaid .card:is(.mine,.offer) { cursor: pointer; }
+ 
+.oldmaid .face b { left: 7%; top: 3%; font-size: calc(var(--cw) * .38); }
+.oldmaid .face u { left: 7%; right: auto; top: 30%; font-size: calc(var(--cw) * .31); }
+.oldmaid .card:not(.pic) .face em { inset: auto 6% 5% auto; font-size: calc(var(--cw) * .66); }
+.oldmaid .pic .face em { inset: 34% 6% 5% 24%; }
+ 
+.oldmaid .offer .back { box-shadow: 0 0 0 2px var(--color-brass), 0 5px 14px var(--color-shade); }
+@media (hover: hover) { .oldmaid .offer:hover .back { transform: translateY(-10px); } }
+.oldmaid .offer:active .back { transform: translateY(-10px); }
+ 
+#board.oldmaid:not(.table4) .card[aria-pressed="true"]:not(:focus-visible) { outline: 0; box-shadow: none; }
+.duel.oldmaid .card.sel.up .face, .oldmaid .new .face, .oldmaid .taken .face { box-shadow: 0 0 0 4px var(--color-brass), 0 6px 16px var(--color-shade); }
+ 
+.oldmaid .tag { z-index: 540; width: max-content; font-size: 15px; padding: 5px 12px 6px; transition: background-color .2s; }
+.oldmaid .tag:not([hidden]) { display: flex; }
+.oldmaid .tag > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.oldmaid .tag > b { flex: none; font: inherit; white-space: pre; }
+.oldmaid .tag.done:not(.on) { opacity: .75; }
+.oldmaid .tag:not([data-n=""])::after { content: attr(data-n); position: absolute; left: 50%; top: 50px; translate: -50%; min-width: 24px; padding: 2px 5px 3px; border-radius: 12px; background: oklch(22% .035 162 / .9); color: var(--color-paper); text-align: center; }
+.oldmaid #msg { position: absolute; left: 6px; right: 6px; z-index: 700; margin: 0; display: grid; place-content: center; text-align: center; text-wrap: balance; color: var(--color-paper); font: 700 21px/1.2 var(--font-display); pointer-events: none; }
+.oldmaid #more { position: absolute; left: 50%; z-index: 710; translate: -50% -50%; width: max-content; min-height: 44px; padding: 8px 18px; white-space: normal; text-wrap: balance; border-color: var(--color-brass); background: var(--color-brass); color: var(--color-ink); font: 700 17px/1.15 var(--font-body); }
+.oldmaid.finished #msg { visibility: hidden; }
+ 
+:lang(ja) :is(.oldmaid #msg, #result-reason) { word-break: auto-phrase; }
+#rulesBox select { max-width: 100%; }
+#endb .own { color: var(--color-brass); }
+#endb th .mini { margin-inline-start: 10px; }
+
+@media (max-width: 760px) {
+  .oldmaid #msg { font-size: 19px; line-height: 1.15; }
+  .oldmaid .tag { font-size: 14px; padding: 4px 9px 5px; }
+  .oldmaid .tag.tight { font-size: 13px; padding-inline: 4px; }
+  .oldmaid #more { max-width: 192px; }
+}
+@media (prefers-reduced-motion: reduce) { .oldmaid.ready .card, .oldmaid.ready .card i { transition: none; } }
