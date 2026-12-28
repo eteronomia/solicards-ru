@@ -1,0 +1,992 @@
+ 
+const EndShow = (() => {
+  const get = id => document.getElementById(id);
+  let current;
+   
+  if (typeof document==='undefined') return;  
+  const result = document.createElement('span');
+  result.className = 'game-result';
+  result.setAttribute('role','status');
+  result.setAttribute('aria-atomic','true');
+  document.body.append(result);
+  function reset() {
+    stop();
+    current?.settle?.();
+    if (!current) return;
+    const {board, see, back, panel} = current;
+    const replay = panel.contains(document.activeElement) || document.activeElement===see;
+    if (replay) document.activeElement.blur();
+    current.keys?.abort();
+    if (current.reveal) removeEventListener('resize',current.reveal);
+    current.shape?.disconnect();
+    current.watch?.disconnect();
+    current.detach?.();
+    board.classList.remove('finished');
+    const review = get('handReview');
+    if (review) {
+      review.remove();
+      if (current.scroll != null) scrollTo({top:current.scroll,behavior:'instant'});
+    }
+    current.hide();
+    see?.closest('.soloFinish,.boardFinish')?.remove(); see?.remove(); back?.remove(); get('trail')?.remove();
+    current = null;
+    result.textContent = '';
+     
+    if (replay) Soli.returnToBoard(board);
+    if (replay && !current) requestAnimationFrame(() => {
+      if (current || !board.isConnected || document.body.classList.contains('embed')) return;
+      const bar = document.querySelector('.bar');
+      if (bar && bar.getBoundingClientRect().top < 0) bar.scrollIntoView({block:'start',behavior:'instant'});
+      Soli.show(true);
+    });
+  }
+
+   
+   
+  function rest(done) {
+    stop();
+    if (reduced()) return;
+    const timer=setTimeout(()=>{ cancel=null; done(); },1500);
+    cancel=()=>{ clearTimeout(timer); cancel=null; };
+  }
+
+   
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cancel;
+  function stop() { cancel?.(); }
+  function party({board, pictures, delay=900, label}, done) {
+    stop();
+    if (reduced()) return;
+    let timer, frame, layer, hidden=[], active=true;
+    function finish(show=true,event) {
+      if (!active) return;
+      active=false; cancel=null;
+      clearTimeout(timer); cancelAnimationFrame(frame);
+      removeEventListener('keydown',key,true);
+      if (layer) { layer.remove(); layer.width=layer.height=0; }
+      for (const el of hidden) el.style.visibility='';
+      if (show) done?.(event);
+    }
+    function key(e) {
+      if (['Escape','Enter',' '].includes(e.key)) {
+        e.preventDefault(); e.stopImmediatePropagation(); finish();
+      }
+    }
+    cancel=()=>finish(false);
+     
+    const start=performance.now();
+    frame=requestAnimationFrame(async()=>{
+      if (reduced() || !board.isConnected) return finish(false);
+      const scale=Math.min(2,devicePixelRatio);
+      let W=innerWidth, H=innerHeight;
+      let items;
+      try {
+        items=await pictures();
+      } catch (err) { console.error(err); return finish(); }
+      if (!active) return;
+      if (!items.length) return finish();
+      timer=setTimeout(launch,Math.max(0,delay-(performance.now()-start)));
+      function launch() {
+        if (reduced() || !board.isConnected) return finish(false);
+        const cv=layer=document.createElement('canvas'), x=cv.getContext('2d');
+        cv.id='trail'; cv.width=W*scale; cv.height=H*scale;
+        cv.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:9999;cursor:pointer;touch-action:none';
+        cv.tabIndex=0; cv.setAttribute('role','button'); cv.setAttribute('aria-label',label || '✓');
+        x.scale(scale,scale); x.strokeStyle='rgba(30,24,18,.55)';
+        cv.onclick=e=>finish(true,e); addEventListener('keydown',key,true);
+        document.body.append(cv); cv.focus({preventScroll:true});
+        timer=setTimeout(()=>finish(),12000);
+        let fly=[], n=0, tick=0;
+        const count=Math.min(items.length,60);
+        function resize() {
+           
+          const dx=(innerWidth-W)/2, dy=innerHeight-H;
+          const trail=document.createElement('canvas');
+          trail.width=cv.width; trail.height=cv.height;
+          trail.getContext('2d').drawImage(cv,0,0);
+          W=innerWidth; H=innerHeight;
+          cv.width=W*scale; cv.height=H*scale;
+          x.drawImage(trail,dx*scale,dy*scale);
+          x.scale(scale,scale); x.strokeStyle='rgba(30,24,18,.55)';
+          for (const c of fly) { c.x+=dx; c.y+=dy; }
+          for (const c of items) {
+            c.x=Math.max(0,Math.min(W-c.w,c.x+dx));
+            c.y=Math.max(0,Math.min(H-c.h,c.y+dy));
+          }
+        }
+        (function cascade() {
+          if (innerWidth!==W || innerHeight!==H) resize();
+          if (n<count && tick++%6===0) {
+            const item=items[n++%items.length];
+            if (item.hide) { item.hide.style.visibility='hidden'; hidden.push(item.hide); }
+            fly.push({...item,vx:(Math.random()<.6?-1:1)*(2+Math.random()*5.5),vy:-Math.random()*5});
+          }
+          for (const c of fly) {
+            c.x+=c.vx; c.vy+=.6; c.y+=c.vy;
+            if (c.y+c.h>H) { c.y=H-c.h; c.vy*=-.86; }
+            x.drawImage(c.image,c.sx,c.sy,c.sw,c.sh,c.x,c.y,c.w,c.h);
+            if (c.border) x.strokeRect(c.x+.5,c.y+.5,c.w-1,c.h-1);
+          }
+          fly=fly.filter(c=>c.x>-c.w && c.x<W);
+          if (n===count && !fly.length) return finish();
+          frame=requestAnimationFrame(cascade);
+        })();
+      }
+    });
+  }
+
+   
+   
+  function tuck(board, bar) {
+    const box = board.getBoundingClientRect(), height = board.clientHeight;
+    let low = 0;
+    for (const e of board.children) {
+      if (!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') continue;
+       
+      const move = /translate\((-?[\d.]+)px, ?(-?[\d.]+)px\)/.exec(e.style.transform), r = e.getBoundingClientRect();
+      const x = move ? e.offsetLeft+Number(move[1]) : r.left-box.left, y = move ? e.offsetTop+Number(move[2]) : r.top-box.top;
+      const w = move ? e.offsetWidth : r.width, h = move ? e.offsetHeight : r.height;
+      if (w && h && x < box.width-2 && x+w > 2 && y < height-2 && y+h > 2) low = Math.max(low,y+h);
+    }
+    const free = height-low;
+    bar.style.marginTop = low && free > 40 ? Math.round(24-free)+'px' : '';
+  }
+
+   
+   
+  function trim(list) {
+    if (!list) return;
+    list.classList.remove('trimmed'); list.style.maxHeight = '';
+    if (list.scrollHeight <= list.clientHeight) return;
+    const face = '.pip,.mini,.stone', box = e => e.getBoundingClientRect(), {top,bottom} = box(list), y = list.scrollTop;
+    const card = [...list.querySelectorAll(face)].find(e => box(e).bottom+y > bottom);
+    if (!card || box(card).top+y+box(card).height*.6 < bottom-18) return;
+    const hand = card.closest('.endHands > section,.reviewCards'), first = hand && box(hand.querySelector(face)).top > box(card).top-6;
+    const room = box(first ? hand : card.closest('.endGroup') || card).top+y-top-4;  
+    if (room > 60 && room < list.clientHeight) { list.classList.add('trimmed'); list.style.maxHeight = room+'px'; }
+  }
+
+   
+  function moreBelow(list) {
+    if (!list) return;
+    list.classList.toggle('more-below',list.scrollTop + list.clientHeight < list.scrollHeight - 1);
+  }
+
+   
+   
+  function alongside(board,panel,line,solo) {
+    if (!current) {
+      const place = solo && document.createComment('win panel');
+      if (solo) {
+        panel.before(place);
+        panel.removeAttribute('role');
+        panel.removeAttribute('aria-modal');
+        board.after(panel);
+      }
+      panel.hidden = false;
+      board.classList.add('finished');
+      const reveal = () => requestAnimationFrame(() => {
+        if (panel.hidden || current?.panel !== panel) return;
+        const position = (solo ? board : board.querySelector('.sheet')).getBoundingClientRect();
+        const row = panel.getBoundingClientRect();
+        let top = Math.min(row.top, position.top - (board.classList.contains('clock') ? 18 : 0));
+        const bottom = Math.max(row.bottom,position.bottom);
+         
+        const undo = solo && get('undo');
+        if (undo && bottom - undo.getBoundingClientRect().top + 4 <= innerHeight)
+          top = Math.min(top, undo.getBoundingClientRect().top - 4);
+        if (bottom > innerHeight || (top < 0 && bottom-top <= innerHeight))
+          scrollBy({top:Math.max(bottom-innerHeight, Math.min(0,top)),behavior:'instant'});
+      });
+      current = {board,panel,reveal,hide() {
+        panel.hidden = true;
+        if (solo) {
+          place.replaceWith(panel);
+          panel.setAttribute('role','dialog');
+          panel.setAttribute('aria-modal','true');
+        }
+      }};
+      addEventListener('resize',reveal);
+      if (document.readyState !== 'complete') addEventListener('pageshow',reveal,{once:true});
+      if (Soli.keyboard) panel.querySelector('button:not([hidden])')?.focus({preventScroll:true});
+    }
+    panel.hidden = false;
+    if (!says(result,line)) result.textContent = line;
+    current.reveal();
+  }
+
+  function present(words, line, won, solo = false, options = {}) {
+    const {board = get('board'), panel = get(solo ? 'won' : 'end'), anchor, inline, bar, cards = true, cascade = false} = options;
+    if (options.direct) return alongside(board,panel,line,solo);
+    const actions = solo || anchor ? null : bar || get('actions');
+    const first = !current;
+    if (!current) {
+       
+       
+      const keep = !inline && !solo && typeof history !== 'undefined';
+      const reopen = keep && history.state?.score === line;
+      function remember(open) {
+        if (!keep || !open && !history.state?.score) return;
+        const state = {...history.state};
+        if (open) state.score = line;
+        else delete state.score;
+        try { history.replaceState(state,''); } catch {}
+      }
+      const see = document.createElement('button'), back = document.createElement('button');
+      const desk = board.closest('.desk'), dialog = typeof panel.showModal === 'function';
+      function hide() {
+        remember(false);
+        document.documentElement.classList.remove('score-open');
+        if (dialog) panel.close();
+        else panel.hidden = true;
+        if (!inline && !dialog) desk.inert = false;
+        if (anchor && see.parentNode) see.parentNode.hidden = false;
+      }
+      current = {board, panel, see, back, hide, scroll:bar ? scrollY : null};
+       
+      board.classList.add('finished');
+      if (bar) {
+        tuck(board,bar);
+         
+        current.shape = new ResizeObserver(() => { tuck(board,bar); current?.reveal?.(); });
+        current.shape.observe(board);
+      }
+      see.id = 'seeResult'; see.textContent = words.see;
+      back.id = 'seeTable'; back.textContent = words.back;
+      if (anchor) {
+        const bar = document.createElement('div'), why = document.createElement('span');
+        bar.className = 'boardFinish'; bar.dir = 'auto'; why.id = 'result-reason';
+        current.why = why; bar.append(why,see); anchor.after(bar);
+        const main = panel.querySelector('.go');
+        if (main) main.after(back); else panel.append(back);
+      } else panel.querySelector(solo ? '#again' : '#endgo').after(back);
+       
+       
+      const reveal = () => requestAnimationFrame(() => {
+        if (!see.isConnected) return;
+        if (dialog ? panel.open : !panel.hidden) {
+          const list = panel.querySelector('#endb');
+          if (!list?.scrollTop) trim(list);
+          moreBelow(list); return;
+        }
+        const row=board.querySelector('.closingRow');
+        if (row) {
+          row.scrollIntoView({block:'nearest',behavior:'instant'});
+          return;
+        }
+        const {top,bottom:edge} = board.getBoundingClientRect();
+         
+         
+         
+        const bottom = Math.max(anchor===board ? edge : 0,
+          ...[see, board.querySelector('.seas .own, :scope > .sheet'), bar && get('scoreline')].map(e => e?.getBoundingClientRect().bottom || 0));
+        if (bottom > innerHeight || top < 0 && bottom-top < innerHeight)
+          scrollBy({top:Math.max(top-6,bottom-innerHeight+6),behavior:'instant'});
+      });
+      if (!solo) {
+        current.reveal=reveal;
+        addEventListener('resize',reveal);
+         
+        if (document.readyState === 'complete') reveal();
+        else addEventListener('pageshow',() => document.fonts.ready.then(() => requestAnimationFrame(reveal)),{once:true});
+      }
+
+      function open(event) {
+         
+        const old = see.getBoundingClientRect();
+         
+        if (!inline && (event?.detail || !event && old.width)) {
+          const guard = e => {
+            if (!e.detail) return;
+            const near = event ? Math.hypot(e.clientX-event.clientX,e.clientY-event.clientY)<24 :
+              e.clientX>=old.left-12 && e.clientX<=old.right+12 && e.clientY>=old.top-12 && e.clientY<=old.bottom+12;
+            if (near) { e.preventDefault(); e.stopImmediatePropagation(); }
+          };
+          panel.addEventListener('click',guard,true);
+          setTimeout(()=>panel.removeEventListener('click',guard,true),event ? 320 : 650);
+        }
+        remember(true);
+        stop(); current.settle?.(); delete see.dataset.celebrate;
+        if (!inline && !dialog) document.documentElement.classList.add('score-open');
+        if (dialog) panel.showModal();
+        else panel.hidden = false;
+        if (inline) see.parentNode.hidden = true;
+        else if (!dialog) desk.inert = true;
+        back.focus({preventScroll:!inline || !!options.summary});
+        if (inline) (options.summary || panel).scrollIntoView({block:'nearest'});
+        panel.scrollTop = 0;
+        const report=panel.querySelector('#endb');
+        if (report) report.scrollTop = 0;
+        trim(report); moreBelow(report);
+        const list = panel.querySelector('.sk-list');
+        if (list) list.scrollTop = list.scrollHeight;
+      }
+      const report = panel.querySelector('#endb');
+      if (report) {
+        const update = () => moreBelow(report);
+        report.addEventListener('scroll',update,{passive:true});
+        current.watch = new ResizeObserver(update);
+        current.watch.observe(report);
+        const wheel = e => {
+          if (report.contains(e.target) || e.ctrlKey || report.scrollHeight<=report.clientHeight) return;
+          report.scrollTop += e.deltaY * (e.deltaMode===1 ? 18 : e.deltaMode===2 ? report.clientHeight : 1);
+          e.preventDefault();
+        };
+        panel.addEventListener('wheel',wheel,{passive:false});
+        current.detach = () => {
+          report.removeEventListener('scroll',update);
+          panel.removeEventListener('wheel',wheel);
+        };
+      }
+      back.onclick = () => {
+        hide();
+        see.focus({preventScroll:!solo});
+        if (!solo) reveal();
+      };
+      see.onclick = open;
+       
+      if (!dialog && !inline) {
+        current.keys=new AbortController();
+        panel.addEventListener('keydown',event=>{
+          if (event.key==='Escape') {
+            event.preventDefault(); event.stopPropagation(); back.onclick(); return;
+          }
+          if (event.key!=='Tab') return;
+          const items=[...panel.querySelectorAll('button:enabled,a[href],input:enabled,select:enabled,[tabindex="0"]')]
+            .filter(el=>el.tabIndex>=0 && el.getClientRects().length && !el.closest('[inert]'));
+          const start=items[0], end=items.at(-1);
+          if (event.target===(event.shiftKey ? start : end)) {
+            event.preventDefault();
+            (event.shiftKey ? end : start).focus();
+          }
+        },{signal:current.keys.signal});
+      }
+      if (won && (!reduced() || options.restored || reopen)) see.dataset.won='true';
+      if (options.restored || reopen) open();
+      else if (won && !reduced()) {
+        if (cascade) {
+          see.dataset.celebrate='true';
+          party({...options,board,label:words.see},open);
+        } else if (inline && !board.classList.contains('chess')) open();
+         
+        else rest(open);
+      }
+      if (solo) {
+        const bar = document.createElement('div');
+        bar.className = 'soloFinish';
+        current.why = document.createElement('span');
+        current.why.id = 'result-reason';
+        bar.append(current.why,see); board.before(bar);
+        if (panel.hidden) bar.scrollIntoView({block:'nearest'});
+      }
+    }
+    if (current.why) current.why.textContent = line.replaceAll(' · ','\u00a0· ');  
+     
+    if ((solo || anchor || bar) && !says(result,line)) result.textContent=line;
+    if (actions) {
+      const message = bar ? bar.querySelector('p') : get('message');
+      if (!says(message,line)) pieces(message,line);
+      if (!actions.contains(current.see)) actions.append(current.see);
+    }
+    if (!first) return;
+    const reason = current.why || (bar ? bar.querySelector('p') : get('message'));
+    if (reason) {
+      reason.id ||= 'result-reason';
+      current.see.setAttribute('aria-describedby',reason.id);
+    }
+    if (Soli.keyboard && (document.activeElement===document.body || board.contains(document.activeElement)))
+      current.see.focus({preventScroll:true});
+  }
+
+   
+  const says = (e, line) => e.textContent===(globalThis.ownDigits?.(line) ?? line);
+
+   
+  function pieces(e, line) {
+    const text = document.createElement('span'), parts = line.split(' · ');
+    parts.forEach((part,i) => {
+       
+      const end = part.lastIndexOf('. ')+2, whole = document.createElement('span');
+      const cut = part.length < 26 ? 0 : end > 1 && part.length-end < 26 ? end : part.lastIndexOf(' ')+1;
+      whole.className = 'whole'; whole.textContent = part.slice(cut)+(i < parts.length-1 ? ' ·' : '');
+      text.append(part.slice(0,cut),whole,i < parts.length-1 ? ' ' : '');
+    });
+    e.replaceChildren(text);
+  }
+
+   
+  function review(T, line, {board = get('board'), anchor = board, panel = get('end'), inline = false, won = false, ...options} = {}) {
+    const plain = options.plain || panel.classList.contains('endbox');
+    if (current && (current.panel !== panel || (plain || options.direct ? current.see : !current.see?.isConnected))) reset();
+    if (plain) {
+      const first = !current;
+      current = {board, panel, hide:() => { panel.hidden = true; }};
+      board.classList.add('finished');
+      panel.dataset.result = 'inline';
+      panel.hidden = false;
+      if (!says(result,line)) result.textContent = line;
+      if (first && document.readyState === 'complete') {
+        if (Soli.keyboard) { panel.tabIndex = -1; panel.focus({preventScroll:true}); }
+        panel.scrollIntoView({block:'nearest',behavior:'instant'});
+      }
+      return;
+    }
+    present(T.ending,line,won,false,{board,anchor,panel,inline,cards:false,...options});
+  }
+
+   
+  function hands(sets, names, points, face, groups=[], first=0) {
+    const seats = sets.map((_,i) => i);
+    if (first > 0) seats.unshift(...seats.splice(first,1));
+    return '<div class="endHands">' + seats.map(i =>
+      '<section data-seat="'+i+'"><header>'+names[i]+ ' · '+points[i]+'</header>'+combinations(groups[i] || [])+'<div class="leftovers">'+sets[i].map(c=>face(c)).join('')+'</div></section>'
+    ).join('')+'</div>';
+  }
+   
+  function seats(T, key, read, write, refresh, positions) {
+    const defaults = T.names.slice(), saved = read(key, []);
+    const custom = Array.isArray(saved) ? saved : [];
+     
+    const clean = text => typeof text === 'string' ? text.replace(/[<>&"$]/g,'').trim().slice(0,20) : '';
+    function labels(n) {
+      if (positions) return positions(n);
+      if (n === 2) return defaults.slice(0,2);
+      const full = [defaults[0],T.firstSeat,defaults[2],defaults[3]];
+      if (n === 3) full.splice(2,1);
+      return full;
+    }
+    function apply(n) {
+      T.seatLabels = labels(n);
+      T.names = T.seatLabels.map((name,i) => clean(custom[i]) || name);
+       
+      T.brief = T.names.map((name,i) => {
+         
+        if (positions || !i || n === 2 || clean(custom[i]) || i === 2 && T.partner && defaults[2].startsWith(T.partner)) return name;
+        return T.shortSeats[n === 3 && i === 2 ? 2 : i-1];
+      });
+      T.tags = innerWidth > 760 && !Soli.sideways() ? T.names : T.brief;
+    }
+    function edit(panel, n, describe = name => name) {
+      const field = document.createElement('details'), title = document.createElement('summary');
+      field.className = 'seatNames'; title.textContent = T.playerNames; field.append(title);
+      labels(n).forEach((name,i) => {
+        const label = document.createElement('label'), input = document.createElement('input');
+        input.maxLength = 20; input.autocomplete = 'off'; input.value = clean(custom[i]);
+        input.onchange = event => event.stopPropagation();
+        input.oninput = () => { custom[i] = clean(input.value); write(key,custom); refresh(); };
+        label.append(describe(name,i),input); field.append(label);
+      });
+      panel.querySelector('.seatNames')?.remove();
+      panel.querySelector('.done').before(field);
+    }
+    return {apply,edit,name:(i,fallback) => clean(custom[i]) || fallback};
+  }
+  function boardSeats(T, labels, refresh) {
+    const read = key => { try { return JSON.parse(Soli.store.getItem(key)); } catch {} };
+    const write = (key,value) => { try { Soli.store.setItem(key,JSON.stringify(value)); } catch {} };
+    const key = 'solicards-names-'+location.pathname;
+    return seats({names:[],playerNames:T.playerNames},key,read,write,refresh,labels);
+  }
+   
+   
+   
+  function playTurn(S,rules,level,move) {
+    const first=rules.choose(S,level);
+    const lays=a=>a && ['lay','add','exchange'].includes(a.type);
+    if (reduced() || !lays(first)) return move(first);
+    const trial=structuredClone(S), actions=[first];
+    for (let i=0;i<24;i++) {
+      const action=actions[i];
+      if (!rules.play(trial,structuredClone(action))) break;
+      if (trial.result) {
+        if ((trial.result.closer ?? trial.result.p)!==S.turn) break;
+        for (const [j,a] of actions.entries()) move(a,j<actions.length-1);
+        return;
+      }
+      if (trial.turn!==S.turn || !lays(action) || trial.phase!=='play') break;
+      const next=rules.choose(trial,level);
+      if (!lays(next) && next.type!=='discard') break;
+      actions.push(next);
+    }
+    move(first);
+  }
+
+   
+   
+  function closingRow(seat,label,plays,face) {
+    if (current.replayed) {
+      current.settle?.();
+      return;
+    }
+    if (reduced() || !seat) return;
+    const steps=plays.filter(step=>step.cards.length && step.target);
+    if (!steps.length) return;
+    current.replayed=true;
+    const board=current.board, row=document.createElement('div'), cards=steps.flatMap(s=>s.cards);
+    row.className='closingRow'; row.dir='auto';
+    row.innerHTML='<strong></strong><div>'+cards.map(c=>face(c)).join('')+'</div>';
+    row.firstChild.textContent=label;
+    board.append(row);
+    const spread=row.lastChild, pieces=[...spread.children], motions=[];
+    const b=board.getBoundingClientRect(), at=seat.getBoundingClientRect();
+    row.style.top=(at.bottom-b.top+4)+'px';
+    const width=pieces[0].offsetWidth;
+    const overlap=Math.min(3,(b.width-26-width*pieces.length)/Math.max(1,pieces.length-1));
+    spread.style.setProperty('--overlap',overlap+'px');
+    row.style.left=Math.max(0,Math.min(b.width-row.offsetWidth,at.left+at.width/2-b.left-row.offsetWidth/2))+'px';
+    let index=0, delay=1500+Math.max(0,cards.length-4)*100;
+     
+    if (!label) motions.push(row.animate({backgroundColor:'transparent',boxShadow:'0 0 0 transparent'},{delay,duration:250,fill:'forwards'}));
+    for (const step of steps) {
+      const dest=step.target.getBoundingClientRect();
+      const targets=step.nodes?.length ? step.nodes : [step.target];
+      for (const el of targets) motions.push(el.animate([{opacity:0},{opacity:1}],{delay:delay+230,duration:90,fill:'backwards'}));
+      for (const c of step.cards) {
+        const el=pieces[index++], src=el.getBoundingClientRect();
+        motions.push(el.animate([{transform:'rotateY(90deg)'},{transform:'none'}],230));
+        const dx=dest.x+dest.width/2-src.x-src.width/2, dy=dest.y+dest.height/2-src.y-src.height/2;
+        motions.push(el.animate([{transform:'none'},{transform:'translate('+dx+'px,'+dy+'px)',opacity:0}],{delay,duration:320,fill:'forwards'}));
+      }
+      delay+=420;
+    }
+    const timer=setTimeout(()=>{
+      current.settle();
+      current.reveal?.();
+    },delay);
+    current.settle=()=>{
+      clearTimeout(timer);
+      for (const m of motions) m.cancel();
+      row.remove(); current.settle=null;
+    };
+  }
+  function combinations(groups) {
+    return groups.map(({html,last})=>'<div class="endGroup'+(last?' playedNow':'')+'">'+html+'</div>').join('');
+  }
+  function tiles(S,T,line,tile,group,label,discard,c=S.result.c) {
+    const {winners,p,pts,groups}=S.result;
+    const won=winners.length ? winners.includes(0) && winners.length<S.hand.length : p===0;
+    const why=c>=0 ? line+' '+T.ending.last.replace('{}',label(c)) : line;
+    present(T.ending,why,won,false,{cards:false});
+    get('rack').inert=true;
+    const all=groups || S.table, plays=[], bySeat=S.hand.map(()=>[]);
+    get('sets').innerHTML=all.map(g=>{
+      const cards=groups ? g.tiles : g.tiles.filter(t=>S.fresh?.includes(t));
+      const last=p>=0 && cards.length>0, closing=p>=0 && (groups || g.p===p || last);
+      if (closing) bySeat[p].push({html:group(g),last});
+      else if (winners.includes(g.p)) bySeat[g.p].push({html:group(g),last:false});
+      return '<button disabled class="'+(closing?'closing':'')+(last?' playedNow':'')+'">'+group(g)+'</button>';
+    }).join('');
+    all.forEach((g,i)=>{
+      const target=get('sets').children[i], cards=groups ? g.tiles : g.tiles.filter(t=>S.fresh?.includes(t));
+      if (cards.length) plays.push({cards,target,nodes:[...target.children].filter((_,k)=>cards.includes(g.tiles[k]))});
+    });
+    const leftovers=S.hand.map((h,i)=>groups && p===i ? [] : h);
+    get('endb').insertAdjacentHTML('beforeend',hands(leftovers,T.names,pts,tile,bySeat,p>=0 ? p : winners[0]));
+    if (c>=0) {
+      get(discard).classList.add('closing');
+      plays.push({cards:[c],target:get(discard).querySelector('.stone')});
+    }
+    if (!won && p>0) closingRow(get('rivals').children[get('out1')?3-p:p-1] || get('rivals'),'',plays,tile);
+    get('sets').querySelector('.closing')?.scrollIntoView({block:'nearest'});
+  }
+  return {playTurn, closingRow, rest, stop, present, review, boardSeats, hands, reset, seats, tiles};
+})();
+ 
+ 
+const GoRules = (() => {
+  const PASS = -1, ACCEPT = -2, RESUME = -3, KOMI = 5.5;
+  const grids = new Map();
+  function grid(n) {
+    if (!grids.has(n)) grids.set(n, Array.from({length:n*n}, (_,i) =>
+      [i-n, i+n, i%n ? i-1 : -1, i%n<n-1 ? i+1 : -1].filter(j => j>=0 && j<n*n)));
+    return grids.get(n);
+  }
+   
+  const key = (b,turn) => String.fromCharCode(turn,...b);
+  function start(n=9) {
+    if (![9,13,19].includes(n)) throw Error('Go size');
+    const b = Array(n*n).fill(0);
+    return {n,b,turn:1,phase:'play',history:[key(b,1)],ply:0,last:null,
+      prisoners:[0,0,0],passes:0,marks:[],accepted:0};
+  }
+  function group(b,adj,i) {
+    const stones = [i], libs = [], seen = new Uint8Array(b.length);
+    seen[i] = 1;
+    for (const p of stones) for (const j of adj[p]) {
+      if (seen[j]) continue;
+      seen[j] = 1;
+      if (b[j] === b[i]) stones.push(j);
+      else if (!b[j]) libs.push(j);
+    }
+    return {stones,libs};
+  }
+   
+  function trial(s,i) {
+    if (!Number.isInteger(i) || s.b[i]!==0) return {error:'occupied'};
+    const {turn,n}=s, adj=grid(n), b=s.b.slice();
+    b[i]=turn;
+    let taken=0;
+    for (const j of adj[i]) if (b[j]===3-turn) {
+      const g=group(b,adj,j);
+      if (!g.libs.length) for (const p of g.stones) { b[p]=0; taken++; }
+    }
+    if (!taken && !adj[i].some(j=>!b[j]) && !group(b,adj,i).libs.length) return {error:'suicide'};
+    const id=key(b,3-turn);
+    if (s.history.includes(id)) return {error:'ko'};
+    return {b,id,taken};
+  }
+  function area(b) {
+    const adj=grid(Math.sqrt(b.length)), owner=b.slice(), seen=new Uint8Array(b.length);
+    const stones=[0,0,0], territory=[0,0,0];
+    for (let i=0;i<b.length;i++) {
+      if (b[i]) { stones[b[i]]++; continue; }
+      if (seen[i]) continue;
+      const region=[i];
+      seen[i]=1;
+      let edge=0;
+      for (const p of region) for (const j of adj[p]) {
+        if (b[j]) edge|=b[j];
+        else if (!seen[j]) { seen[j]=1; region.push(j); }
+      }
+      const color=edge===3 ? 0 : edge;
+      territory[color]+=region.length;
+      for (const j of region) owner[j]=color;
+    }
+    const total=[0,stones[1]+territory[1],stones[2]+territory[2]+KOMI];
+    return {owner,stones,territory,total,winner:total[1]>total[2]?1:2};
+  }
+  function pass(s) {
+    s.ply++; s.passes++;
+    s.lastPass=s.turn;
+    s.turn=3-s.turn;
+    s.prisoners[s.turn]++;
+    s.history.push(key(s.b,s.turn));
+  }
+  function settle(s) {
+    s.turn=3-s.lastPass;
+    if (s.turn===2) pass(s);
+    for (const i of s.marks) {
+      s.prisoners[3-s.b[i]]++;
+      s.b[i]=0;
+    }
+    s.phase='end';
+    s.score=area(s.b);
+    s.winner=s.score.winner;
+  }
+  function play(s,m) {
+    if (s.phase==='end' || !Number.isInteger(m)) return false;
+    if (s.phase==='mark') {
+      if (m===RESUME) {
+        s.phase='play'; s.turn=3-s.lastPass; s.marks=[]; s.accepted=0;
+      } else if (m===ACCEPT) {
+        if (s.accepted) settle(s);
+        else { s.accepted=s.turn; s.turn=3-s.turn; }
+      } else if (s.b[m]) {
+        const {stones}=group(s.b,grid(s.n),m);
+        s.marks=s.marks.includes(m)?s.marks.filter(i=>!stones.includes(i)):s.marks.concat(stones);
+        s.accepted=0;
+      } else return false;
+    } else if (m===PASS) {
+      pass(s);
+      if (s.passes===2) s.phase='mark';
+      if (s.passes===4) settle(s);
+    } else {
+      const t=trial(s,m);
+      if (t.error) return false;
+      s.b=t.b; s.history.push(t.id); s.ply++; s.last=m;
+      s.prisoners[s.turn]+=t.taken;
+      s.turn=3-s.turn; s.passes=0;
+    }
+    return true;
+  }
+  function coord(n,i) { return 'ABCDEFGHJKLMNOPQRST'[i%n]+(n-Math.floor(i/n)); }
+   
+   
+  function daily(day) {
+    let seed=Number(String(day).replace(/\D/g,'')) || 1;
+    const pick=n=>Math.floor(((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)*n);
+    const adj=grid(9);
+    for (;;) {
+      const s=start(), b=s.b, target=pick(81);
+      b[target]=2;
+      for (let k=1+pick(4);k;k--) {
+        const {libs}=group(b,adj,target);
+        b[libs[pick(libs.length)]]=2;
+      }
+      const {stones,libs}=group(b,adj,target);
+      libs.splice(pick(libs.length),1);
+      for (const j of libs) b[j]=1;
+      for (let k=0;k<14;k++) {
+        const i=pick(81);
+        if (!b[i] && !adj[i].some(j=>stones.includes(j))) b[i]=1+pick(2);
+      }
+      if (b.some((p,i)=>p && !group(b,adj,i).libs.length)) continue;
+      s.history=[key(b,1)]; s.target=stones;
+      return s;
+    }
+  }
+  return {start,grid,group,key,trial,play,area,daily,coord,PASS,ACCEPT,RESUME,KOMI};
+})();
+if (typeof module!=='undefined') module.exports=GoRules;
+ 
+const GoArt = (() => {
+  const svg=(view,body)=>`<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="${view}">${body}</svg>`;
+  const circle=(x,y,r,fill,stroke='none',width=0)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${width}"/>`;
+  function stone(p) {
+    const ink=p===1?'#191b1d':'#fffdf3', hatch=p===1?'#555453':'#bcb8ad';
+    return circle(0,0,9.3,ink,'#251f19',.65)+
+      `<path d="M-7 -3 Q-5 -7 0 -7.5 M-6 -2 Q-4 -6 -1 -6 M0 8 Q6 7 8 1 M3 6 Q6 4 6 3" fill="none" stroke="${hatch}" stroke-width=".8"/>`;
+  }
+  const at=(x,y,body)=>`<g transform="translate(${x} ${y})">${body}</g>`;
+  function bowl(p) {
+    const stones=[[-18,-9],[2,-19],[19,-8],[15,11],[-3,20],[-19,10],[0,0]];
+    return svg('-36 -36 72 72',circle(0,0,35,'#b37943','#281d17',2)+circle(0,0,31,'#633d24','#e9b978',1.8)+
+      stones.map(([x,y])=>at(x,y,stone(p))).join(''));
+  }
+  function board(n,{paper=false,sample=false,count=false,crop,lesson}={}) {
+    const points=n===9?[2,4,6]:n===13?[3,6,9]:[3,9,15], lines=n*20;
+    const c=lines-10;
+    let path='', dots='', pieces='';
+    for (let i=10;i<lines;i+=20) path+='M10 '+i+'H'+c+'M'+i+' 10V'+c;
+    for (const x of points) for (const y of points) if (n===19 || (x===points[1])===(y===points[1]))
+      dots+=circle(10+x*20,10+y*20,2.1,'#23170e');
+    if (lesson) {
+      pieces=at(10,30,stone(1));
+      if (lesson===2) pieces+=at(10,10,stone(2))+circle(30,10,6,'none','#a42014',1.8);
+      if (lesson===3) pieces+=at(30,10,stone(1))+circle(10,10,6,'none','#a42014',1.8);
+    }
+    if (sample) for (const [x,y,p] of [[2,2,1],[3,2,2],[4,2,1],[3,1,1],[3,3,2],[4,3,1],[2,3,1],[2,4,2],[4,4,2],[5,4,1],[6,5,2],[6,6,1],[5,6,2]])
+      pieces+=at(10+x*20,10+y*20,stone(p));
+    if (count) for (let x=0;x<9;x++) for (let y=0;y<9;y++) {
+      if (x===4) continue;
+      const p=x<4?1:2;
+      pieces+=at(10+x*20,10+y*20,x===3||x===5?stone(p):
+        `<rect x="-4" y="-4" width="8" height="8" fill="${p===1?'black':'white'}" stroke="black"/>`);
+    }
+    return svg(crop || '0 0 '+lines+' '+lines,
+      `<rect width="${lines}" height="${lines}" fill="${paper?'white':'#e7b66e'}"/><path d="${path}" fill="none" stroke="#382617" stroke-width=".68"/>`+dots+pieces);
+  }
+  return {board,bowl,disc:p=>svg('-10 -10 20 20',stone(p))};
+})();
+if (typeof module!=='undefined') module.exports=GoArt;
+(() => {
+  const $=id=>document.getElementById(id), cfg=JSON.parse($('cfg').textContent), T=cfg.t;
+  const G=GoRules, board=$('board'), key='solicards-go-'+Soli.edition;
+  const read=(k,d)=>{try{return JSON.parse(Soli.store.getItem(k))??d;}catch{return d;}};
+  const save=(k,v)=>{try{Soli.store.setItem(k,JSON.stringify(v));}catch{}};
+  const color=p=>p===1?T.black:T.white;
+  const format=(line,p)=>line.replace('{}',color(p));
+  const options={size:9}, levels=$('opt'), dialog=$('rulesBox'), look=read('solicards-look',{});
+  let s, cells=[], log=[], aim, timer, worker, today, solved, daily=location.search.includes('daily');
+  let seat=1;
+  const mine=()=>!s.winner && !solved && (Friends.active?Friends.mine:daily || s.turn===seat);
+  board.innerHTML=`<div id="go-field"><div id="go-lines"></div><div class="go-grid"></div><div id="go-lens" hidden></div></div>
+    <div id="go-rail"><div id="go-bowls"><span></span><button id="go-swap">⇄</button><span></span></div><div id="go-result" role="status" hidden></div>
+    <p id="go-message" aria-live="polite"></p>
+    <div id="go-actions"><button id="go-place" hidden></button><button id="go-pass">${T.pass}</button>
+    <button id="go-agree">${T.agree}</button><button id="go-resume">${T.resume}</button>
+    <button id="go-resign">${T.resign}</button><button id="go-again">${T.again}</button></div>
+    <div id="go-links"><select id="go-size" aria-label="${T.size}">${[9,13,19].map(n=>'<option value="'+n+'">'+n+' × '+n+'</option>').join('')}</select>
+    <button id="day">${T.daily}</button></div></div>`;
+  const grid=board.querySelector('.go-grid'), say=$('go-message'), lens=$('go-lens'), place=$('go-place'), size=$('go-size');
+  const challenge=Soli.challenge(T,null,()=>({
+    started:read(key+'-daily','')===today,
+    resume:read(key,{}).moves?.length?()=>$('day').click():null
+  }));
+  function stop() {
+    clearTimeout(timer);
+    worker?.terminate(); worker=null;
+  }
+  function compute(hint=false) {
+    stop();
+    const job=worker=new Worker(cfg.worker);
+    job.onmessage=e=>{
+      if (worker!==job || Friends.active) return;
+      stop();
+      if (hint) {
+        if (e.data===G.PASS) say.textContent=T.pass;
+        else preview(e.data);
+      } else move(e.data);
+    };
+    job.postMessage({position:s,level:hint?3:+levels.value});
+  }
+  function preview(i) {
+    grid.querySelector('.go-blocked')?.classList.remove('go-blocked');
+    if (aim!=null) cells[aim]?.classList.remove('go-aim');
+    aim=i;
+    place.hidden=lens.hidden=i==null;
+    $('go-pass').hidden=daily || s.phase!=='play';
+    if (i==null) return;
+    const {n}=s, x=i%n, y=i/n|0;
+    cells[i].classList.add('go-aim');
+     
+    const picture=GoArt.board(n,{crop:[x*20-20,y*20-20,60,60].join(' ')});
+    let pieces='';
+    for (let j=0;j<s.b.length;j++) if (s.b[j] && Math.abs(j%n-x)<=1 && Math.abs((j/n|0)-y)<=1)
+      pieces+=`<svg x="${j%n*20}" y="${(j/n|0)*20}" width="20" height="20">${GoArt.disc(s.b[j])}</svg>`;
+    lens.innerHTML=picture.replace('</svg>',pieces+`<path d="M${x*20-18} ${y*20+10}h56 M${x*20+10} ${y*20-18}v56" stroke="#ad2815" stroke-width="1.5"/></svg>`);
+    lens.style.left=x<n/2?'auto':'3%'; lens.style.right=x<n/2?'3%':'auto';
+    lens.style.top=y<n/2?'auto':'3%'; lens.style.bottom=y<n/2?'3%':'auto';
+    place.textContent=T.place+' '+G.coord(n,i);
+    say.textContent=color(s.turn)+' · '+G.coord(n,i);
+  }
+  function move(m) {
+    if (Friends.play(m)) return;
+    if (daily) {
+      const t=G.trial(s,m);
+      preview();
+      if (t.error || t.b[s.target[0]]) { say.textContent=T.wrong; return; }
+      solved=true;
+      Soli.finish('go',today);
+      challenge(today,true);
+    }
+    const human=mine() || daily;
+    if (!G.play(s,m)) return;
+    if (human) Soli.played();
+    log.push(m);
+    render();
+  }
+  grid.onclick=e=>{
+    const button=e.target.closest('[data-i]');
+    if (!button || !mine()) return;
+    const i=+button.dataset.i;
+    stop();
+    if (s.phase==='mark') { if (s.b[i]) move(i); return; }
+    if (daily) save(key+'-daily',today);
+    const error=G.trial(s,i).error;
+    if (error) {
+      preview();
+      if (error==='ko') button.classList.add('go-blocked');
+      say.textContent=T[error==='occupied'?'illegal':error];
+      return;
+    }
+    if (aim===i) move(i); else preview(i);
+  };
+  grid.onkeydown=e=>{ if (e.key==='Escape' && aim!=null) { preview(); say.textContent=daily?T.task:T.turn; } };
+  function outcome() {
+    if (!s.score) return format(T.resigned,3-s.winner);
+    const {stones,territory,total}=s.score;
+    const line=p=>`<div>${color(p)}　${stones[p]} + ${territory[p]}${p===2?' + 5.5':''} = <b>${total[p]}</b></div>`;
+    return `<strong>${format(T.wonBy,s.winner)}${Math.abs(total[1]-total[2])}</strong>
+      <small>${T.area} · ${T.stones} + ${T.territory}</small>
+      ${line(1)}${line(2)}<small>${T.neutral}　${territory[0]}</small>`;
+  }
+  function render() {
+    stop(); preview();
+    const {n,turn,b,score,phase}=s, done=!!s.winner, marking=phase==='mark', friend=Friends.active;
+    if (!friend && !daily) save(key,{size:n,seat,moves:log,resigned:s.resigned});
+    if (cells.length!==b.length) {
+      grid.style.setProperty('--lines',n);
+       
+      lens.style.width=n===9?'46%':n===13?'34%':'27%';
+      $('go-lines').innerHTML=GoArt.board(n);
+      grid.innerHTML=b.map((_,i)=>'<button data-i="'+i+'"></button>').join('');
+      cells=[...grid.children];
+      Soli.gridKeys(grid,cells,n);
+    }
+    cells.forEach((c,i)=>{
+      const p=b[i], marked=marking && s.marks.includes(i) || daily && s.target.includes(i) && !solved;
+      c.className=(p?'go-stone go-'+p:'')+(marked?' go-mark':'')+(p && i===s.last?' go-last':'');
+      const owner=score?.owner[i];
+      c.innerHTML=p?GoArt.disc(p):owner?'<i class="go-point go-'+owner+'"></i>':'';
+      c.setAttribute('aria-label',[G.coord(n,i),p?color(p):owner?color(owner)+' '+T.territory:'',marked?'×':''].join(' ').trim());
+      c.setAttribute('aria-disabled',!mine() || (marking?!p:!!p));
+    });
+    board.dataset.turn=done || solved?'end':mine()?'you':'other';
+    board.dataset.phase=solved?'solved':phase;
+    board.dataset.color=turn;
+    const swap=$('go-swap');
+    swap.hidden=friend || daily;
+    swap.title=T.swap[2-seat];
+    swap.setAttribute('aria-label',swap.title);
+    for (const p of [1,2]) {
+      const bowl=p===1?swap.previousElementSibling:swap.nextElementSibling;
+      bowl.classList.toggle('go-on',!done && !solved && turn===p);
+      bowl.innerHTML=`${GoArt.bowl(p)}<span>${color(p)}${friend || daily?'':' · '+(p===seat?T.you:T.cpu)}
+        ${daily?'':'<small>'+T.captures+' '+s.prisoners[p]+'</small>'}</span>`;
+    }
+    say.hidden=done;
+    say.textContent=daily?solved?T.solved:T.task:marking?s.accepted && s.marks.length?T.proposal:T.mark:
+      s.passes?format(T.passed,s.lastPass)+' · '+(friend?color(turn):mine()?T.turn:T.wait):
+      friend?color(turn)+' · '+T.turn:!mine()?T.wait:!s.ply?T.first:T.turn;
+    const result=$('go-result');
+    result.hidden=!done; result.innerHTML=done?outcome():'';
+    $('go-again').hidden=!done || friend;
+    $('go-agree').hidden=$('go-resume').hidden=!marking;
+    $('go-resign').hidden=done || friend || daily;
+    $('go-pass').disabled=$('go-resign').disabled=$('go-agree').disabled=$('go-resume').disabled=!mine();
+    $('hint').disabled=!mine() || marking;
+    $('go-links').hidden=friend;
+    size.hidden=levels.disabled=daily;
+    size.value=n;
+    $('day').textContent=daily?T.back:T.daily;
+    $('day').title=T.daymatch.hint;
+    if (!friend && !daily && !done && !mine()) timer=setTimeout(()=>compute(),Computer.delay(520));
+  }
+  function open(saved) {
+    log=[]; solved=false;
+    if (daily) {
+      today=Soli.dealDate();
+      s=G.daily(today);
+    } else {
+      seat=saved?.seat===2?2:1;
+      s=G.start(options.size=saved?.size??options.size);
+      for (const m of saved?.moves || []) {
+        if (!G.play(s,m)) break;
+        log.push(m);
+      }
+      if (saved?.resigned) Object.assign(s,{resigned:true,phase:'end',winner:3-seat});
+    }
+    render();
+    challenge(daily?today:'');
+  }
+  function fresh(n,nextSeat=seat) {
+    const start=()=>open({size:n,seat:nextSeat});
+    if (s.ply && !s.winner && !daily) Soli.confirmNew(T,start,nextSeat!==seat?$('go-swap').title:'');
+    else start();
+  }
+  $('go-swap').onclick=()=>fresh(s.n,3-seat);
+  size.onchange=()=>{ const n=+size.value; size.value=s.n; fresh(n); };
+  levels.value=read(key+'-level',1);
+  levels.onchange=()=>{save(key+'-level',+levels.value); render();};
+  place.onclick=()=>{if (mine() && aim!=null) move(aim);};
+  $('go-pass').onclick=()=>move(G.PASS);
+  $('go-agree').onclick=()=>move(G.ACCEPT);
+  $('go-resume').onclick=()=>move(G.RESUME);
+  $('go-resign').onclick=()=>Soli.confirmNew({...T,sure:T.sureResign,neu:T.resign},()=>{
+    Object.assign(s,{phase:'end',winner:3-seat,resigned:true});
+    render();
+  });
+  $('day').onclick=()=>{
+    daily=!daily;
+    history.replaceState(null,'',location.pathname+(daily?'?daily':''));
+    open(read(key,null));
+  };
+  $('new').onclick=$('go-again').onclick=()=>fresh(s.n);
+  $('hint').onclick=()=>{
+    if (!daily) { preview(); return compute(true); }
+    preview(s.b.findIndex((p,i)=>!p && G.trial(s,i).b?.[s.target[0]]===0));
+  };
+  dialog.innerHTML='<h2>'+T.rules+'</h2>'+cfg.steps.map(x=>'<p>'+x+'</p>').join('')+'<button class="done">'+T.done+'</button>';
+  dialog.onclick=e=>{if(e.target===dialog || e.target.closest('.done')) dialog.close();};
+  $('rules').onclick=()=>dialog.showModal();
+  const sty=$('sty');
+  const paint=()=>document.documentElement.dataset.table=look.table || 'green';
+  sty.innerHTML='<div>'+['green','blue','wine','night'].map(v=>'<button class="sw sw-table" data-v="'+v+'" aria-label="'+cfg.styles[v]+'"></button>').join('')+'</div>';
+  sty.onclick=e=>{
+    if (e.target===sty) return sty.close();
+    if (e.target.dataset.v) {look.table=e.target.dataset.v; save('solicards-look',look); paint();}
+  };
+  $('style').onclick=()=>sty.showModal();
+  paint();
+  if ($('go-print')) $('go-print').onclick=()=>window.print();
+  Friends.mount(G,options,(position,r)=>{
+    stop(); daily=solved=false; challenge('');
+    s=position;
+    if (r.end!=null && !s.winner) Object.assign(s,{winner:r.end+1,phase:'end'});
+    render();
+  },position=>position.passes?T.pass:position.last==null?'':G.coord(position.n,position.last),[T.black,T.white]);
+  Friends.solo(()=>open(read(key,null)));
+  addEventListener('pagehide',stop);
+  addEventListener('pageshow',e=>{ if (e.persisted && !Friends.active) render(); });
+})();

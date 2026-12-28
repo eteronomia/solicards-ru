@@ -1,0 +1,62 @@
+#board.impostor {
+  display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; align-content:center;
+  min-height:clamp(395px,58svh,630px); padding:14px 6px; gap:10px; text-align:center;
+  direction:inherit; line-height:1.28; color:#fff9e6; overflow-wrap:anywhere; font-variant-numeric:tabular-nums
+}
+.impostor h2,.ip-start label,#ip-time { font:700 clamp(24px,2.4vw,32px)/1.16 var(--font-display,serif); margin:0 }
+.impostor p { margin:0; text-wrap:pretty; font-size:18px }
+.impostor strong { color:#ffe09f; font:700 24px/1.2 var(--font-display,serif) }
+.ip-stack { display:grid; grid-template-columns:minmax(0,1fr); width:min(100%,520px); justify-items:center; align-items:center; gap:14px }
+.ip-stack>button,.ip-stack>select { width:min(100%,300px) }
+.ip-start { display:flex; align-items:center; justify-content:space-evenly; width:min(950px,100%); gap:28px }
+.ip-start .ip-stack { width:min(100%,304px); gap:12px }
+.ip-numbers,.ip-actions { display:flex; justify-content:center; align-items:center; gap:10px; flex-wrap:wrap }
+.impostor :is(button,input,select) { padding:8px 14px; min-height:44px; font-size:18px; max-width:100%; min-width:0; white-space:normal; line-height:1.18 }
+.impostor :is(button,select) { background:#14392d; color:#fff9e6; border:1px solid #eee1bea6 }
+.impostor select { height:46px; text-align:center; appearance:auto; border-radius:7px }
+.impostor .ip-numbers button { width:50px; font:700 25px/1 var(--font-display,serif) }
+#ip-n { width:100px; font:bold 25px/1 var(--font-display,serif); background:#fff3d4; color:#322516; padding:3px }
+.impostor .ip-main { background:#ffdf9a; border-color:#ffe8b9; box-shadow:0 3px #a36a32; color:#381b13; font-weight:700; font-size:20px }
+.impostor button:disabled { opacity:.62 }
+.impostor button:enabled:hover:not(#ip-hold) { filter:brightness(1.12) }
+.impostor input { background:#fff9e9; color:#282017; border:1px solid #cfa068; font:inherit; border-radius:6px; width:100% }
+.impostor label { display:flex; align-items:center; gap:10px; text-align:start }
+.impostor input[type=checkbox] { width:24px; height:24px; flex:none; margin:0; accent-color:#b75232 }
+.ip-targets { display:grid; width:100%; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px }
+.ip-targets button { padding:7px 3px; font-size:18px; color:#472016; background:#fff3d4; box-shadow:0 2px #b89a6a }
+.ip-votes { width:100%; table-layout:fixed; border-collapse:collapse; font-size:16px }
+.ip-votes :is(th,td) { text-align:center; padding:4px; border-bottom:1px solid #ecdaaa50 }
+.ip-votes tbody th { font-weight:normal }
+.ip-votes thead { color:#ffe09f }
+#ip-guess input { width:min(100%,300px) }
+.ip-fold,#ip-hold {
+  position:relative; flex:none; display:grid; align-content:center; justify-items:center; gap:12px;
+  width:min(100%,330px); height:210px; padding:22px; background:#fff2d6; border-radius:5px;
+  color:#612616; border:1px solid #dcbf91; box-shadow:0 3px #dec7a4,0 5px #b49568,0 12px 12px #07191160;
+  outline:4px double #973a26; outline-offset:-12px
+}
+.ip-fold img { display:block; object-fit:contain; width:88%; height:96px; pointer-events:none }
+.ip-start .ip-fold { rotate:-6deg }
+#ip-hold { touch-action:none; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; font:700 21px/1.16 var(--font-display,serif); transform:none }
+#ip-hold:focus-visible { box-shadow:0 0 0 5px #ffc14c }
+#ip-hold.ip-open { outline:none; background:#fff6e3; border-top:12px double #ddc197; font-size:clamp(22px,6.6vw,32px); padding:10px 14px; color:#341c12 }
+#ip-hold.ip-open img { display:none }
+@media (max-width:760px) and (min-height:451px) {
+  .ip-start { flex-direction:column; gap:19px }
+  .ip-start .ip-stack { gap:9px }
+  .ip-start .ip-fold { width:174px; height:107px; padding:12px; rotate:-4deg; outline-offset:-8px }
+  .ip-start img { height:74px }
+}
+@media (max-height:450px) {
+  #board.impostor { min-height:200px; padding:4px; gap:6px }
+  .ip-start { gap:15px }
+  .ip-start .ip-fold { width:32%; height:138px }
+  .ip-start .ip-stack,.ip-stack { gap:6px }
+  .ip-start .ip-stack { grid-template-columns:1fr 1.6fr; width:min(62%,480px) }
+  .ip-start select#ip-mode { grid-column:1/-1 }
+  .ip-numbers { gap:5px }
+  .ip-numbers #ip-n { width:68px }
+  .ip-numbers button { width:44px; padding:3px }
+  #ip-hold { height:143px; gap:4px; padding:16px }
+  #ip-hold img { height:60px }
+}

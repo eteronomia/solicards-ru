@@ -37,11 +37,17 @@ async function save(name,url,response) {
   for (const key of candidates.slice(0,keys.length-limit)) await cache.delete(key);
 }
 self.addEventListener('install',(e) => {
-   
-  e.addRoutes?.({ condition: { urlPattern: new URLPattern({ pathname: '/api/visit' }) }, source: 'network' });
   e.waitUntil(self.skipWaiting());
 });
-self.addEventListener('activate',(e) => e.waitUntil(self.clients.claim()));
+ 
+const gone = r => r.type === 'opaqueredirect' || r.redirected || r.status === 404 || r.status === 410;
+async function weed() {
+  const cache = await caches.open(pages);
+  await Promise.allSettled((await cache.keys()).map(async (key) => {
+    if (gone(await fetch(key.url,{ method:'HEAD', redirect:'manual', cache:'no-cache' }))) await cache.delete(key);
+  }));
+}
+self.addEventListener('activate',(e) => e.waitUntil(self.clients.claim().then(weed)));
  
 self.addEventListener('message',(e) => {
   const { page, assets } = e.data || {};
@@ -81,7 +87,8 @@ self.addEventListener('fetch',(e) => {
       }
       return Response.error();
     }
-    if (r.ok && !r.redirected) write = save(name,key,r.clone());
+    if (page && gone(r)) write = caches.open(pages).then(cache => cache.delete(key));
+    else if (r.ok && !r.redirected) write = save(name,key,r.clone());
     return r;
   })();
   e.respondWith(answer); e.waitUntil(answer.then(() => write).catch(() => {}));
