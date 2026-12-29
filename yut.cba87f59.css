@@ -1,0 +1,92 @@
+#board.yut {
+  --field:min(53vw, max(278px, 100svh - 244px), 580px);
+  display:grid; grid-template-columns:var(--field) minmax(0,320px); align-items:center;
+  justify-content:center; gap:clamp(16px,4vw,62px); color:#fff9e9; margin:auto; padding:0;
+  font:600 17px/1.2 var(--font-body);
+}
+.yuMap { position:relative; width:100%; aspect-ratio:1; container-type:inline-size }
+.yuMap svg { width:100%; display:block; border-radius:4%; box-shadow:0 4px 8px #170e0866 }
+.yuStart { position:absolute; right:28%; bottom:15%; color:#812917; font:bold 5cqw/1 var(--font-display) }
+.yut button { font:inherit; height:auto; min-width:0; border:none; margin:0; padding:0; touch-action:manipulation }
+.yut button:disabled { opacity:1; cursor:default; filter:none }
+.yut .yuSpot { display:grid; place-items:center; position:absolute; width:14%; height:14%; min-height:0;
+  translate:-50% -50%; border-radius:50%; background:none; box-shadow:none; color:inherit }
+.yut .yuSpot:enabled:hover { background:#ea962a55 }
+.yut .yuSpot:focus-visible { outline:3px solid #362891 }
+.yuPiece { position:relative; display:grid; place-items:center; width:32px; height:32px;
+  color:white; border:2px solid #501f15; border-radius:50%; background:linear-gradient(140deg,#d95435,#a21d12);
+  box-shadow:inset 0 0 0 2px #ffc99b,0 2px 0 #621a12,0 3px 4px #25120866; font:bold 18px/1 var(--font-body) }
+.yuPiece.yu1 { border-color:#072945; border-radius:24%; background:linear-gradient(140deg,#276c9d,#123461);
+  box-shadow:inset 0 0 0 2px #d5f5ff,0 2px 0 #092239,0 3px 4px #25120866 }
+.yuSpot .yuPiece { width:10cqw; height:10cqw; font-size:5.7cqw; z-index:1 }
+.yut .yuTrail:before { content:""; position:absolute; width:78%; height:78%; border-radius:50%; background:#efad4080; border:2px dashed #9f4f12 }
+.yut .yuSpot.yuSource { box-shadow:inset 0 0 0 .65cqw #745026 }
+.yut .yuSpot:is(.yuPick,.yuTarget) { box-shadow:inset 0 0 0 1.15cqw #046450; background:#77e4b390 }
+.yut .yuSpot.yuPick { background:#ffbe38; box-shadow:inset 0 0 0 .8cqw #553521 }
+.yuPanel { display:grid; grid-template-columns:minmax(0,1fr); gap:22px; text-align:center }
+.yuScores { display:flex; gap:8px }
+.yut .yuTeam { flex:1; background:#081d1999; color:#fdf4dd; display:grid; align-items:center; grid-template-columns:auto 1fr;
+  gap:2px 5px; padding:7px; border:2px solid transparent; border-radius:12px; box-shadow:none }
+.yuTeam .yuPiece { grid-row:1/3 }
+.yuTeam small { font-size:14px; font-weight:500 }
+.yut .yuTurn { border-color:#f8d592 }
+.yut .yuTeam:enabled { color:#281a0b; background:#ffe3a2 }
+.yut #yuBlue { background:#173f70; color:white; border-color:#b4d7ff }
+.yut .yuTeam.yuPick { outline:3px solid #6be4c8 }
+.yuNames { display:flex; justify-content:space-evenly; gap:4px; color:#ffe5a9; white-space:nowrap; font-size:16px }
+.yuHand { display:flex; align-items:center; justify-content:center; gap:18px }
+.yuSticks { width:118px; display:grid; gap:3px; flex:none }
+.yuSticks img { width:100%; display:block; filter:drop-shadow(0 1px 1px #3219) }
+.yuBank { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; min-width:0 }
+.yuBank button, .yut #yuOut { padding:9px 12px; min-height:42px; border-radius:10px; font-weight:700; color:#311e13; background:#fff3dc }
+.yuBank #yuRoll,.yut #yuOut,.yuBank button[aria-pressed=true] { color:#2b1c07; background:#ffca66; box-shadow:0 3px #935c28 }
+.yuBank button:enabled:hover,.yut #yuOut:hover { background:white }
+.yuBank button:disabled { box-shadow:none; color:#fff2d6; background:#14362fc9 }
+.yut #yuOut { border:2px solid #ffe6af; background:#fff3dc }
+.yuNote { min-height:2.5em; text-wrap:balance; word-break:keep-all }
+#yuPaper { display:none }
+body:has(.yut) .felt { text-align:center }
+.with-friend #board.yut { --field:min(51vw, max(255px,100svh - 293px),540px) }
+.with-friend #board.yut + #friend-actions { margin:8px 0 0 }
+@media (max-width:730px) and (orientation:portrait), (max-width:580px) {
+  #board.yut,.with-friend #board.yut { display:flex; flex-direction:column; gap:6px; font-size:15px }
+  .yut .yuMap { width:min(100%,max(238px,100svh - 350px),465px) }
+  .with-friend .yut .yuMap { width:min(100%,max(226px,100svh - 384px),440px) }
+  .yuPanel { width:min(100%,420px); gap:5px }
+  .yut .yuTeam { padding:3px 5px; gap:0 4px }
+  .yuTeam small,.yuNames { font-size:13px }
+  .yuHand { gap:9px; min-height:61px }
+  .yuSticks { width:77px; gap:0 }
+  .yuBank { gap:4px }
+  .yuBank button { min-height:38px; padding:6px 8px; font-size:14px }
+  .yuNote { min-height:2.35em }
+  body:has(.yut) .felt { padding:8px }
+  body:has(.yut) #last-move { margin:0 3px 6px; min-height:34px; font-size:14px }
+  body:has(.yut) #friend-status { margin-bottom:5px; gap:3px 7px; font-size:14px }
+  body:has(.yut) #friend-status strong { font-size:16px }
+}
+@media (orientation:landscape) and (max-height:540px) and (min-width:581px) {
+  #board.yut,.with-friend #board.yut { --field:min(44vw,max(207px,100svh - 133px)); gap:14px; font-size:15px }
+  .yuPanel { gap:7px; padding-bottom:30px }
+  body:not(.embed) .felt:has(> #board.yut) > #last-move {
+    position:absolute; inset:auto 8px 3px auto; font-size:0; width:42px; margin:0;
+  }
+  body:not(.embed) .felt:has(> #board.yut) > #last-move svg { margin:0 }
+  .with-friend #board.yut .yuPanel { padding-bottom:0 }
+  .yuHand { gap:8px }
+  .yuSticks { width:82px; gap:0 }
+  .yuNames { font-size:14px }
+  body:has(.yut) .felt { padding:5px 8px }
+  body:has(.yut) :is(#last-move,#friend-status) { min-height:30px; margin:0 2px 4px; font-size:14px }
+}
+@media print {
+  body:has(#yuPaper) > :not(#yuPaper) { display:none !important }
+  body:has(#yuPaper),html:has(#yuPaper) { background:white !important; color:black; margin:0; padding:0 }
+  #yuPaper { display:block !important; width:170mm; margin:auto; text-align:center; font:12pt/1.35 var(--font-body); break-inside:avoid }
+  #yuPaper h1 { font-size:20pt; margin:0 0 3mm }
+  #yuPaper .yuMap { width:148mm; margin:auto }
+  #yuPaper svg { box-shadow:none }
+  #yuPaper p { margin:3mm auto }
+  #yuPaper .yuNames { color:black; font-weight:bold }
+  #yuPaper .yuSticks { display:grid; grid-template-columns:1fr 1fr; width:104mm; margin:2mm auto }
+}

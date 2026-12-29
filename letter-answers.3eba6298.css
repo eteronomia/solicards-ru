@@ -1,0 +1,42 @@
+.lp-foot { grid-column:1/-1; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:0 16px; max-width:100% }
+.lp-foot a { display:inline-flex; align-items:center; color:#fff6dc; min-height:40px; font-size:17px }
+.lp-foot #lp-used { min-height:0; padding:0 }
+.lp-foot #lp-used:empty,.chance:is(.expanded,:fullscreen) .lp-foot a { display:none }
+#palavras { max-width:596px; margin:32px auto 0; scroll-margin-top:16px; font:400 18px/1.35 "Round zero",var(--font-body) }
+#palavras > div { padding:clamp(16px,4vw,28px); border:1px solid var(--color-rule); border-radius:12px; background:#fffaf0; color:#242f44; box-shadow:0 3px #d8cbb1 }
+#palavras h2 { font:700 clamp(25px,5vw,32px)/1.15 var(--font-display); margin:0 0 16px }
+#palavras :is(button,input,select) { font-family:inherit; height:46px; border-radius:7px; padding:0 12px; min-width:0 }
+#palavras :is(select,input) { width:100%; background:white; color:#242f44; font-size:18px; border:1px solid #857962 }
+#palavras select { padding-right:4px }
+#palavras input { font-weight:400 }
+.lp-choice,.lp-try { display:grid; align-items:center; gap:10px; grid-template-columns:1fr auto 5em; margin-top:12px }
+.lp-try { grid-template-columns:minmax(0,1fr) auto }
+#palavras :is(#lp-play,#lp-finish) { width:100%; background:#79212b; color:#fffaf0; border-color:#79212b; font-size:19px }
+#palavras :is(#lp-play,#lp-finish):hover { background:#581722 }
+#lp-feedback:not(:empty),#lp-done:not(:empty) { margin-top:12px; color:#174f40 }
+#lp-examples { margin:6px 0 12px }
+#lp-examples summary { cursor:pointer; padding:12px 0; color:#79212b; font-weight:700 }
+#palavras p { margin:0 0 12px }
+#lp-words { font-weight:700; font-size:21px }
+#lp-practice label { display:grid; grid-template-columns:4.2em minmax(0,1fr); align-items:center; padding:6px 0; border-top:1px solid #b1c6d1 }
+#lp-practice label span:not(:empty) { grid-column:1/-1; color:#174f40; font-size:16px; margin:5px 0 2px }
+#lp-practice button { margin-top:10px; width:100% }
+@media (max-width:760px) {
+  .lp-foot a { min-height:30px; font-size:16px }
+  .lp-choice { grid-template-columns:minmax(0,1fr) auto 4em }
+  #palavras { margin-top:20px }
+}
+@media (min-width:720px) and (max-height:500px) {
+  #palavras { max-width:790px; scroll-margin-top:8px }
+  #palavras > div { padding:14px 20px }
+  #palavras h2 { margin-bottom:6px; font-size:26px }
+  .lp-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 20px }
+  #lp-practice #lp-finish,#lp-finish:not([hidden]) + #lp-back { width:calc(50% - 6px) }
+}
+@media (max-width:440px) and (max-height:680px) {
+  #palavras { scroll-margin-top:8px }
+  #lp-practice h2 { margin-bottom:8px }
+  #lp-practice label { padding:4px 0 }
+  #lp-practice label span:not(:empty) { margin:2px 0 0 }
+  #lp-practice #lp-done { margin:6px 0 0; font-size:16px }
+}

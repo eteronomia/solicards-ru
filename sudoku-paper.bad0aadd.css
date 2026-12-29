@@ -1,0 +1,35 @@
+.text.sdk-print { display:block; max-width: 930px; padding-block: 18px 48px; }
+.sdk-print h1 { font: 700 clamp(25px,4vw,40px)/1.15 var(--font-display); margin: 0 0 18px; }
+.sdk-sheets { display:grid; grid-template-columns: minmax(0,1.3fr) minmax(270px,1fr); align-items:center; gap:5%; }
+.sdk-sheets img { display:block; width:100%; height:auto; max-height:72vh; object-fit:contain; }
+.sdk-sheets #sheet { background:white; box-shadow:0 2px 10px #362a1b29; }
+.sdk-sheets #answers { display:none; }
+.sdk-sheets form { display:grid; gap:14px; }
+.sdk-sheets label { display:grid; gap:5px; font-size:17px; font-weight:650; }
+.sdk-sheets select { width:100%; min-width:0; height:44px; padding-inline:12px; font:inherit; border:1px solid #827a68; color:var(--color-ink); background:white; }
+.sdk-sheets #sheet-pdf { display:block; padding:12px; background:var(--color-baize); color:white; text-align:center; font-weight:700; text-decoration:none; border-radius:5px; }
+.sdk-sheets p { margin:0; }
+.sdk-print nav { display:flex; flex-wrap:wrap; gap:8px 18px; margin-block:28px; }
+.sdk-print summary { cursor:pointer; padding-block:12px; border-top:1px solid #76674755; }
+.sdk-print h3 { display:inline; font-size:18px; }
+@media (max-width:680px) {
+  .text.sdk-print { padding-top:10px; }
+  .sdk-print h1 { margin-bottom:10px; }
+  .sdk-sheets { grid-template-columns:100%; gap:10px; }
+  .sdk-sheets #sheet { margin:auto; width:auto; max-width:100%; height:clamp(215px,37svh,440px); }
+  .sdk-sheets form { gap:8px; }
+  .sdk-sheets label { grid-template-columns:1fr 1.36fr; align-items:center; font-size:16px; }
+}
+@media (orientation:landscape) and (max-height:500px) {
+  .sdk-sheets { align-items:start; }
+  .sdk-sheets form { gap:6px; }
+  .sdk-sheets label { grid-template-columns:1fr 1.4fr; align-items:center; }
+}
+@media print {
+  @page { margin:0; }
+  body { background:white; }
+  body > :not(.sdk-print), .sdk-print > :not(.sdk-sheets), .sdk-sheets form { display:none !important; }
+  body .text.sdk-print, .sdk-sheets { display:block; margin:0; padding:0; width:100%; max-width:none; }
+  .sdk-sheets #sheet, .sdk-sheets #answers { display:block !important; width:100%; max-height:99vh; height:99vh; box-shadow:none; break-inside:avoid; }
+  #answers { break-before:page; }
+}

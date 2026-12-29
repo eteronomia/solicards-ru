@@ -1,0 +1,55 @@
+.ludo-page #endb { text-wrap:balance; }
+#board.parques .turn { display:block; min-width:0; text-align:center; }
+#board.parques .turn > #pq-play { display:grid; justify-items:center; align-items:center; gap:10px; }
+.parques .pq-dice, .parques #roll, .parques .pq-picks { display:flex; gap:8px; align-items:center; justify-content:center; }
+.parques .pq-dice button, #board.parques #roll {
+  width:auto; height:auto; padding:0; border:0; opacity:1; background:none; box-shadow:none; border-radius:8px;
+}
+.parques .pq-die {
+  display:grid; width:50px; height:50px; grid-template:repeat(3,1fr)/repeat(3,1fr);
+  padding:7px; gap:3px; border-radius:8px; box-sizing:border-box; background:#fff9e9; box-shadow:inset 0 -3px #d5bd98;
+}
+.parques .pq-die i { background:#382317; border-radius:50%; }
+.parques .pq-dice .spent .pq-die { opacity:.55; }
+.parques .pq-dice [aria-pressed=true], #board.parques #roll:enabled { outline:3px solid #ffd66c; outline-offset:2px; }
+.parques .pq-dice button:enabled:hover .pq-die { background:#ffe5a0; }
+.parques .pq-dice .pq-die { transform-origin:center; }
+.parques .rolling .pq-die { animation:pq-roll .32s ease-out; }
+@keyframes pq-roll { from { transform:rotate(-25deg); } 55% { transform:rotate(12deg); } }
+.parques .pq-note small { color:#ffe7a4; }
+.parques .pq-picks { flex-wrap:wrap; gap:5px; }
+.parques .pq-picks:empty { display:none; }
+.parques .pq-picks button { min-height:42px; padding:6px 9px; font:600 16px/1.1 var(--font-body); }
+.parques .pq-picks button.tip { outline:3px solid #ffdc79; }
+.parques .turn-log { margin-top:10px; }
+.parques .turn-log summary { text-align:center; }
+.parques .turn-log section { text-align:left; }
+.parques .pq-table { padding:5px; min-height:40px; background:none; border:0; box-shadow:none; text-decoration:underline; text-underline-offset:4px; color:inherit; font:500 16px/1.2 var(--font-body); }
+.parques .pq-table:hover { color:#ffeaab; background:none; }
+.parques button:focus-visible, #board.parques #roll:focus-visible { outline:3px solid white; outline-offset:4px; }
+#board.parques .pawn { box-shadow:none; }
+#board.parques .pawn.play { outline:1px solid #301c0e; outline-offset:-1px; box-shadow:0 0 0 1px white; }
+#board.parques .pawn.tip { outline:4px solid #ffdc79; box-shadow:0 0 0 6px #301c0e; }
+#board.parques:not(.finished) .pawn.recent:not(.play) { outline:1px solid #fff; outline-offset:0; }
+@media(min-width:900px) {
+  #board.parques .turn { width:min(100%,235px); }
+  .parques .pq-picks { max-width:192px; }
+  .parques .pq-picks button { min-width:84px; }
+}
+@media(max-width:899px) and (orientation:portrait), (max-width:640px) {
+  #board.parques .race { width:min(100% - 12px, max(300px,100svh - 300px)); }
+  #board.parques .seats { display:flex; flex-wrap:nowrap; font-size:14px; gap:4px; justify-content:space-evenly; margin:0 -4px 8px; }
+  #board.parques .seats span { padding:2px 0; gap:2px; }
+  #board.parques .seats svg { width:17px; }
+  #board.parques .seats b { margin:0; }
+  #board.parques .turn { margin-top:13px; }
+  #board.parques .turn > #pq-play { grid-template-columns:auto 1fr; gap:10px 12px; }
+  .parques .pq-note { text-align:left; font-size:18px; }
+  .parques .pq-note small { font-size:14px; }
+  .parques .pq-picks { grid-column:1/-1; }
+  .parques .pq-picks button { font-size:15px; padding:5px 6px; }
+  .parques .pq-die { width:45px; height:45px; }
+  .parques .turn-log:not([open]) { display:inline-block; margin:0 12px 0 0; }
+  .parques .turn-log[hidden] { display:none; }
+  .parques .turn-log summary,.parques .pq-table { font-size:14px; }
+}

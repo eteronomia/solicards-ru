@@ -1,0 +1,72 @@
+#board.congklak { max-width:min(980px, (100svh - 355px) * 2.8); margin:auto; color:var(--color-paper); text-align:center; font-variant-numeric:tabular-nums }
+.ck-seat, .ck-count, .ck-action { display:flex; gap:12px; align-items:center; justify-content:center; font-size:clamp(16px,1.65vw,20px); min-height:40px }
+.ck-seat { justify-content:space-between; padding-inline:4% }
+.ck-seat:nth-child(3) { flex-direction:row-reverse }
+.ck-seat b { color:#ffdf91; font:700 1.18em var(--font-display) }
+.ck-seat.current { color:#ffdf91; font-weight:700 }
+.ck-seat.current span:first-child::before { content:"› "; }
+.ck-seat small { font-size:.88em }
+.ck-board { position:relative }
+.ck-board.ck-rotate, .ck-rotate b { rotate:180deg }
+.ck-board svg { display:block; width:100% }
+@media (prefers-reduced-motion:no-preference) {
+  .congklak[data-phase=drop] .selected use:last-child { animation:ck-drop .16s ease-out; transform-box:fill-box; transform-origin:center }
+  @keyframes ck-drop { from { scale:1.55; translate:0 -10px } to { scale:1; translate:0 } }
+}
+.ck-board .playable .edge { stroke:#ffe2a1; stroke-width:4 }
+.ck-board .marked .edge { stroke:#fff3bf; stroke-width:7; stroke-dasharray:10 4 }
+.ck-board .selected .edge { stroke:#fff; stroke-width:8 }
+.ck-board [data-i] { position:absolute; width:10.55%; height:49%; translate:-50% 0; display:flex; justify-content:center; padding:0; align-items:start; border:none; color:#2d150b; font:700 clamp(14px,2.4vw,25px)/1 var(--font-body); background:none; box-shadow:none; opacity:1; border-radius:var(--radius) }
+.ck-board .far { top:0; padding-top:2.1% }
+.ck-board .near { bottom:0; align-items:end; padding-bottom:2.1% }
+.ck-board .bowl { top:1%; height:98%; align-items:start; padding-top:4.7% }
+.ck-board .bowl:last-child { align-items:end; padding-bottom:4.7% }
+.ck-board button:enabled:is(:hover,:focus-visible) { color:white; background:#ffdf912b; outline:2px solid #fff3bf; outline-offset:-2px }
+.ck-board button:disabled { cursor:default }
+.ck-count { gap:8px; margin-top:10px }
+.ck-count > i { display:flex; gap:clamp(2px,.4vw,6px) }
+.ck-count i i { width:clamp(7px,1.15vw,14px); aspect-ratio:1; border:1px solid #e6c691; border-radius:50% }
+.ck-count i i:nth-child(5n+6) { margin-left:4px }
+.ck-count i.filled { background:#ffdf91 }
+.ck-action { min-height:48px; color:#ffdf91; font-weight:600 }
+.ck-action button { font:600 15px var(--font-body); padding:6px 10px; white-space:normal }
+.congklak + #scoreline, .congklak[data-turn=end] .ck-count, .congklak.finished .ck-action, #ck-paper { display:none }
+#congklak-print { white-space:normal }
+#endb p { max-width:32ch; margin:0 auto 12px; line-height:1.35 }
+#endb table { margin:auto }
+@media (max-width:640px) {
+  #board.congklak { max-width:none; padding-block:8px }
+  .ck-board .far { padding-top:1.55% }
+  .ck-board .near { padding-bottom:1.55% }
+  .ck-action { min-height:60px; gap:6px; flex-wrap:wrap }
+  .ck-count, .ck-action, .ck-seat { font-size:15px }
+  .ck-count { gap:6px }
+  .ck-action button { font-size:14px; padding:4px 7px }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  #board.congklak { max-width:min(100%,(100svh - 152px)*2.8); padding:0 }
+  .with-friend #board.congklak { max-width:min(100%,(100svh - 185px)*2.8) }
+  .ck-seat, .ck-count, .ck-action { font-size:15px; min-height:24px; margin:0 }
+  .ck-action { min-height:42px }
+  .ck-board [data-i] { font-size:15px }
+  .felt:has(> .congklak) > :is(#friend-status,#friend-actions) { position:static; width:100%; margin:0; flex-direction:row }
+  .congklak + .boardFinish { margin-block:0 }
+}
+@media print {
+  @page { margin:12mm; size:auto }
+  html, body, main { margin:0!important; padding:0!important; background:white!important; color:black!important; width:auto!important; height:auto!important; overflow:visible!important }
+  body > :not(main), main > :not(#ck-paper) { display:none!important }
+  #ck-paper { display:block; font:12pt/1.32 var(--font-body); color:black; max-width:182mm; margin:auto }
+  #ck-paper h2, #ck-paper h3 { font:700 16pt var(--font-display); color:inherit; margin:2mm 0 }
+  #ck-paper h2 { font-size:23pt }
+  #ck-paper p, #ck-paper ol { margin:2mm 0 }
+  #ck-paper ol { padding-left:6mm }
+  #ck-paper li { margin-bottom:1.5mm }
+  #ck-paper strong { display:block; text-align:center }
+  #ck-paper div { display:grid; grid-template-columns:repeat(9,1fr); gap:1.8mm; padding:2mm; margin:1mm 0; border:1pt solid; border-radius:9mm }
+  #ck-paper i { border:1pt solid; border-radius:50%; height:17mm; text-align:center; font:8pt/2 var(--font-body) }
+  #ck-paper i:is(:first-child,:nth-child(9)) { height:auto; grid-row:1/3; border-radius:9mm; padding-top:5mm }
+  #ck-paper i:nth-child(9) { grid-column:9 }
+  #ck-paper aside { display:flex; border:1px solid }
+  #ck-paper aside span { flex:1; text-align:center; line-height:8mm; border-right:1px solid }
+}

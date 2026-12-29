@@ -41,10 +41,16 @@ self.addEventListener('install',(e) => {
 });
  
 const gone = r => r.type === 'opaqueredirect' || r.redirected || r.status === 404 || r.status === 410;
+let retryWeed = false;
 async function weed() {
+  retryWeed = false;
   const cache = await caches.open(pages);
   await Promise.allSettled((await cache.keys()).map(async (key) => {
-    if (gone(await fetch(key.url,{ method:'HEAD', redirect:'manual', cache:'no-cache' }))) await cache.delete(key);
+    try {
+      const result = await fetch(key.url,{ method:'HEAD', redirect:'manual', cache:'no-cache' });
+      if (gone(result)) await cache.delete(key);
+      else if (result.status>=500) retryWeed = true;
+    } catch { retryWeed = true; }
   }));
 }
 self.addEventListener('activate',(e) => e.waitUntil(self.clients.claim().then(weed)));
@@ -87,8 +93,14 @@ self.addEventListener('fetch',(e) => {
       }
       return Response.error();
     }
+    if (r.status >= 500) {
+      const hit = await cached().catch(() => null);
+      if (hit) return hit;
+    }
     if (page && gone(r)) write = caches.open(pages).then(cache => cache.delete(key));
     else if (r.ok && !r.redirected) write = save(name,key,r.clone());
+     
+    if (page && retryWeed && r.status<500) write = Promise.allSettled([write,weed()]);
     return r;
   })();
   e.respondWith(answer); e.waitUntil(answer.then(() => write).catch(() => {}));

@@ -2,7 +2,7 @@
   try {
     const host = location.hostname, mirror = 'ru.solicards.com', home = 'solicards.com';
     if (window !== window.top || (host !== home && host !== mirror) || navigator.webdriver ||
-        /(?<!cu)bot|crawl|spider|headless|slurp|preview|lighthouse|facebookexternalhit/i.test(navigator.userAgent)) return;
+        /bot|crawl|spider|headless|slurp|preview|lighthouse|facebookexternalhit/i.test(navigator.userAgent.replace(/cubot/ig,''))) return;
     const url = (host === mirror ? 'https://' + home : '') + '/api/count';
     const canonical = new URL(document.querySelector('[rel=canonical]').href).pathname;
     if (location.pathname.startsWith('/embed/')) return;

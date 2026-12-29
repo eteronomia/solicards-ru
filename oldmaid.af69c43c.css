@@ -1,0 +1,73 @@
+ 
+#board.oldmaid.duel { min-height: 0; overflow: visible; }
+.oldmaid .card { touch-action: manipulation; cursor: default; }
+.oldmaid.ready .card { transition: transform .5s cubic-bezier(.3,.1,.2,1); }
+.oldmaid.ready .card i { transition: transform .4s cubic-bezier(.3,.1,.2,1), box-shadow .2s; }
+.oldmaid .card:is(.mine,.offer) { cursor: pointer; }
+ 
+.oldmaid .offer .back { box-shadow: 0 0 0 2px var(--color-brass), 0 5px 14px var(--color-shade); }
+@media (hover: hover) { .oldmaid .offer:hover .back { transform: translateY(-10px); } }
+.oldmaid .offer:active .back { transform: translateY(-10px); }
+ 
+#board.oldmaid:not(.table4) .card[aria-pressed="true"]:not(:focus-visible) { outline: 0; box-shadow: none; }
+.duel.oldmaid .card.sel.up .face, .oldmaid .new .face, .oldmaid .taken .face { box-shadow: 0 0 0 4px var(--color-brass), 0 6px 16px var(--color-shade); }
+ 
+.oldmaid .tag { z-index: 540; width: max-content; font-size: 15px; transition: background-color .2s; }
+.oldmaid .tag:not([hidden]) { display: flex; }
+.oldmaid .tag > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.oldmaid .tag > b { flex: none; font: inherit; white-space: pre; }
+.oldmaid .tag.done:not(.on) { opacity: .75; }
+.oldmaid .tag:not([data-n=""])::after { content: attr(data-n); position: absolute; left: 50%; top: 50px; translate: -50%; min-width: 24px; padding: 2px 5px; border-radius: 2px; background: var(--color-card); color: var(--color-ink); text-align: center; }
+.oldmaid #msg { position: absolute; left: 6px; right: 6px; z-index: 700; margin: 0; display: grid; place-content: center; text-align: center; text-wrap: balance; color: var(--color-paper); font: 700 21px/1.2 var(--font-display); pointer-events: none; }
+.oldmaid #more { position: absolute; left: 50%; z-index: 710; translate: -50% -50%; width: max-content; min-height: 44px; padding: 5px 18px; white-space: normal; text-wrap: balance; border-color: var(--color-paper); background: var(--color-accent); color: var(--color-paper); font: 600 16px/1.15 var(--font-body); }
+.oldmaid.finished #msg { visibility: hidden; }
+ 
+:lang(ja) :is(.oldmaid #msg, #result-reason) { word-break: auto-phrase; }
+#rulesBox select { max-width: 100%; }
+#endb .own { color: var(--color-brass); }
+#endb th .mini { margin-inline-start: 10px; }
+
+@media (max-width: 760px) {
+  .oldmaid #msg { font-size: 19px; line-height: 1.15; }
+  .oldmaid .tag { font-size: 14px; }
+  .oldmaid .tag.tight { font-size: 13px; }
+  .oldmaid #more { max-width: 192px; }
+}
+@media (prefers-reduced-motion: reduce) { .oldmaid.ready .card, .oldmaid.ready .card i { transition: none; } }
+
+ 
+.oldmaid.animals .card .face {
+  background: #fff6dd;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+.plate.animal-pair > span {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  width: var(--w);
+  aspect-ratio: 1 / 1.24;
+  background: #fff6dd;
+  border-radius: 6%;
+  outline: 1px solid #73532c;
+  outline-offset: -3px;
+}
+.oldmaid.animals .face img, .plate.animal-pair img { width: 92%; height: auto; display: block; }
+.oldmaid.animals .card i::after {
+  content: "";
+  position: absolute;
+  inset: 3%;
+  border: 1px solid #73532c;
+  border-radius: 6%;
+  pointer-events: none;
+}
+.oldmaid.animals .card .back, .plate.animal-pair .animal-back {
+  background-color: var(--color-paper);
+  background-image: repeating-linear-gradient(45deg, transparent 0 5px, #fff5d5aa 5px 6px),
+                    repeating-linear-gradient(-45deg, #933c2b 0 5px, #f8d79f 5px 6px);
+  background-size: auto;
+  border: max(2px, calc(var(--cw, 60px) * .045)) solid #fff6dd;
+}
+.oldmaid.animals .card .back::after { border-color: #ffe6ad; }
+#rulesBox .opt[hidden] { display: none; }
