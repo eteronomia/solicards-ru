@@ -1,0 +1,116 @@
+.cs-page { max-width:1100px; margin:0 auto 60px; padding:16px 24px; line-height:1.42; touch-action:manipulation }
+.cs-page :is(h1,h2,h3) { font:700 32px/1.12 var(--font-display); margin:0; text-wrap:balance }
+.cs-page h1 { font-size:clamp(34px,3.3vw,42px) }
+.cs-page p { margin:10px 0 }
+.cs-page button { white-space:normal; line-height:1.15 }
+.cs-page [hidden] { display:none }
+.cs-page .cs-go { background:var(--color-accent); border:0; color:white; border-radius:var(--radius); display:inline-flex; justify-content:center; align-items:center; padding:10px 16px; min-height:46px; text-decoration:none; text-align:center; font:600 17px/1.2 var(--font-body) }
+.cs-page .cs-go:hover { background:var(--color-accent-2) }
+.cs-page .cs-go[hidden] { display:none }
+.cs-diagram,.cs-work { display:grid; grid-template-columns:min(53%,calc(100svh - 120px),560px) minmax(0,1fr); column-gap:clamp(20px,4vw,54px); align-items:center; justify-content:center }
+.cs-diagram { grid-template-rows:1fr auto auto 1fr; min-height:min(65svh,670px) }
+.cs-home { grid-area:1/1/5/2; width:100% }
+.cs-lead { grid-area:2/2; font-size:21px }
+.cs-key { grid-area:3/2; font-size:17px }
+.cs-page .ch-board { outline:1px solid #536a58 }
+.cs-home.ch-board > button { cursor:pointer }
+.cs-home.ch-board > button > svg { inset:2% 5% 8%; width:90%; height:90% }
+.cs-home.ch-board > [aria-disabled] { cursor:default }
+.cs-home.ch-board > .cs-pair { --tint:#ffdc7199 }
+.cs-legend { display:grid; grid-template-columns:repeat(2,1fr); gap:4px 10px; padding:10px 0; border-block:1px solid var(--color-rule) }
+.cs-legend a { display:flex; align-items:center; gap:8px; text-decoration:none; font-weight:600; font-size:19px }
+.cs-legend b,.cs-lesson b { color:var(--color-ink-2); font:500 16px/1 var(--font-body) }
+.cs-legend svg,.cs-lesson h3 svg { width:42px; height:42px }
+.cs-legend a:hover,.cs-lesson summary:hover { color:var(--color-accent); text-decoration:underline }
+.cs-links,.cs-actions,.cs-jump { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; align-items:center }
+.cs-jump { gap:8px 18px; font-size:16px; color:var(--color-baize-2) }
+.cs-page :is(#setup,.cs-group,.cs-answers) { margin:48px auto 0; max-width:950px }
+.cs-page #setup { padding-top:32px; border-top:1px solid var(--color-rule) }
+.cs-page #setup ol { margin:12px 0 0; padding-left:25px }
+.cs-now::marker { color:var(--color-accent); font-weight:700 }
+.cs-work { margin:16px auto; scroll-margin-block:12px; grid-template-columns:min(48%,calc(100svh - 100px),440px) minmax(0,1fr) }
+.cs-tray { display:flex; gap:6px; min-height:58px; flex-wrap:wrap }
+.cs-tray > button { position:relative; flex:none; padding:1px; width:clamp(44px,5vw,56px); aspect-ratio:1; min-height:0; touch-action:none; cursor:grab; border:1px solid var(--color-ink-2) }
+.cs-tray > button[aria-pressed=true] { outline:3px solid #af710b; outline-offset:1px; background:#fff1b1 }
+.cs-tray svg { display:block; width:88%; pointer-events:none }
+.cs-tray span { position:absolute; bottom:1px; right:3px; font-size:13px }
+.cs-status { min-height:4.3em; font-weight:500; text-wrap:pretty }
+.cs-group h2 { margin-bottom:16px }
+.cs-lesson { border-top:1px solid var(--color-rule); scroll-margin-top:8px }
+.cs-lesson:last-child { border-bottom:1px solid var(--color-rule) }
+.cs-lesson summary { display:flex; align-items:center; justify-content:space-between; min-height:60px; padding:8px 4px; cursor:pointer; list-style:none }
+.cs-lesson summary::-webkit-details-marker { display:none }
+.cs-lesson summary::after { content:'+'; color:var(--color-accent); font:400 27px/1 var(--font-body) }
+.cs-lesson[open] summary::after { content:'−' }
+.cs-lesson h3 { font-size:24px; display:flex; gap:12px; align-items:center }
+.cs-rule p { margin:0 0 14px; max-width:76ch }
+.cs-answers h2 { margin-top:24px; font-size:23px }
+.cs-play { margin-top:20px }
+@media (max-width:900px),(max-height:520px) {
+  .cs-page { padding:8px 14px; font-size:17px }
+  .cs-page h1,.cs-page h2 { font-size:28px }
+  .cs-lead { font-size:18px }
+  .cs-legend { grid-template-columns:repeat(3,1fr); gap:2px 6px; padding:4px 0 }
+  .cs-legend a { font-size:15px; gap:3px; min-height:40px }
+  .cs-legend b { font-size:13px }
+  .cs-legend svg { width:30px; height:30px; flex:none }
+  .cs-page :is(button,.cs-go) { font-size:15px; padding-inline:10px; min-height:42px }
+  .cs-page .ch-board > button { padding:0; min-height:0 }
+  .cs-page .cs-tray > button { padding:0 }
+  .cs-key,.cs-jump { font-size:15px }
+  .cs-page p,.cs-links,.cs-actions,.cs-jump { margin-block:7px }
+  .cs-links,.cs-actions { gap:7px }
+}
+@media (max-width:740px) and (orientation:portrait),(max-width:580px) {
+  .cs-diagram,.cs-work { display:flex; flex-direction:column; min-height:0 }
+  .cs-home,.cs-grid { width:min(calc(100vw - 14px),470px); flex:none }
+  .cs-home { margin:4px 0 2px }
+  .cs-page { padding-top:4px }
+  .cs-lead { font-size:16px; line-height:1.28 }
+  .cs-lead p { margin:5px 0 }
+  .cs-page h1 { font-size:25px }
+  .cs-lesson .cs-grid { max-width:max(min(300px,92vw),calc(100svh - 248px)) }
+  .cs-lesson:is(#castling,#promotion,#en-passant) .cs-grid { max-width:calc(100svh - 310px); min-width:min(300px,92vw) }
+  .cs-page .cs-legend a { min-height:36px }
+  .cs-legend { row-gap:0 }
+  .cs-copy,.cs-key,.cs-lead { width:100%; max-width:470px }
+  .cs-legend { border:0; padding:0 }
+  .cs-legend a { line-height:1.15 }
+  .cs-key p { font-size:14px }
+  .cs-tray { margin-top:10px; min-height:46px }
+  .cs-status { min-height:2.9em; line-height:1.3; font-size:16px }
+  .cs-page :is(#setup,.cs-group,.cs-answers) { margin-top:30px }
+  .cs-lesson summary { min-height:52px; padding:4px 0 }
+  .cs-lesson h3 { font-size:22px }
+  .cs-rule p { font-size:16px; line-height:1.28 }
+  .cs-work { margin-block:10px }
+}
+@media (orientation:landscape) and (max-height:520px) {
+  .cs-diagram,.cs-work { grid-template-columns:min(44vw,calc(100svh - 76px)) minmax(0,1fr); gap:0 20px }
+  .cs-page { padding-block:0 }
+  .cs-home { align-self:start; margin-top:1px }
+  .cs-page h1 { font-size:25px }
+  .cs-lead { font-size:16px }
+  .cs-key p { font-size:14px }
+  .cs-work { grid-template-columns:min(46vw,calc(100svh - 26px)) minmax(0,1fr) }
+}
+@media (min-width:741px) and (max-width:950px) and (orientation:portrait) {
+  .cs-diagram { display:flex; flex-direction:column; min-height:0 }
+  .cs-home,.cs-lead,.cs-key { width:min(80vw,55svh) }
+  .cs-home { margin:8px 0 }
+  .cs-legend a { font-size:18px }
+}
+@media print {
+  @page { margin:12mm }
+  body { background:white }
+  body > :not(.cs-page),.cs-page > :not(.cs-diagram),.cs-links,.cs-jump { display:none!important }
+  .cs-page { padding:0; margin:0 }
+  .cs-diagram { display:block; text-align:center; break-inside:avoid }
+  .cs-page h1 { font-size:24pt }
+  .cs-lead,.cs-key { max-width:none; font-size:12pt }
+  .cs-page .cs-home { width:min(152mm,65vh); margin:5mm auto; print-color-adjust:exact; -webkit-print-color-adjust:exact }
+  .cs-page .cs-home > button { --tint:transparent; min-height:0; padding:0 }
+  .cs-legend { grid-template-columns:repeat(3,1fr); padding:0 }
+  .cs-legend a { font-size:13pt; justify-content:center }
+  .cs-page a { text-decoration:none }
+}

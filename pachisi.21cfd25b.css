@@ -1,0 +1,147 @@
+ 
+#board.pachisi {
+  --field:min(54vw, max(290px, 100svh - 222px), 660px);
+  display:grid; grid-template-columns:var(--field) minmax(0,320px); align-items:center; justify-content:center;
+  gap:clamp(16px,4vw,58px); margin:auto; padding:0; color:#fff7e2; font:500 16px/1.25 var(--font-body);
+}
+.felt:has(> #board.pachisi) { text-align:center }
+.pcField { position:relative; width:100%; aspect-ratio:1; container-type:inline-size; touch-action:manipulation }
+.pcCloth { position:absolute; inset:0; width:100%; height:100%; filter:drop-shadow(0 .8cqw .9cqw #0009) }
+.pachisi button { font:inherit; min-width:0; min-height:0; height:auto; margin:0; padding:0; border:0; background:none; box-shadow:none; color:inherit; touch-action:manipulation }
+.pachisi button:disabled { opacity:1; cursor:default; filter:none }
+.pachisi img { display:block; -webkit-user-drag:none; user-select:none }
+ 
+.pcStep,.pachisi .pcRing { position:absolute; width:5.085cqw; height:5.085cqw; translate:-50% -50% }
+.pcStep { background:#ffd31f66 }
+ 
+ 
+.pcStep.pcLast { background:#ffd31fb8; box-shadow:0 0 0 .45cqw var(--move-edge,#302214), 0 0 0 .95cqw var(--move-paper,#ffe899) }
+.pcStep.pcFrom { background:none; box-shadow:inset 0 0 0 .45cqw var(--move-edge,#302214), inset 0 0 0 1cqw var(--move-paper,#ffe899) }
+.pachisi .pcRing { z-index:4; border-radius:50%; cursor:pointer; background:#fff7d099; box-shadow:0 0 0 .55cqw #7a4a00, inset 0 0 0 .75cqw #ffb800 }
+.pachisi .pcRing.hit { background:#ffb80066 }
+.pachisi .pcRing:enabled:hover,.pachisi .pcRing.tip { background:#ffd34d; box-shadow:0 0 0 .8cqw #7a4a00, inset 0 0 0 .75cqw #fff3b8 }
+ 
+.pcMen,.pcHomes { position:absolute; inset:0; z-index:5; pointer-events:none }
+.pachisi .pcPawn { position:absolute; width:5.3cqw; height:6.15cqw; translate:-50% -58% }
+.pcPawn img,.pcHomes img,.pcLine img { width:100%; height:auto; filter:drop-shadow(0 .5cqw .35cqw #0008) }
+.pcPawn.homeward img { rotate:-90deg; translate:0 14% }
+.pachisi .pcPawn.go { pointer-events:auto; cursor:pointer }
+.pcRim,.pcFoot { position:absolute; z-index:3; width:8.3cqw; height:8.3cqw; translate:-50% -52%; background:#7a4a00 }
+.pcFoot { width:7.3cqw; height:7.3cqw; background:#ffd34d }
+.pcRim.on { box-shadow:0 0 0 .6cqw #fff3b8 }
+.pachisi .pcPawn.go:hover img,.pachisi .pcPawn.on img,.pachisi .pcPawn.tip img { scale:1.2 }
+.pcPawn b { position:absolute; right:.1cqw; bottom:-.2cqw; font:800 max(11px,3.1cqw)/1 var(--font-body); color:#fff;
+  -webkit-text-stroke:max(3px,.8cqw) #2b1608; paint-order:stroke fill }
+.pcPawn.beside b { right:auto; left:.1cqw }
+.pcPawn.alone b { visibility:hidden }
+.pcPawn.walk { z-index:60 !important }
+.pcHomes span { position:absolute; width:3.6cqw; translate:-50% -56% }
+ 
+.pcWait { position:absolute; width:41cqw; height:41cqw; display:grid; align-content:center; justify-items:center; gap:2.2cqw; color:#f6ecd2 }
+.pcWait0,.pcWait3 { left:0 } .pcWait1,.pcWait2 { right:0 } .pcWait0,.pcWait1 { bottom:0 } .pcWait2,.pcWait3 { top:0 }
+.pcLine { display:flex; gap:.6cqw; justify-content:center; min-height:9.8cqw; padding:0 }
+.pcLine i { display:block; width:8.4cqw; height:9.8cqw }
+.pachisi button.pcLine { position:relative; cursor:pointer; padding:2.2cqw 1.4cqw 1.4cqw; border-radius:var(--radius); background:#ffd34d; box-shadow:0 0 0 .5cqw #7a4a00; z-index:6 }
+.pachisi button.pcLine:hover,.pachisi button.pcLine.tip { background:#ffe58c; box-shadow:0 0 0 .5cqw #7a4a00,0 0 0 1.1cqw #ffe27a }
+.pcWait p { margin:0; display:grid; font-size:max(13px,3.1cqw); line-height:1.25 }
+.pcWait strong { font-weight:600; font-size:1.08em }
+.pcWait.active strong { color:#ffd34d }
+ 
+.pcPanel { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; justify-items:center; text-align:center }
+.pcHand { display:grid; gap:16px; justify-items:center; width:100% }
+.pachisi .pcShells { display:flex; gap:7px; align-items:center; justify-content:center; padding:4px 6px; cursor:pointer }
+.pcShells img { width:38px; height:53px; filter:drop-shadow(0 3px 3px #0009) }
+.pcActs { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; min-height:48px }
+.pachisi .pcActs button { min-height:46px; padding:8px 20px; border-radius:var(--radius); font-weight:700; font-size:17px; color:#2b1c07; background:#fff3dc; box-shadow:0 2px 0 #b99a68 }
+.pachisi .pcActs #pcCast { background:#ffca66; box-shadow:0 3px 0 #935c28 }
+.pachisi .pcActs button:hover { background:#fff }
+.pachisi .pcActs button.tip { box-shadow:0 0 0 4px #ffd34d }
+.pcNote { min-height:4.1em; display:grid; align-content:start; gap:2px; text-wrap:balance }
+.pcNote strong { font:600 20px/1.25 var(--font-display) }
+.pcNote span { color:#f1e3c0 }
+.pachisi .pcNote button { position:relative; display:inline-block; margin-inline-start:8px; padding:3px 10px; border:1px solid #f1e3c0; border-radius:var(--radius); color:#fff7e2 }
+.pcNote button:after { content:""; position:absolute; inset:-10px -6px }
+.pachisi .pcNote button:hover { background:#fff3dc; color:#2b1c07 }
+.pcKey { border-collapse:collapse; font-variant-numeric:lining-nums tabular-nums; margin:0 auto }
+.pcKey th { font-weight:500; text-align:left; padding:2px 10px 2px 0; color:#f1e3c0; white-space:nowrap }
+.pcKey td { min-width:29px; padding:3px 2px; text-align:center; font-weight:600 }
+.pcKey tr+tr td { border-top:1px solid #f1e3c055 }
+.pcKey tr+tr th { border-top:1px solid transparent }
+.pcKey .more { color:#ffd34d }
+.pcKey .now { background:#ffd34d; color:#2b1608 }
+.pachisi :is(button,.pcRing):focus-visible { outline:3px solid #fff; outline-offset:2px }
+ 
+.finished :is(.pcRing,.pcNote,.pcKey,.pcActs) { display:none }
+.pcPanel > .boardFinish:not([hidden]) { margin:0; flex-flow:column; gap:12px }
+#pc-paper { display:none }
+ 
+.pcPic { position:relative; display:block; flex:none; width:190px; height:128px; overflow:hidden; background:#1d5a43 }
+.pcPic > * { position:absolute; max-width:none } .pcPic > :is(img,i) { translate:-50% -50% } .pcPic > .pcGround { translate:none; height:auto } .pcPic > svg { inset:0; width:100%; height:100% }
+.pcPic > img:not(.pcGround) { translate:-50% -58%; height:auto; filter:drop-shadow(0 2px 1px #0007) }
+.pcThrows { display:grid; gap:12px; justify-items:start } .pcThrow { display:flex; align-items:center; gap:3px } .pcThrow img { filter:drop-shadow(0 2px 2px #0006) }
+.pcSum { margin-inline-start:12px; min-width:1.3em; font:700 25px/1 var(--font-display); font-variant-numeric:lining-nums }
+.with-friend #board.pachisi { --field:min(52vw, max(270px,100svh - 290px),600px); padding-block:0 }
+.felt:has(> #board.pachisi) > #friend-actions { margin:8px 0 0 }
+ 
+@media (min-width:901px) and (min-height:481px), (min-width:581px) and (min-height:481px) and (orientation:landscape) {
+  #board.pachisi { --field:min(54vw, max(290px, 100svh - 192px), 660px); padding-block:8px }
+  .felt:has(> #board.pachisi) > #last-move { position:absolute; z-index:3; top:18px; inset-inline-end:22px; margin:0 }
+}
+ 
+@media (max-width:900px) and (orientation:portrait), (max-width:580px) {
+  #board.pachisi { display:flex; flex-direction:column; gap:22px }
+  .pcField { width:min(100%, max(270px, 100svh - 440px), 640px) }
+  .pcPanel { width:min(100%,430px) }
+  .pcHand { display:flex; justify-content:center; gap:14px; min-height:52px }
+}
+@media (max-width:760px) and (orientation:portrait), (max-width:580px) {
+  #board.pachisi { gap:8px; font-size:15px }
+  .pcField { width:min(100%, max(270px, 100svh - 262px), 620px) }
+  .with-friend .pcField { width:min(100%, max(258px, 100svh - 342px), 560px) }
+  .felt:has(> #board.pachisi) > #friend-status { min-height:48px; margin-bottom:4px; align-content:center; gap:2px 10px }
+  .felt:has(> #board.pachisi) > #friend-status strong { font-size:20px }
+  .pcPanel { gap:7px }
+  .pachisi .pcShells { gap:3px; padding:2px }
+  .pcShells img { width:31px; height:43px }
+  .pcActs { min-height:46px; flex:none; gap:8px }
+  .pachisi .pcActs button { padding:6px 14px; font-size:16px }
+  .pcNote { min-height:3.3em; gap:0 }
+  .pcNote strong { font-size:18px; line-height:1.2 }
+  .pcKey { font-size:14px; line-height:1.2 }
+  .pcKey td { min-width:min(33px, (100vw - 192px)/7); padding:2px 1px }  
+  .pcKey th { padding-right:8px }
+}
+ 
+@media (max-height:480px) and (orientation:landscape) {
+  .felt:has(> #board.pachisi) { --field:min(50vw, 100svh - 78px) }
+  #board.pachisi,.with-friend #board.pachisi { --field:inherit; gap:16px; font-size:14px }
+  .pcPanel { gap:9px } .pcHand { display:flex; justify-content:center; gap:12px }
+  .pachisi .pcShells { gap:4px; padding:2px }
+   
+  body:not(.embed) .felt:has(> #board.pachisi) > :is(#friend-status,#friend-actions) { inset-inline:auto calc((100% - var(--field) - 336px)/2); width:320px; gap:2px 10px; font-size:14px }
+  .felt:has(> #board.pachisi) > #friend-status strong { font-size:17px }
+  .pcShells img { width:30px; height:42px }
+  .pachisi .pcActs button { min-height:42px; padding:5px 14px; font-size:15px } .pcActs { min-height:44px }
+  .pcNote strong { font-size:17px } .pcNote { min-height:3.1em }
+  .pcKey td { min-width:26px; padding:1px } .pcKey th { padding-block:1px }
+}
+@media print {
+  @page { margin:10mm }
+  body:has(#pc-paper) > :not(main),body:has(#pc-paper) main > :not(#pc-paper) { display:none !important }
+  html:has(#pc-paper),body:has(#pc-paper),body:has(#pc-paper) main { background:#fff !important; color:#000; margin:0 !important; padding:0 !important; max-width:none; width:auto }
+  #pc-paper { display:block; width:186mm; margin:0 auto; font:10.5pt/1.32 var(--font-body); color:#000; -webkit-print-color-adjust:exact; print-color-adjust:exact }
+  .pcSheet { position:relative; width:186mm; height:186mm; break-inside:avoid }
+  .pcSheet > svg { position:absolute; inset:0; width:100%; height:100% }
+  .pcSheet > div { position:absolute; width:72mm; height:72mm; box-sizing:border-box; padding:1mm }
+  .pcSheet > div:nth-of-type(1) { left:0; top:0 } .pcSheet > div:nth-of-type(2) { right:0; top:0 }
+  .pcSheet > div:nth-of-type(3) { left:0; bottom:0; display:grid; align-content:end } .pcSheet > div:nth-of-type(4) { right:0; bottom:0; display:grid; align-content:end }
+  #pc-paper h2 { font:700 21pt/1.1 var(--font-display); margin:0 0 3mm; color:#000 } #pc-paper p { margin:0 0 2.4mm; max-width:none }
+  #pc-paper table { border-collapse:collapse; margin:0 0 2.4mm; font-variant-numeric:lining-nums tabular-nums }
+  #pc-paper :is(th,td) { border-bottom:.25mm solid #0006; padding:.9mm 4mm .9mm 0; text-align:left; background:none; color:#000; font-weight:400 } #pc-paper th { font-size:9.5pt }
+  .pcStar { font-family:serif; font-weight:400 } .pcCastle { width:6mm; height:6mm; vertical-align:-1.4mm }
+  .pcCut { break-before:page } .pcCut > div { display:flex; justify-content:space-between; margin:4mm 0 7mm }
+  .pcTent { width:9mm; height:34mm; display:block }
+  .pcLot { width:27mm; height:64mm; box-sizing:border-box; border:.25mm solid #000; display:grid; grid-template-rows:1fr 1fr; place-items:center }
+  .pcLot img { height:27mm; width:auto; display:block } .pcLot img:last-child { rotate:180deg } .pcLot img:first-child { border:0 }
+  .pcLot { background:linear-gradient(#000,#000) center/100% .25mm no-repeat }
+}

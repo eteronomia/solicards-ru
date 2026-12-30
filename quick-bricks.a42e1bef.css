@@ -1,0 +1,67 @@
+.q-bar #q-sound { flex: none; display: grid; place-items: center; padding: 0; width: 46px; }
+#q-sound[aria-pressed=false] path:last-child, #q-sound[aria-pressed=true] path:nth-child(2) { display:none; }
+#q-sound[aria-pressed=true] { color: var(--color-paper); background: var(--color-baize); }
+ 
+#q-game, #q-game :is(button,select,input) { font-family: "Round zero", var(--font-body); }
+#q-game { color: var(--color-paper); text-align: center; font-variant-numeric: tabular-nums; line-height: 1.25; padding: 16px 0; }
+#q-game [hidden] { display: none !important; }
+#q-game .q-pad, #q-grid { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#q-game .q-pad { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; background: none; color: inherit; width: 100%; padding: 0; border: 0; min-width: 0; white-space: normal; font-size: 19px; line-height: 1.15; transform: none; }
+#q-game .q-pad:focus-visible { outline: 0; }
+#q-game .q-pad:focus-visible .q-action { outline: 2px solid #fff4ca; outline-offset: 3px; }
+.q-pad > * { pointer-events: none; }
+.q-action, #q-retry { font: 700 21px/1.1 var(--font-body); background: #fae5b3; color: var(--color-ink); padding: 11px 26px; border: 1px solid #6e512a; border-radius: 7px; box-shadow: inset 0 0 0 2px #fff5d5, 0 3px #896235; }
+.q-finish { display: flex; align-items: center; flex-wrap: wrap; gap: 0 6px; justify-content: center; }
+#q-retry { margin-top: 10px; font-size: 18px; padding: 8px 17px; }
+#q-game .q-pad:disabled { opacity: 1; cursor: default; }
+@media (max-width:760px), (max-height:500px) {
+  #q-retry { font-size: 16px; padding: 7px 12px; min-height: 38px; }
+}
+#q-report { overflow-wrap: anywhere; padding-inline: 8px; font-size: clamp(17px,2.1vw,24px); font-weight: 650; }
+#q-report, #q-records { margin-top: 12px; }
+#q-records { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 24px; padding-inline: 8px; font-size: 16px; }
+#q-records b { color: #ffe4ab; font-weight: 600; }
+@media (max-width:760px) {
+  #q-game { padding-block: 12px; }
+  .q-bar #q-sound { width: 41px; }
+  .q-bar #q-size { flex: 0 1 77px; width: 77px; min-width: 66px; }
+  .q-bar #q-mode { flex-basis: 110px; }
+  #q-game .q-pad { gap: 7px; font-size: 17px; }
+  .q-action { font-size: 18px; }
+  #q-records { font-size: 14px; }
+}
+@media (max-height:500px) and (min-width:500px) and (orientation:landscape) {
+  #q-game { padding-block: 6px; }
+  #q-game .q-pad { gap: 4px; font-size: 16px; }
+  .q-action { padding: 7px 18px; font-size: 17px; }
+  #q-report, #q-records { margin-top: 5px; }
+}
+ 
+#q-arcade { --field: min(94vw, max(260px, calc(95svh - 296px)), 540px); }
+#q-arcade .q-stats { width: max(var(--field), min(92vw,320px)); margin: 0 auto 7px; display: flex; justify-content: space-between; font-size: clamp(16px,2vw,20px); }
+#q-arcade .q-stats b { color: #ffe4ab; }
+#q-arcade #q-go { margin-top: 10px; padding: 8px 18px; font-size: 17px; min-height: 40px; touch-action: manipulation; white-space: normal; }
+#q-arcade #q-report { font-size: clamp(16px,1.8vw,20px); }
+#q-arcade #q-go[data-playing] { background: var(--color-paper); box-shadow: none; }
+@media (max-height:500px) and (min-width:500px) and (orientation:landscape) {
+  #q-arcade { --field: min(48vw, max(176px, calc(100svh - 154px))); display:grid; grid-template-columns: minmax(0,1fr) var(--field) minmax(0,1fr); align-items:center; gap: 8px; }
+  #q-arcade .q-stats { justify-self: center; flex-direction: column; gap: 10px; width:auto; }
+  #q-arcade #q-go, #q-arcade .q-finish { justify-self:center; max-width: 95%; margin:0; }
+}
+
+#q-arcade #q-go:focus-visible { outline-offset: 3px; }
+#q-arcade .q-finish:has(#q-report[hidden]) { display:none; }
+@media (min-height:501px) and (max-width:760px) {
+  #q-arcade #q-report { margin-top: 7px; }
+  #q-arcade #q-retry { font-size: 15px; }
+}
+.q-bar #q-wall { flex-basis: 152px; width: 162px; }
+#q-court { display:block; margin:auto; width:var(--field); height:auto; touch-action:none; user-select:none; cursor:crosshair; border-radius: 6px; background: #102c223d; box-shadow:0 0 0 1px #e6be79,0 0 0 3px #553820; }
+#q-court:focus-visible { outline: 2px solid #fff4ca; outline-offset: 3px; }
+
+@media(max-width:760px) {
+  .q-bar #q-wall { flex: 1.5 1 144px; }
+  .q-bar #q-speed { flex: 1 1 93px; }
+}
+ 
+#q-arcade #q-go[hidden] + .q-finish:has(#q-report[hidden]) { display:flex; min-height:50px; }

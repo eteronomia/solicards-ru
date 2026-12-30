@@ -1,0 +1,114 @@
+#board.ita {
+  --ch: calc(var(--cw) * var(--ratio));
+  display: grid;
+  grid-template: auto auto minmax(0,1fr) auto auto auto / minmax(0,1fr);
+  gap: 4px;
+  color: var(--color-chalk);
+  text-align: center;
+  font: 600 16px/1.26 var(--font-body);
+}
+.ita-seats,.ita-meta,.ita-controls,.ita-trick,.ita-hand,.ita-groups,.ita-group {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+}
+.ita-seats { justify-content:space-around; }
+.ita-seats > div { max-width:32%; }
+.ita-seats > div > span:first-child,.ita-trick small {
+  display:block;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  overflow:hidden;
+}
+.ita-turn,.ita-msg { color:#ffdf91; }
+.ita-backs { display:flex; justify-content:center; padding:4px 0; }
+.ita-backs i {
+  width:clamp(20px,calc(var(--cw) * .46),40px);
+  aspect-ratio:1 / var(--ratio);
+  border:1px solid var(--color-paper);
+  border-radius:3px;
+  box-shadow:0 1px 2px var(--color-shade);
+}
+.ita-backs i+i { margin-left:calc(-1 * clamp(20px,calc(var(--cw) * .46),40px) + clamp(5px,1vw,12px)); }
+.ita-meta { gap:16px; }
+.ita-middle { overflow:auto; position:relative; overscroll-behavior:contain; padding:6px; }
+.ita-trick,.ita-groups { min-height:100%; align-content:center; flex-wrap:wrap; gap:10px; }
+.ita-trick { --ch:calc(var(--cw) * var(--ratio)); }
+.ita-trick > div { width:max(70px,var(--cw)); }
+.ita-trick .card { margin:auto; }
+.ita-trick small { margin-bottom:5px; font-size:13px; }
+.ita-msg { min-height:1.35em; }
+.ita-hand { width:var(--handwidth); justify-self:center; gap:6px 0; flex-wrap:wrap; padding:4px; max-height:calc(var(--ch) * 2 + 14px); }
+.ita-hand:empty,.ita-controls:empty { display:none; }
+.ita .card {
+  display:inline-block;
+  vertical-align:middle;
+  position:relative;
+  flex:none;
+  padding:0;
+  min-height:0;
+  min-width:0;
+  border:none;
+  background:transparent;
+  box-shadow:none;
+  opacity:1;
+  touch-action:manipulation;
+}
+.ita .card:is(button):enabled { cursor:pointer; }
+.ita .card:disabled,.ita span.card { cursor:default; }
+.ita .ita-hand .card:not(:last-child) { margin-right:calc(var(--step) - var(--cw)); }
+.ita .card.ita-mark i,.ita .card:focus-visible i { outline:3px solid #ffdf91; }
+.ita .card.sel { translate:0 -4px; z-index:2; }
+.ita .card.sel i { outline:3px solid #ffdf91; }
+.ita .ita-controls button,.ita .ita-meta button,.ita .ita-group > button:last-child:not(.card) {
+  min-height:40px;
+  padding:0 12px;
+}
+.ita .ita-go { background:var(--color-accent); color:#fff; }
+.ita .ita-meta button { min-height:32px; font-size:14px; }
+.ita-groups { --cw:52px; }
+.ita-group {
+  --ch:calc(var(--cw) * var(--ratio));
+  padding:4px;
+  gap:3px;
+  flex-wrap:wrap;
+  max-width:100%;
+}
+.ita-group.ita-broken { outline:2px dashed #ffcc89; border-radius:var(--radius); }
+.ita-group.ita-goal { outline:3px solid #ffdf91; border-radius:var(--radius); }
+.ita-long .card+.card { margin-left:calc(var(--cw) * -.16); }
+.ita .ita-group > button:last-child:not(.card) { font-size:21px; min-width:37px; padding:0; margin-left:3px; }
+.ita .ita-group > button:disabled:not(.card) { display:none; }
+.ita-sheet { display:none; }
+@media (hover:hover) {
+  .ita button.card:enabled:hover i { outline:2px solid #ffdf91; }
+}
+@media (max-width:760px),(max-height:520px) {
+  #board.ita { font-size:14px; gap:3px; }
+  .ita-groups { --cw:37px; }
+  .ita .ita-backs i { width:19px; }
+  .ita .ita-backs i+i { margin-left:-13px; }
+  .ita.ita-two .ita-meta { height:0; position:relative; top:-28px; justify-content:space-between; }
+  .ita.ita-two .ita-seats > div { max-width:38%; }
+  .ita.ita-two .ita-meta button { max-width:30%; }
+  .ita .ita-trick { gap:5px; }
+  .ita .ita-controls button { padding:0 8px; font-size:14px; }
+  .ita-seats { font-size:13px; }
+  .ita-trick,.ita-groups { gap:6px; }
+  .ita .ita-meta button { min-height:28px; }
+}
+@media (max-height:520px) and (orientation:landscape) {
+  .ita .ita-backs { display:none; }
+  .ita .ita-meta,.ita.ita-two .ita-meta { height:auto; position:absolute; left:0; top:32px; width:140px; flex-direction:column; gap:6px; }
+  .ita.ita-two .ita-meta button { max-width:none; }
+  .ita-middle { margin-inline:120px; }
+  .ita .ita-hand { max-height:calc(var(--ch) + 10px); }
+  .ita.ita-two .ita-seats { grid-row:1 / 3; }
+  .ita .ita-middle { grid-row:3; }
+}
+@media print {
+  .ita-sheet { display:table; width:100%; }
+  .ita-sheet td,.ita-sheet th { border:1px solid; height:7mm; width:50%; }
+  #printHand { display:none; }
+}

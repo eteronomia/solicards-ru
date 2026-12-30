@@ -1,0 +1,84 @@
+ 
+#board.jamb {
+  grid-template-columns:minmax(0,1fr) minmax(390px,1.08fr);
+  max-width:1100px; gap:3%;
+}
+#board.jamb .toss { --size:clamp(42px,5.6vw,72px); }
+#board.jamb .cup { min-width:0; gap:clamp(12px,4vh,36px); }
+#board.jamb .pad {
+  position:relative; margin:4px 2px 10px; padding:0 6px; min-width:0;
+  max-height:calc(100svh - 160px); overflow:auto; overscroll-behavior:contain;
+  scrollbar-width:thin; scroll-padding-block:40px;
+}
+.jamb .j-score {
+  display:flex; justify-content:center; flex-wrap:wrap; align-items:center;
+  gap:2px 14px; line-height:1.15; font-variant-numeric:tabular-nums;
+}
+.jamb .j-score button, .jamb .j-score button:hover {
+  border:none; border-radius:0; font:inherit; min-width:0; overflow-wrap:anywhere;
+  min-height:32px; padding:2px; color:inherit; background:none; box-shadow:none;
+}
+.jamb .j-score button:is(:hover,[aria-pressed=true]) { text-decoration:underline; text-underline-offset:4px; }
+.jamb .j-score strong { color:var(--color-brass); }
+.jamb .j-row {
+  display:grid; grid-template-columns:minmax(88px,1.55fr) var(--cols);
+  font-size:clamp(15px,2.1svh,18px); font-variant-numeric:tabular-nums;
+  line-height:1; border-bottom:1px solid #b5c3c6;
+}
+.jamb .j-row > * {
+  min-width:0; min-height:clamp(26px,calc((100svh - 208px)/17),39px);
+  display:flex; align-items:center; justify-content:center;
+  border:0; border-left:1px solid #b5c3c6; padding:0;
+}
+.jamb .j-row > span { border:0; justify-content:start; padding-left:5px; font-weight:600; }
+.jamb .j-row button {
+  font:700 1em/1 var(--font-body); background:#dcefe4; color:#00533e;
+  border-radius:0; box-shadow:none; outline-offset:-3px;
+}
+.jamb .j-row button:hover:not(:disabled) { background:#086347; color:white; }
+#board.jamb .j-row .aim { background:var(--color-accent);color:white;outline:2px solid white;outline-offset:-3px; }
+.jamb .j-row .marked { background:#ffdf91; }
+.jamb .j-row small { font-size:.84em; color:#006047; }
+.jamb .j-sub { background:#e9e9df; font-size:14px; }
+.jamb .j-sub > * { min-height:22px; }
+.jamb .j-head, .jamb .j-foot { position:sticky; z-index:1; background:#fffaf0; color:var(--color-accent); }
+.jamb .j-head { top:0; border-bottom:2px solid; }
+.jamb .j-head button { background:transparent; color:inherit; font-size:18px; }
+.jamb .j-head button[aria-pressed=true] { background:#f1e4cc; font-size:15px; }
+.jamb .j-foot { bottom:0; border-top:2px solid #454238; }
+.jamb .j-head > *, .jamb .j-foot > * { min-height:33px; }
+.yatzyPage:has(.jamb) .finishDice { --size:min(11vw,60px); gap:5px; }
+@media (max-width:760px) and (orientation:portrait), (max-width:620px) {
+  #board.jamb { grid-template-columns:100%; gap:4px; max-width:490px; }
+  #board.jamb .cup { gap:5px; }
+  #board.jamb .toss { --size:min(12vw,56px); --drop:6px; padding:0 0 9px; }
+  #board.jamb .tray { display:none; }
+  #board.jamb .die[aria-pressed=true] { outline-offset:1px; }
+  #board.jamb .pad { max-height:min(var(--room,100svh),max(230px,100svh - 306px)); padding:0 3px; }
+  #board.jamb .throw { display:flex; margin:0 2px; gap:5px; }
+  #board.jamb #msg { font:600 14px/1.1 var(--font-body); min-height:0; flex:1; }
+  #board.jamb #roll { min-height:40px; min-width:37%; font-size:16px; padding:3px 6px; }
+  .jamb .j-score { gap:0 7px; font-size:14px; }
+  .jamb .j-score button { min-height:26px; }
+  .jamb .j-row { font-size:15px; grid-template-columns:76px var(--cols); }
+  .jamb .j-row > * { min-height:clamp(26px,calc((100svh - 388px)/13),38px); }
+  .jamb .j-head > * { min-height:32px; }
+  .jamb .j-head button[aria-pressed=true] { font-size:13px; }
+  .jamb .j-foot > * { min-height:24px; }
+  .jamb .j-sub > * { min-height:18px; font-size:12px; }
+  .jamb .j-row > span { padding:0 2px; }
+}
+@media (orientation:landscape) and (max-height:540px) and (min-width:621px) {
+  #board.jamb { grid-template-columns:45% 53%; gap:2%; }
+  #board.jamb .toss { --size:min(5.8vw,48px); --drop:6px; padding-bottom:10px; }
+  #board.jamb .tray { display:none; }
+  #board.jamb .cup { gap:8px; }
+  #board.jamb .pad { max-height:var(--room,calc(100svh - 88px)); }
+  #board.jamb .j-row { font-size:14px; }
+}
+
+.jamb .above .j-head > span::after, .jamb .below .j-foot > span::after {
+  margin-left:auto; padding-right:4px; font-size:12px;
+}
+.jamb .above .j-head > span::after { content:"▲"; }
+.jamb .below .j-foot > span::after { content:"▼"; }

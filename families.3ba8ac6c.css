@@ -1,0 +1,96 @@
+ 
+.kin-card {
+  --ink: #913827;
+  position: relative; flex: none; display: flex; flex-direction: column; align-items: center;
+  justify-content: space-evenly; box-sizing: border-box; width: var(--cw); height: calc(var(--cw)*1.48);
+  color: #281e17; background: #fff9eb; box-shadow: 0 1px 3px #14231999, inset 0 0 0 1px #45201155;
+  border-radius: calc(var(--cw)*.065); font: 700 calc(var(--cw)*.145)/1.08 var(--font-display, Cas, serif);
+  text-align: center; white-space: nowrap; letter-spacing: normal;
+}
+.kin-1 { --ink: #22563c; }
+.kin-2 { --ink: #2a4d76; }
+.kin-3 { --ink: #7d510c; }
+.kin-4 { --ink: #7b2c47; }
+.kin-5 { --ink: #164557; }
+.kin-6 { --ink: #47401c; }
+.kin-7 { --ink: #53355e; }
+.kin-title { font-size:.91em; color: var(--ink); }
+.kin-card img { width: 94%; height: 63.5%; max-width: none; object-fit: contain; mix-blend-mode: multiply; }
+.kin-four img { height: 45%; width: 88%; }
+.kin-four .kin-title { font-size: .79em; }
+.kin-list { counter-reset:item; display: grid; width: 87%; font: 600 .93em/1.09 var(--font-body, sans-serif); text-align: left; }
+.kin-list > span::before { content: counter(item,lower-alpha) ' '; color: var(--ink); }
+.kin-list > span { counter-increment: item; padding-left: 5%; }
+.kin-current { color: var(--ink); font-weight: 800; background: #f0dfb8; }
+#board.duel.families {
+  width: 100%; height: clamp(415px,calc(100svh - 280px),745px); display:flex; flex-direction:column;
+  justify-content:space-evenly; gap:12px; color:var(--color-paper); text-align:center;
+}
+.families > * { flex:none; }
+.families button { min-width:0; min-height:0; padding:0; color:inherit; border:0; background:none; box-shadow:none; border-radius:5px; }
+.families button:disabled { opacity:1; cursor:default; }
+.kin-seats, .kin-books, .kin-final { display:flex; justify-content:center; gap:10px; align-items:center; }
+.kin-seats button, .kin-stock, .kin-count { display:flex; align-items:center; justify-content:center; gap:6px; }
+.kin-seats > button { border-radius:var(--radius); padding:4px 12px; min-height:44px; font-size:17px; }
+.kin-seats > button:not(:disabled) { background:var(--color-paper); color:var(--color-ink); }
+.kin-seats > button[aria-pressed=true] { background:var(--color-red); color:white; }
+.kin-seats button > span:first-child,.kin-books button > span:last-child { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.kin-count .back, .kin-stock .back { position:static; flex:none; width:19px; height:28px; border:1px solid white; box-shadow:1px 1px 1px #2115; border-radius:2px; }
+.kin-stock { font-weight:700; }
+.kin-log { font-size:clamp(15px,2vw,19px); line-height:1.23; }
+.kin-log strong { color:#ffe1a0; }
+.kin-say { font:700 clamp(17px,2.4vw,25px)/1.2 var(--font-display); }
+.kin-hand, .kin-choices { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; align-self:center; }
+.kin-hand button,.kin-choices button { flex:none; width:var(--cw); height:calc(var(--cw)*1.48); }
+.kin-hand .drawn .kin-card { background: #ffe899; }  
+ 
+.small .kin-four .kin-title > span, .small .kin-list > span:not(.kin-current) { display: none; }
+.small .kin-four .kin-title { font-size: 1.3em; }
+.small .kin-four img { height: 57%; }
+.small .kin-list { width: 96%; text-align: center; }
+.small .kin-current { padding: 0; font-size: 1.22em; background: none; }
+.small .kin-current::before { content: none; }
+.small .kin-role { font-size: 1.14em; }
+.small .kin-title { font-size: 1.02em; }
+.kin-hand button[aria-pressed=true], .kin-choices button.kin-hint { outline:3px solid #ffd66c; outline-offset:1px; }
+.kin-choices button { position:relative; }
+.families button:focus-visible { outline:3px solid white; outline-offset:2px; }
+@media (hover:hover) {
+  .families button:enabled:hover { box-shadow:0 0 0 2px #ffd66c; }
+}
+.kin-fan { display:flex; justify-content:center; --cw:32px; }
+.kin-fan > .kin-card:not(:last-child) { margin-right:calc(var(--cw)*-.74); }
+.kin-books > button { display:grid; gap:3px; justify-items:center; font-size:14px; }
+.kin-books > button > span:last-child { max-width:min(10vw,110px); }
+.kin-final { --cw:clamp(38px,13vw,80px); gap:4px; }
+.kin-final .kin-card, #end .kin-fan .kin-card { display:flex; }
+.families ~ #scoreline { gap:3px 14px; }
+@media(max-width:760px) {
+  #board.duel.families { height:clamp(354px,calc(100svh - 234px),630px); gap:8px; }
+  .kin-hand, .kin-choices { gap:5px; }
+  .kin-seats,.kin-books { gap:5px; }
+  .kin-seats > button { min-height:40px; padding:3px 7px; font-size:14px; gap:4px; }
+  [data-seats="5"] .kin-seats > button { display:grid; justify-items:center; flex:1; padding:4px 1px; gap:2px; font-size:13px; }
+  [data-seats="5"] .kin-seats button > span:first-child { max-width:100%; min-width:0; }
+  .kin-count, .kin-stock { font-size:14px; gap:3px; }
+  .kin-count .back,.kin-stock .back { width:14px; height:21px; }
+  .kin-books .kin-fan { --cw:min(5.4vw,26px); }
+  .kin-books button { grid-template-columns:minmax(0,1fr); }
+  .kin-books > button { font-size:11px; }
+  .families ~ #scoreline { gap:2px 8px; font-size:14px; }
+}
+@media (orientation:landscape) and (max-height:505px) {
+  #board.duel.families { height:max(223px,calc(100svh - 150px)); gap:5px; }
+  .kin-hand, .kin-choices { gap:5px; }
+  .kin-books .kin-fan { --cw:19px; }
+  .kin-log { font-size:14px; line-height:1.1; }
+  .kin-log br { display:none; }
+  .kin-log strong { margin-left:6px; }
+  .kin-seats > button { min-height:36px; font-size:14px; }
+  .kin-say { font-size:16px; }
+}
+
+.plate.kin-example { --cw:60px; display:flex; justify-content:center; gap:4px; flex-wrap:wrap; }
+.opening .kin-example { --cw:49px; max-width:210px; }
+.opening .kin-example:lang(fr) { max-width:160px; }
+.kin-example .kin-card img { max-width:94%; }

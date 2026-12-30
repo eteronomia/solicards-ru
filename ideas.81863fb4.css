@@ -1,0 +1,83 @@
+.chance #arena.ideas, .chance:is(.expanded,:fullscreen) #arena.ideas {
+  width:100%; height:auto; grid-column:1/-1; max-width:860px;
+  padding-block:clamp(4px,1.8svh,24px); font-size:18px;
+}
+#idea-pick,#idea-play {
+  display:grid; justify-items:center; align-items:center;
+  gap:clamp(12px,2.2svh,24px); grid-template-columns:minmax(0,1fr);
+}
+.idea-row,.idea-modes { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:center }
+.ideas :is(button,select) { min-height:44px; font-size:17px; padding:7px 17px; --edge:10px }
+.ideas select { height:44px; color:var(--color-ink); background-color:var(--color-paper); padding-inline:12px 30px }
+.ideas #go,.ideas .idea-primary { background:var(--color-red); border-color:#f8bc95; color:white; margin:0; padding:10px 24px; font-size:19px }
+.ideas #go:hover:enabled,.ideas .idea-primary:hover:enabled { background:#9e231a }
+.ideas .idea-line,.ideas .idea-link { background:transparent; color:inherit; border:1px solid #e8d7aa }
+.ideas .idea-link { border-color:transparent; text-decoration:underline; text-underline-offset:4px }
+.ideas :is(.idea-line,.idea-link):hover:enabled { background:#ffffff17 }
+#idea-face {
+  display:flex; justify-content:center; align-items:center; gap:24px;
+  width:100%; height:clamp(186px,29svh,325px);
+}
+#idea-name,#idea-word {
+  display:block; font:700 clamp(46px,min(7.5vw,10svh),88px)/1.13 var(--font-display);
+  letter-spacing:-.025em; text-wrap:balance; overflow-wrap:anywhere; color:#fff5da;
+}
+#idea-image { width:clamp(134px,23svh,230px); aspect-ratio:1; object-fit:contain; filter:invert(1) sepia(.24); mix-blend-mode:screen }
+#idea-name[data-size=long] { font-size:clamp(32px,min(5.5vw,7.8svh),68px) }
+#idea-name[data-size=scene] { font-size:clamp(29px,min(4.5vw,6.8svh),52px) }
+.idea-games { margin-top:clamp(6px,2svh,24px); padding-top:16px; border-top:1px solid #ead8aa80; color:#f8e6bc }
+.idea-modes { margin-top:12px }
+#idea-play { min-height:clamp(300px,50svh,550px); align-content:center }
+#idea-main { width:100%; display:grid; justify-items:center; gap:10px }
+#idea-main > :empty,#idea-footer:empty,.ideas[data-phase=pad] #idea-main { display:none }
+#idea-title,#idea-tip { max-width:36ch; text-wrap:balance; line-height:1.35 }
+#idea-title { color:#ffe4a3 }
+#idea-word { font-size:clamp(28px,min(5vw,7svh),54px) }
+#idea-clock,#idea-score { font-variant-numeric:tabular-nums; white-space:pre-wrap }
+#idea-clock { font-size:27px; font-weight:700; color:#ffe4a3 }
+#idea-paper { width:min(100%,65svh,636px) }
+#idea-pad { width:100%; height:auto; display:block; background:#fffaf0; touch-action:none; cursor:crosshair; margin-bottom:8px }
+#idea-controls button { flex:auto }
+#idea-play:has(#idea-paper:not([hidden])) { gap:8px }
+#idea-play:has(#idea-paper:not([hidden])) #idea-word { font-size:clamp(24px,4svh,38px) }
+@media(max-width:760px){
+  .chance #arena.ideas { font-size:16px; padding-block:6px }
+  .ideas :is(button,select) { font-size:16px; padding:6px 12px; min-height:42px }
+  .ideas select { height:42px; padding-inline:10px 27px }
+  .ideas #go,.ideas .idea-primary { padding:8px 14px; font-size:17px }
+  .idea-row,.idea-modes { gap:8px }
+  .idea-games { padding-top:12px; margin-top:4px; width:min(100%,400px) }
+  .idea-modes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:9px }
+  #idea-face { flex-direction:column; gap:8px; height:clamp(142px,25svh,207px) }
+  #idea-image { width:clamp(78px,15svh,130px) }
+  #idea-name { font-size:clamp(32px,10vw,50px) }
+  #idea-image[hidden]+#idea-name { font-size:clamp(37px,12vw,62px) }
+  #idea-image[hidden]+#idea-name[data-size=long] { font-size:clamp(30px,8.7vw,46px) }
+  #idea-image[hidden]+#idea-name[data-size=scene] { font-size:clamp(25px,7.7vw,35px) }
+  #idea-play { gap:12px }
+  #idea-controls { gap:6px }
+  #idea-controls button { padding-inline:10px }
+  #idea-score { font-size:15px }
+  #idea-paper { width:min(100%,51svh) }
+}
+@media (orientation:landscape) and (max-height:500px) and (min-width:500px){
+  .chance #arena.ideas { font-size:15px; padding:0 }
+  #idea-pick,#idea-play { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 20px; min-height:0 }
+  #idea-pick { grid-template-rows:auto minmax(94px,1fr) auto }
+  .ideas :is(button,select),.ideas #go,.ideas .idea-primary { min-height:39px; padding:5px 10px; font-size:16px }
+  .ideas select { height:39px; padding-right:26px }
+  #idea-face { flex-direction:row; height:auto; gap:8px; grid-column:1 }
+  #idea-image { width:min(25svh,94px) }
+  #idea-name,#idea-image[hidden]+#idea-name { font-size:34px }
+  #idea-face #idea-name[data-size] { font-size:24px }
+  .idea-games { grid-column:2; grid-row:1/4; margin:0; padding:0; border:0 }
+  .idea-modes { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+  #idea-score,#idea-main { grid-column:1 }
+  #idea-clock { grid-column:1; font-size:21px }
+  #idea-controls { grid-column:2; grid-row:1/3 }
+  #idea-footer { grid-column:2; grid-row:3 }
+  #idea-play:has(#idea-paper:not([hidden])) > :not(#idea-paper) { grid-column:2; grid-row:auto }
+  #idea-paper { grid-column:1; grid-row:1/7; width:min(100%,68svh) }
+  #idea-word { font-size:25px }
+  #idea-main { gap:5px }
+}

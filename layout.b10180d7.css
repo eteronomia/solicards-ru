@@ -1,0 +1,79 @@
+#board:is(.cardgolf,.garbage) {
+  color:var(--color-chalk);
+  --ch:calc(var(--cw) * 1.454);
+  display:grid;
+  justify-items:center;
+  align-items:center;
+  gap:10px;
+  min-height:0;
+}
+:is(.cardgolf,.garbage) section { min-width:0; max-width:100%; text-align:center; }
+:is(.cardgolf,.garbage) section strong {
+  display:block;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  line-height:24px;
+  font-size:16px;
+  margin-bottom:4px;
+}
+:is(.cardgolf,.garbage) .playing strong { color:#ffe4a0; }
+.layoutGrid { display:grid; grid-template-columns:repeat(var(--colsCount),var(--cw)); gap:5px; justify-content:center; }
+#centerCards { display:grid; grid-template-columns:repeat(3,var(--cw)); gap:34px; justify-content:center; }
+#centerCards .layoutCard:last-child { grid-column:3; }
+#board .layoutCard {
+  display:block;
+  position:relative;
+  width:var(--cw);
+  height:var(--ch);
+  padding:0;
+  border:none;
+  color:inherit;
+  background:none;
+  box-shadow:none;
+  border-radius:calc(var(--cw)*.065);
+  min-width:0;
+  min-height:0;
+  opacity:1;
+  touch-action:manipulation;
+}
+#board .layoutCard .card { pointer-events:none; cursor:inherit; }
+#board .layoutCard:enabled { cursor:pointer; }
+#board .layoutCard:enabled:is(:hover,:focus-visible), #centerCards .layoutCard:enabled, .layoutCard.suggest {
+  outline:3px solid var(--color-brass);
+  outline-offset:1px;
+}
+.layoutCard small { position:absolute; top:calc(100% + 3px); left:50%; translate:-50%; font:600 14px/17px var(--font-body); white-space:nowrap; max-width:calc(var(--cw) + 30px); overflow:hidden; text-overflow:ellipsis; }
+#centerCards { margin:4px 0 21px; }
+#board.numbered .layoutGrid { row-gap:22px; padding-bottom:18px; }
+#board.numbered .layoutCard:enabled small { color:#ffe4a0; }
+#board.numbered .layoutGrid .layoutCard:enabled { outline:2px solid var(--color-brass); outline-offset:0; }
+ 
+#board .layoutCard.suggest, #board.numbered .layoutGrid .layoutCard.suggest:enabled { outline:4px solid white; outline-offset:1px; z-index:1; }
+:is(.cardgolf,.garbage) #actions { display:flex; gap:12px; align-items:center; justify-content:center; min-height:32px; }
+:is(.cardgolf,.garbage) #message { margin:0; font-size:16px; text-align:center; }
+#board.across { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:6px; }
+#board:is(.cardgolf,.garbage).across { min-height:clamp(240px,calc(100svh - 228px),650px); }
+#board.across #centerCards { align-self:center; }
+#board.across #actions { grid-column:1/-1; }
+#board.across #centerCards { grid-template-columns:repeat(2,var(--cw)); grid-template-rows:repeat(2,var(--ch)); gap:28px 20px; }
+#board.across #centerCards .layoutCard:last-child { grid-column:2; }
+#board.across #centerCards [data-move=held] { grid-area:2/1/3/3; justify-self:center; }
+#board.across #centerCards small { max-width:calc(var(--cw) + 18px); }
+#board.across #actions { font:600 19px/1.2 var(--font-display); }
+#board.across #message { font-size:inherit; }
+#board.across .layoutGrid { gap:8px; }
+#board.across.numbered .layoutGrid { row-gap:24px; }
+#board.across section strong { font-size:18px; margin-bottom:10px; }
+#board .layoutCard:disabled { cursor:default; }
+#board .layoutCard.justPlaced .card { animation:placeCard .27s ease-out; }
+@keyframes placeCard { from { transform:rotateY(64deg); } }
+@media (prefers-reduced-motion:reduce) { #board .layoutCard.justPlaced .card { animation:none; } }
+@media (max-width:760px), (max-height:500px) {
+  #board:is(.cardgolf,.garbage) { gap:5px; }
+  #board.nines:not(.across) section strong { line-height:20px; margin-bottom:2px; }
+  #board.nines:not(.across) #actions { min-height:24px; }
+  #board.across section strong { margin-bottom:4px; font-size:16px; }
+  #board.across #centerCards small { font-size:12px; }
+  #board.across #message { font-size:16px; }
+}

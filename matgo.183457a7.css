@@ -1,0 +1,104 @@
+.leaflet .plate { --hana:url(/img/decks/hwatu-s.webp); }
+.mg-card {
+  --red-back: #db261d;
+  --edge: #9c1814;
+  --shadow: rgb(0 0 0 / .46);
+  display:inline-block;
+  flex:none;
+  width:var(--width,44px);
+  aspect-ratio:1/1.63;
+  vertical-align:middle;
+  background:var(--red-back) url(/img/decks/hwatu.webp) var(--mx) var(--my) / 1200% 400% no-repeat;
+  border-radius:5% / 3%;
+  box-shadow:0 2px 3px var(--shadow);
+}
+@media (max-width:900px) { .mg-card { background-image:url(/img/decks/hwatu-s.webp); } }
+.mg-card.mg-bonus { background-image:url(/img/decks/hwatu-bonus.webp); background-size:200% 100%; }
+.mg-card.mg-back { background:var(--red-back); box-shadow:inset 0 0 0 1px var(--edge),0 1px 2px var(--shadow); }
+#board.matgo {
+  --rule:rgb(255 246 204 / .25);
+  --glow:#ffe16d;
+  --mark:#ffed9f;
+  display:grid;
+  grid-template-rows:auto auto minmax(0,1fr) auto auto auto;
+  grid-template-columns:minmax(0,1fr);
+  color:var(--color-paper);
+  text-align:center;
+  font:500 clamp(14px,1.55vw,18px)/1.2 var(--font-body);
+  word-break:keep-all;
+}
+.matgo :is(.mg-hand,.mg-rival,.mg-action,.mg-field,.mg-stock,.mg-laid,.mg-stack,.mg-fan) {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.matgo button { touch-action:manipulation; }
+#board.matgo :is(.mg-play,.mg-groups) {
+  background:transparent;
+  padding:0;
+  border:0;
+  box-shadow:none;
+  min-height:0;
+  min-width:0;
+  color:inherit;
+  font:inherit;
+  border-radius:3px;
+  line-height:1;
+}
+.matgo .mg-rival { --width:var(--rival); min-height:calc(var(--width)*1.63); gap:3px; margin-bottom:3px; }
+#board.matgo .mg-groups {
+  display:grid;
+  grid-template-columns:1.15fr .85fr 1fr 1fr 1.45fr;
+  align-items:center;
+  padding-block:4px;
+  border-block:1px solid var(--rule);
+  border-radius:0;
+  font-size:clamp(13px,1.5vw,16px);
+}
+.matgo .mg-seat { display:grid; gap:4px; min-width:0; }
+.matgo .mg-seat strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.matgo .mg-seat b { color:var(--mark); font-size:1.12em; }
+.matgo .mg-group { min-width:0; display:grid; gap:3px; }
+.matgo .mg-fan { --width:var(--mini); min-height:calc(var(--width)*1.63); }
+.matgo .mg-fan i+i { margin-left:clamp(calc(var(--width)*-.88),calc((100% - var(--width) - 6px)/var(--steps) - var(--width)),3px); }
+.matgo .mg-field { --width:var(--face); gap:var(--gap); min-height:0; }
+.matgo .mg-stock { flex-direction:column; gap:6px; font-size:.88em; flex:none; }
+.matgo .mg-stock .mg-back { box-shadow:0 2px var(--edge),0 3px var(--red-back),0 5px var(--edge),0 6px 4px var(--shadow); }
+.matgo .mg-spread { display:grid; grid-template-columns:repeat(var(--across),var(--face)); gap:var(--gap); align-items:center; }
+.matgo :is(.mg-laid,.mg-stack) { justify-content:flex-start; }
+.matgo .mg-stack i+i { margin-left:calc(-1 * var(--width) + 3px); translate:0 -2px; }
+.matgo .mg-laid { --width:var(--face); }
+.matgo .mg-laid i+i { margin-left:calc(-1 * var(--width) + 5px); }
+.matgo .mg-laid i:last-child { outline:2px solid var(--mark); }
+.matgo .mg-action { min-height:clamp(45px,7vh,62px); gap:10px; --width:26px; }
+.matgo .mg-action button { min-height:40px; padding:4px 14px; font:700 16px/1.1 var(--font-body); }
+.matgo .mg-action .mg-main { background:var(--color-accent); color:var(--color-paper); }
+.matgo .mg-hand { --width:var(--hand); gap:6px; min-height:calc(var(--width)*1.63 + 6px); padding-top:5px; }
+.matgo .mg-hand .mg-ready { translate:0 -6px; }
+.matgo .mg-play { display:block; }
+.matgo .mg-hand :is(.drawn.mg-card,.drawn .mg-card) { background-color:#ffe899; background-blend-mode:multiply; }
+.matgo .mg-lit { outline:3px solid var(--glow); outline-offset:1px; }
+.matgo .mg-play:focus-visible { outline:3px solid var(--color-focus); outline-offset:2px; }
+@media (hover:hover) { .matgo .mg-play:hover { translate:0 -5px; } }
+.matgo ~ #scoreline { margin-top:7px; font:500 15px/1.2 var(--font-body); }
+.mg-detail > div { display:flex; flex-wrap:wrap; gap:4px; }
+.mg-detail > header { display:flex; justify-content:space-between; align-items:center; }
+.mg-detail > p { margin:12px 0 5px; }
+.matgo ~ #handReview .mg-card { --width:clamp(30px,8vw,48px); }
+@media (max-width:600px) {
+  #board.matgo .mg-groups { padding-block:3px; }
+  .matgo .mg-hand { display:grid; grid-template-columns:repeat(5,var(--width)); grid-template-rows:repeat(2,calc(var(--width)*1.63)); row-gap:9px; }
+  .matgo .mg-action { gap:7px; }
+  .matgo .mg-stock { min-width:46px; }
+  .matgo .mg-action button { padding:4px 11px; }
+  .matgo .mg-hand .mg-ready { translate:0 -4px; }
+}
+@media (orientation:landscape) and (max-height:500px) {
+  #board.matgo { grid-template-rows:auto minmax(0,1fr) auto auto auto; }
+  .matgo .mg-rival { position:absolute; top:0; left:0; width:15%; gap:0; }
+  .matgo .mg-rival i+i { margin-left:-3px; }
+  .matgo .mg-groups:nth-child(2) .mg-seat { padding-top:21px; display:flex; justify-content:center; }
+  .matgo .mg-action { min-height:39px; --width:21px; }
+  .matgo .mg-action button { min-height:36px; }
+  #board.matgo .mg-groups { padding-block:2px; }
+}

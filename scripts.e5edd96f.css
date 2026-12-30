@@ -1,0 +1,48 @@
+ 
+@font-face { font-family: "Atkinson Next"; font-weight: 200 800; font-display: swap; src: url(/fonts/atkinson-more.woff2) format("woff2"); unicode-range: U+018F, U+0259, U+02BB-02BC; }
+@font-face { font-family: "Libre Caslon Text"; font-weight: 700; font-display: swap; src: url(/fonts/caslon-more.woff2) format("woff2"); unicode-range: U+02BB-02BC; }
+ 
+:root:lang(kk) { --font-body: system-ui, sans-serif; --font-display: "Libre Caslon Text", Georgia, serif; }
+html:lang(kk) :is(.bar, .text, footer, #won, dialog) { --font-display: Georgia, serif; }
+:root:lang(ka) { --font-body: system-ui, sans-serif; --font-display: var(--font-body); }
+@font-face { font-family:"Noto Sans Telugu"; font-weight:100 900; font-display:swap; src:url(/fonts/noto-sans-telugu-telugu-wght-normal.woff2) format("woff2"); unicode-range:U+0C00-0C7F; }
+:root:lang(te) { --font-body:"Noto Sans Telugu","Kohinoor Telugu","Nirmala UI",sans-serif; --font-display:"Libre Caslon Text","Noto Sans Telugu",serif; }
+:root:lang(ne) { --font-body:"Kohinoor Devanagari","Nirmala UI","Noto Sans Devanagari",sans-serif; --font-display:"Libre Caslon Text","Kohinoor Devanagari","Nirmala UI",sans-serif; }
+ 
+:root:is(:lang(ta),:lang(mr),:lang(ml),:lang(kn),:lang(gu),:lang(pa)) { --font-body:system-ui,sans-serif; --font-display:"Libre Caslon Text",var(--font-body); }
+:root:lang(ur) { --font-body:Tahoma,Arial,"Geeza Pro","Noto Sans Arabic",sans-serif; --font-display:"Libre Caslon Text",Tahoma,Arial,"Geeza Pro",serif; }
+:root:lang(bn) { --font-body: "Kohinoor Bangla", "Nirmala UI", "Noto Sans Bengali", sans-serif; --font-display: var(--font-body); }
+:root:lang(fa) { --font-body: Tahoma, Arial, "Geeza Pro", "Noto Sans Arabic", sans-serif; --font-display: var(--font-body); }
+html:is(:lang(bn),:lang(ka),:lang(fa),:lang(ur),:lang(ne),:lang(te),:lang(ta),:lang(mr),:lang(ml),:lang(kn),:lang(gu),:lang(pa)) :is(h1,h2,h3,p,li):not(:where(.bar h1)) { line-height:1.55; }
+ 
+.bar:where(:lang(bn),:lang(ka),:lang(fa),:lang(ur),:lang(ne),:lang(te),:lang(ta),:lang(mr),:lang(ml),:lang(kn),:lang(gu),:lang(pa)) h1 { line-height:1.4; }
+ 
+ 
+:root:lang(ta) { --letter:.78 }
+:root:is(:lang(ml),:lang(kn)) { --letter:.75 }
+:root:lang(mr) { --letter:.88 }
+.hangman:is(:lang(ta),:lang(ml),:lang(kn)) { --letter:.62 }
+ 
+@media (max-width:440px) {
+  .sudoku:is(:lang(ta),:lang(ml),:lang(kn)) .sdk-tools :is(#notes,#hint) { flex-direction:column; font-size:13px; }
+  .r-actions:is(:lang(ta),:lang(ml)) button { overflow-wrap:break-word; }
+}
+@media (max-width:380px) {
+  .type:is(:lang(ta),:lang(ml)) { gap:6px; font-size:14px; }
+}
+@media (max-width:760px) {
+  .g2048:lang(ka) .bar h1 { line-height:1.3; }
+}
+ 
+:where(:lang(bn)) .text li::before { content:counter(step,bengali); }
+:where(:lang(fa)) .text li::before { content:counter(step,persian); }
+:where(:lang(bn)) .leaflet .plates.some :is(li,li:has(.plate))::before { content:counter(step,bengali); }
+:where(:lang(fa)) .leaflet .plates.some :is(li,li:has(.plate))::before { content:counter(step,persian); }
+html:is(:lang(kk),:lang(ka),:lang(bn),:lang(fa)) :is(.brand, .face b) { font-family:"Libre Caslon Text",Georgia,serif; }
+ 
+:is(:lang(fa),:lang(ur)).ludo :is(.seats, .turn), :is(:lang(fa),:lang(ur)).checkers :is(.players, .message) { direction:rtl; }
+:is(:lang(fa),:lang(ur)).ludo .turn small svg { margin:0 0 0 5px; }
+ 
+html:lang(fa) .info .chooser label { grid-template-columns:4em minmax(0,1fr); }
+:lang(fa) .sdk-tools #undo svg { scale:-1 1; }
+:lang(fa) .sdk-tools #redo svg { scale:none; }

@@ -1,0 +1,37 @@
+#end .reviewCards .tarneebWinner .mini { outline:2px solid var(--color-brass); outline-offset:2px; }
+#board.tarneeb .card.closing .face { outline:3px solid var(--color-brass); }
+#board.tarneeb .tag { text-align:center; font-size:clamp(14px,1.5vw,17px); line-height:1.35; }
+#board.tarneeb .tag strong { display:block; min-height:1.35em; }
+#board.tarneeb .tag:first-of-type strong { display:inline; margin-inline-start:8px; min-height:0; }
+#board.tarneeb .tag.declarer strong { color:var(--color-brass); }
+#board.tarneeb .contract, #board.tarneeb .say {
+  right:auto; left:50%; translate:-50% -50%; transform:none; padding:0;
+  top:var(--callY,70%); z-index:620; text-align:center;
+  font:700 clamp(15px,1.6vw,19px)/1.3 var(--font-body);
+}
+#board.tarneeb .say { top:var(--auctionY,50%); }
+html[dir="rtl"] #board.tarneeb .say { direction:rtl; }
+#board.tarneeb .auction {
+  position:absolute; top:var(--auctionY,50%); left:50%; translate:-50% -50%;
+  z-index:700; display:grid; gap:8px; width:min(86%,390px);
+}
+.tarneeb .auction p { margin:0; min-height:1.4em; text-align:center; font-weight:700; font-size:18px; color:var(--color-paper); }
+.tarneeb .auction div { display:flex; gap:4px; justify-content:center; }
+.tarneeb .auction button { min-width:0; flex:1; padding:0 3px; font-size:19px; }
+.tarneeb .auction button[data-suit] { font-size:24px; }
+.tarneeb .auction button:is([data-suit="1"],[data-suit="3"]) { color:var(--color-accent); }
+.tarneeb .auction button[data-suit="4"], .tarneeb .auction button[data-bid] { flex:auto; font-size:16px; }
+.tarneeb .auction button:disabled { background:none; color:var(--color-paper); border-color:currentColor; opacity:.5; }
+#board.tarneeb .auction button[aria-pressed="true"] { background:var(--color-brass); border-color:var(--color-brass); box-shadow:inset 0 0 0 2px var(--color-ink); translate:0 -2px; }
+#board.tarneeb .commitBid { background:var(--color-accent); border-color:var(--color-accent); color:var(--color-paper); }
+#board.tarneeb .commitBid:hover { background:var(--color-accent-2); }
+.tarneeb .auction :is(.hint,:focus-visible) { outline:3px solid var(--color-paper); outline-offset:2px; }
+#board.tarneeb.lowAuction .auction { width:min(84%,650px); grid-template-columns:1fr 1fr; }
+.tarneeb.lowAuction .auction :is(p,div:last-child) { grid-column:1/-1; }
+.tarneeb.lowAuction .auction div:last-child { width:52%; margin:auto; }
+.tarneeb ~ .score { font-size:clamp(13px,1.6vw,16px); margin-top:6px; gap:4px 16px; }
+@media (max-width:760px), (max-height:640px) {
+  #board.tarneeb .auction { gap:5px; }
+  .tarneeb .auction button { min-height:40px; }
+  .tarneeb .auction p { font-size:16px; }
+}

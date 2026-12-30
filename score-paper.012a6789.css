@@ -1,0 +1,34 @@
+.scorePaper { display:none; }
+.handfoot .redCount { white-space:nowrap; font-size:14px; color:#ffe4a0; }
+@media print {
+  body > :not(main), main > :not(.scorePaper) { display:none !important; }
+  .scorePaper { display:block; font-size:11pt; line-height:1.28; color:black; }
+  .scorePaper h2 { margin:0; font-size:18pt; }
+  .scorePaper li { margin:0 0 4pt; }
+  .scorePaper table { border-collapse:collapse; width:100%; table-layout:fixed; }
+  .scorePaper :is(th,td) { border:1px solid; height:8mm; }
+  .paperHalves { display:grid; grid-template-columns:1fr 1fr; gap:9mm; margin-top:5mm; }
+  .paperHalves :is(th,td) { height:7mm; }
+  .paperHalves .bids { margin-bottom:2mm; text-align:center; }
+}
+
+ 
+@media (min-width:761px) and (min-height:501px), (min-width:761px) and (pointer:fine) {
+  #board.handfoot[data-phase=end]:not(.low-table) #melds section > div {
+    --cw:44px;
+    --ch:56px;
+    --lip:17px;
+    --digit:16px;
+    align-items:flex-start;
+    align-content:start;
+    flex-wrap:wrap;
+    overflow:visible;
+    gap:24px 8px;  
+    padding:6px 3px;
+  }
+  #board.handfoot[data-phase=end]:not(.low-table) #melds button { min-width:var(--cw); }
+  #board.handfoot[data-phase=end]:not(.low-table) #melds .complete small { width:var(--cw); white-space:normal; font-size:12px; }
+}
+@media (max-width:760px) {
+  #board.handfoot #melds section:has(button:nth-child(6)) { grid-template-columns:auto auto minmax(0,1fr); column-gap:9px; }
+}

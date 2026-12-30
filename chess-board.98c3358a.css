@@ -1,0 +1,75 @@
+ 
+ 
+.ch-board.ch-board {
+  --light:#f5e7c7; --dark:#749581; --on-light:#53705f; --on-dark:#fdf3da; --lit:#ffda4299; --mark:#113d36a6; --take:#90271ac9;
+  position:relative; isolation:isolate; direction:ltr; container-type:inline-size;
+  display:grid; grid-template-columns:repeat(8,1fr); grid-template-rows:repeat(8,1fr); gap:0; aspect-ratio:1;
+  user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent;
+}
+.ch-board > button {
+  position:relative; display:block; padding:0; border:0; border-radius:0; min-width:0; min-height:0; transform:none; cursor:default;
+  color:var(--on-light); touch-action:pan-y;
+  background:linear-gradient(var(--tint,#0000),var(--tint,#0000)),var(--weave,none),var(--light);
+}
+.ch-board > .ch-dark { background:linear-gradient(var(--tint,#0000),var(--tint,#0000)),var(--dark-weave,none),var(--dark); color:var(--on-dark) }
+.ch-board > button:focus-visible { outline:3px solid #fff; outline-offset:-3px; box-shadow:inset 0 0 0 5px #20312c; z-index:4 }
+.ch-board > .ch-ready { cursor:grab; touch-action:none }
+.ch-board > .ch-last { --tint:var(--move-paper,#ffe899); box-shadow:inset 0 0 0 2px var(--move-edge,#302214) }
+.ch-board > .ch-picked { --tint:#eeb32fd9; box-shadow:inset 0 0 0 3px #f4bc32,inset 0 0 0 5px #50340f }
+.ch-board > .ch-ahead { --tint:#5f8fb3b8 }
+.ch-board > .ch-good { --tint:#6fae5bb8 }
+.ch-board > .ch-bad { --tint:#d1604dc4 }
+.ch-board > .ch-over { box-shadow:inset 0 0 0 4px #fffbe9e6 }
+.ch-board > .ch-mate { --tint:#ffcf56; box-shadow:inset 0 0 0 4px #90530c }
+ 
+.ch-board > .ch-check::before {
+  content:""; position:absolute; inset:0; background:radial-gradient(circle,#ff6a3d 12%,#e2412fd9 48%,#c62a2a59 78%,#c62a2a1f);
+  animation:ch-glow 1.5s ease-in-out infinite alternate;
+}
+@keyframes ch-glow { from { opacity:.62 } to { opacity:1 } }
+.ch-board > .ch-danger::before { content:""; position:absolute; inset:5%; border:3px dashed #b3301c; border-radius:50% }
+.ch-board > :is(.ch-dot,.ch-take) { cursor:pointer }
+.ch-board > :is(.ch-dot,.ch-take)::after {
+  content:""; position:absolute; inset:0; margin:auto; width:30%; aspect-ratio:1; border-radius:50%; background:var(--mark,#113d36a6);
+}
+.ch-board > .ch-take::after { width:90%; box-sizing:border-box; border:4px solid var(--take,#90271ac9); border-width:.8cqw; background:none; z-index:2 }
+.ch-board > button > svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:1; filter:drop-shadow(0 1px 1px #20191440) }
+.ch-board > button > .ch-gone { z-index:0 }
+.ch-board > .ch-moving { z-index:5 }
+.ch-board > .ch-lift { z-index:7 }
+.ch-board > button > .ch-drag { scale:1.12; filter:drop-shadow(0 5px 5px #2019146b); will-change:translate }
+.ch-board > button > .ch-touch { scale:1.5 }
+.ch-board > .ch-away > svg { opacity:.3 }
+ 
+.ch-board small { position:absolute; z-index:0; top:4%; left:6%; font:700 11px/1 var(--font-body); font-size:clamp(10px,2.7cqw,14px); pointer-events:none }
+.ch-board small.file { inset:auto 7% 3% auto }
+@supports not (width: 1cqw) { .ch-board small { font:700 11px/1 var(--font-body) } }
+.ch-arrow { position:absolute; inset:0; width:100%; height:100%; z-index:3; pointer-events:none }
+.ch-arrow path { fill:#b12814; stroke:#fff; stroke-width:3; opacity:.86 }
+.ch-arrow .ch-good { fill:#2f7a4c }
+.ch-arrow .ch-mine { fill:#d98a1d }
+.ch-arrow .ch-line { fill:none; stroke:#a13a12; stroke-width:9; stroke-dasharray:2 20; stroke-linecap:round; opacity:.8 }
+.ch-arrow .ch-ring { fill:none; stroke:#b12814; stroke-width:7; opacity:.86 }
+.ch-arrow .ch-ring.ch-good { stroke:#2f7a4c }
+.ch-arrow .ch-ring.ch-mine { stroke:#d98a1d }
+ 
+.ch-board > .ch-promo { position:absolute; inset:0; z-index:8; display:grid; gap:0; margin:0; grid-template-columns:repeat(8,1fr); grid-template-rows:repeat(8,1fr); background:#14281fa3 }
+.ch-promo > button { padding:0; border:0; border-radius:50%; min-width:0; min-height:0; background:radial-gradient(circle,#fff9e6 55%,#f0c55c); box-shadow:0 2px 6px #1009; transform:none; cursor:pointer }
+.ch-promo > button:is(:hover,:focus-visible) { background:radial-gradient(circle,#fff 45%,#eaa92b) }
+.ch-promo svg { display:block; width:100%; height:100%; pointer-events:none }
+.ch-fly { position:absolute; left:0; top:0; width:12.5%; aspect-ratio:1; z-index:9; pointer-events:none; scale:1.3; filter:drop-shadow(0 5px 5px #2019146b) }
+.ch-fly svg { width:100%; height:100% }
+ 
+.ch-board.ch-board[data-board=walnut] {
+  --light:#f3d9a9; --dark:#a5754e; --on-light:#80522f; --on-dark:#fff0d6;
+  --weave:repeating-linear-gradient(1deg,#b5803a1c 0 2px,#0000 2px 5px,#b5803a12 5px 9px,#0000 9px 16px);
+  --dark-weave:repeating-linear-gradient(-1deg,#4d27122b 0 2px,#0000 2px 6px,#4d27121a 6px 8px,#0000 8px 13px);
+}
+ 
+.ch-board.ch-board[data-board=book] {
+  --light:#fbf5e4; --dark:#f6eed9; --on-light:#4a4034; --on-dark:#3a3128; --lit:#f2c14e8c; --mark:#8c2a1cb8;
+  --dark-weave:repeating-linear-gradient(135deg,#5b4f41 0 1px,#0000 1px 4px);
+}
+.ch-board[data-board=book] .ch-dark small { padding:1px 2px; margin:-1px -2px; border-radius:2px; background:#f6eed9 }
+.ch-board[data-board=book] > button > svg { filter:drop-shadow(0 0 1px #fbf5e4) drop-shadow(0 0 1px #fbf5e4) }
+@media (prefers-reduced-motion:reduce) { .ch-board > .ch-check::before { animation:none } }
