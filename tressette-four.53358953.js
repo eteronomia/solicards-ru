@@ -1,0 +1,2499 @@
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+var Table = (() => {
+  let rand = Math.random;
+  const NAME = 'tressette-4', seats = [0,1,2,3], su = c => Math.floor(c/13), rk = c => c%13, next = p => (p+3)%4;
+  const RANK = [7,8,9,0,1,2,3,4,5,6], THIRDS = [3,1,1,0,0,0,0,1,1,1], ACE = 7;
+  const rank = c => RANK[c%13], value = c => THIRDS[c%13];
+  const cards = seats.flatMap(s => RANK.map((_,r) => s*13+r));
+  const shuffle = a => { for (let i=a.length-1; i>0; i--) { const j=Math.floor(rand()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+
+  function start(dealer, o = {}, handNo = 0, pack = shuffle(cards.slice())) {
+    const S = { g:NAME, o:{target:21, accusi:false, ...o}, dealer, handNo, size:10, phase:'play', hand:[[],[],[],[]], trick:[], last:[], tricks:0,
+      taken:[0,0,0,0], won:[[],[],[],[]], bids:[-1,-1,-1,-1], shown:[[],[],[],[]], acc:[0,0], declared:[], calls:[] };
+    let p = S.turn = S.lead = next(dealer);
+    for (let i=0; i<40; i+=5) { S.hand[p].push(...pack.slice(i,i+5)); p = next(p); }
+    return S;
+  }
+  function legal(S,p) {
+    const h = S.hand[p], same = S.trick.length ? h.filter(c => su(c) === su(S.trick[0][1])) : [];
+    return same.length ? same : h;
+  }
+  const best = S => S.trick.reduce((a,b) => su(b[1]) === su(a[1]) && rank(b[1]) > rank(a[1]) ? b : a);
+  const winner = S => best(S)[0];
+   
+  const sets = h => [...seats.map(s => [0,1,2].map(r => s*13+r)).filter(a => a.every(c => h.includes(c))),
+    ...[0,1,2].map(r => h.filter(c => rk(c) === r)).filter(a => a.length > 2)];
+   
+  function play(S,p,c) {
+    S.calls = S.o.accusi && !S.tricks ? sets(S.hand[p]).map(a => [p,a]) : [];
+    for (const [,a] of S.calls) S.acc[p%2] += a.length;
+    S.declared.push(...S.calls);
+    S.hand[p].splice(S.hand[p].indexOf(c),1);
+    const led = su(S.trick.length ? S.trick[0][1] : c);
+    if (su(c) !== led && !S.shown[p].includes(led)) S.shown[p].push(led);  
+    S.trick.push([p,c]);
+    if (S.trick.length < 4) { S.turn = next(p); return -1; }
+    const w = winner(S);
+    S.taken[w]++; S.won[w].push(...S.trick.map(x => x[1]));
+    S.last = S.trick; S.trick = []; S.turn = S.lead = w;
+    if (++S.tricks === S.size) S.phase = 'done';
+    return w;
+  }
+   
+  function score(S) {
+    const thirds = [0,0], tricks = [0,0], last = [0,0];
+    S.won.forEach((h,p) => { tricks[p%2] += h.length/4; for (const c of h) thirds[p%2] += value(c); });
+    if (S.phase === 'done') last[S.lead%2] = 1;
+    return { cards:thirds, tricks, last, acc:S.acc.slice(), pts:thirds.map((n,t) => Math.floor(n/3)+last[t]+S.acc[t]) };
+  }
+   
+  const over = (S,totals) => Math.max(totals[0],totals[1]) >= S.o.target && totals[0] !== totals[1];
+
+   
+   
+   
+   
+   
+  const mine = [0,0,0,0], many = [0,0,0,0];
+  function quick(h,p,led,top,w,n,pot,live) {
+    let high = -Infinity, pick = -1, follow = false;
+    mine.fill(0); many.fill(0);
+    for (const c of h) { const s = su(c); mine[s] |= 1 << rank(c); many[s]++; if (s === led) follow = true; }
+    const free = (s,r) => ((live ? live[s] : 1023) & ~mine[s]) >> r+1;  
+    const mate = w === (p^2), sure = n === 3 || n && !free(led,rank(top));
+    for (const c of h) {
+      const s = su(c), r = rank(c), v = value(c);
+      if (follow && s !== led) continue;
+      let x;
+      if (!n) x = !free(s,r) ? 20+2*v+many[s]-(r > ACE && many[s] < 3 ? 3 : 0) : -r*.5-3*v+many[s]*.4-(mine[s] >> ACE & 1 && many[s] < 4 ? 2 : 0);
+      else {
+        const takes = s === led && r > rank(top);
+        if (mate && sure) x = 3*v-(r > ACE ? 5 : 0)-r*.1-(takes ? 1 : 0);
+        else if (takes && !mate) {
+          const hold = n === 3 || !free(s,r) ? 1 : n === 2 ? .6 : .3;
+          x = hold*(2*pot+v+1.2)-(1-hold)*v*2-(r > ACE ? .9 : 0)-r*.04;
+        }
+        else x = -v*(mate ? 1.2 : 2)-(r > ACE ? 1 : 0)-r*.06-(s !== led ? many[s]*.05 : 0);
+      }
+      if (x > high) { high = x; pick = c; }
+    }
+    return pick;
+  }
+   
+  function roll(S,hands,p,c,before) {
+    const h = hands.map(a => a.slice()), live = before.slice();
+    let q = p, n = 0, led = -1, top = -1, w = -1, pot = 0, gain = 0;
+    const lay = (seat,x) => {
+      if (!n++) led = su(x);
+      if (n === 1 || su(x) === led && rank(x) > rank(top)) { top = x; w = seat; }
+      pot += value(x);
+    };
+    for (const [seat,x] of S.trick) lay(seat,x);
+    for (;;) {
+      h[q].splice(h[q].indexOf(c),1); live[su(c)] &= ~(1 << rank(c)); lay(q,c);
+      if (n < 4) q = next(q);
+      else {
+        if ((w^p)%2 === 0) gain += pot;
+        n = pot = 0; led = -1; q = w;
+        if (!h[q].length) return gain+((w^p)%2 === 0 ? 3 : 0);
+      }
+      c = quick(h[q],q,led,top,w,n,pot,live);
+    }
+  }
+   
+  function guesses(S,p) {
+    const gone = new Set([...S.hand[p],...S.won.flat(),...S.trick.map(x => x[1])]), others = seats.filter(q => q !== p);
+    const known = seats.map(q => q === p ? [] : [...new Set(S.declared.filter(d => d[0] === q).flatMap(d => d[1]))].filter(c => !gone.has(c)));
+    const fixed = new Set(known.flat());
+    const pool = cards.filter(c => !gone.has(c) && !fixed.has(c)).map(c => [c,others.filter(q => !S.shown[q].includes(su(c)))]);
+    return () => {
+      for (let k=0; ; k++) {
+        const hands = seats.map(q => q === p ? S.hand[p] : known[q].slice()), need = seats.map(q => S.hand[q].length-hands[q].length);
+         
+        const list = shuffle(pool.slice()).sort((a,b) => a[1].length-b[1].length), left = seats.map(q => list.filter(x => x[1].includes(q)).length);
+        for (const [c,able] of list) {
+          const from = k < 20 && able.length ? able : others;
+          let q = from.find(x => need[x] > 0 && left[x] <= need[x]);
+          if (q == null) { let r = rand()*from.reduce((m,x) => m+need[x],0); q = from.find(x => (r -= need[x]) < 0) ?? others.find(x => need[x] > 0); }
+          hands[q].push(c); need[q]--;
+          for (const x of able) left[x]--;
+        }
+        if (need.every(x => !x)) return hands;
+      }
+    };
+  }
+  function choose(S,p,level) {
+    const L = legal(S,p);
+    if (L.length === 1) return L[0];
+    const n = S.trick.length, [w,top] = n ? best(S) : [-1,-1], pot = S.trick.reduce((m,x) => m+value(x[1]),0);
+    const rule = (h,live) => quick(h,p,n ? su(S.trick[0][1]) : -1,top,w,n,pot,live);
+    if (level < 3) {
+      let c = rule(L), rest = L;
+      if (level === 2) return c;
+       
+      if (n === 3) { const takes = x => su(x) === su(top) && rank(x) > rank(top), t = takes(c); rest = L.filter(x => takes(x) === t); }
+      for (let i=Math.floor(rand()*3); i-- && (rest = rest.filter(x => x !== c)).length;) c = rule(rest);
+      return c;
+    }
+    const live = [1023,1023,1023,1023];
+    for (const c of [...S.won.flat(),...S.trick.map(x => x[1])]) live[su(c)] &= ~(1 << rank(c));
+    const guess = guesses(S,p), sums = L.map(() => 0), had = S.won.reduce((m,h,q) => (q^p)%2 ? m : m+h.reduce((a,c) => a+value(c),0),0);
+    for (let k=0; k<32; k++) {
+      const hands = guess();
+      L.forEach((c,i) => { const thirds = had+roll(S,hands,p,c,live); sums[i] += Math.floor(thirds/3)+thirds*.1; });
+    }
+    const first = rule(L,live), most = Math.max(...sums);
+    return sums[L.indexOf(first)] === most ? first : L[sums.indexOf(most)];
+  }
+  return { su, rk, setRandom:f => { rand = f; }, [NAME]:{ game:NAME, spec:{dir:3, teams:true}, start, legal, winner, play, score, over, next, rank, value, sets,
+    choose:Levels.wrap(NAME,choose,() => rand()) } };
+})();
+if (typeof module === 'object') module.exports = Table;
+ 
+ 
+(() => {
+  const localStorage = Soli.store;
+  const cfg = JSON.parse(document.getElementById('cfg').textContent), G = ['batakgomme','batakihale'].includes(cfg.game)?'batak':cfg.game, T = cfg.t, $ = (id) => document.getElementById(id);
+  const play=T.tablePlay && TablePlay, replay=play?.replay;
+  const portugal = G === 'sueca' && Soli.edition === 'pt-PT';
+  const kind=cfg.game==='batak' ? new URLSearchParams(location.search).get('tur') : '';
+  const preset=cfg.game==='batakgomme'?3:cfg.game==='batakihale'?0:kind==='esli'?1:kind==='koz'?2:null;
+  const R = Table[G], board = $('board'), quiet = matchMedia('(prefers-reduced-motion: reduce)').matches, KEY = portugal ? 'solicards-sueca-pt-PT' : `solicards-${cfg.game}`+(kind && preset!=null?'-'+kind:'');
+  const AT = G==='bauernschnapsen' || G==='watten';
+  const TS = G === 'tressette-4', shared = cfg.base ? 'solicards-'+cfg.base : KEY;  
+  const today = AT && new URLSearchParams(location.search).has('daily') ? Soli.dealDate() : '';
+  const saveKey = today ? KEY+'-today' : KEY;
+  const view = deckView(cfg), standard = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+  const DK = G === 'doppelkopf', CR = G === 'cruce', PIN = G === 'pinochle', su = DK || PIN ? R.suit : Table.su, { rk } = Table, TEAMS = R.spec.teams, SUIT = view.symbols, NAME = [...standard];
+  let pack = view.pack;
+  let day = G==='wiezen' && new URLSearchParams(location.search).has('daily') ? Soli.dealDate() : '';
+  const OPTS = (cfg.options || []).filter(o=>preset==null || o.id!=='mode'), RKEY = `${shared}-rules`;
+  const BY = G === 'schafkopf';
+  const CC = G === 'coinche', CH = G === 'jass', JASS = R.spec.jass, HR = G === 'bela', FR = G === 'belote', NL = G === 'klaverjassen', BG = G === 'belot', SA = G === 'baloot';
+  const OH = G === 'ohhell', WH = G === 'whist', BE = G === 'wiezen', HOME = OH || WH || BE;
+  const KING = G === 'king', BAT = G === 'batak', TR = KING || BAT;
+  const MN = R.spec.manille, CAT = G === 'botifarra';
+  const PT = G === 'sueca', EU = G === 'euchre', PL = G === 'kierki', FAMILY = PL || G === 'hartenjagen';
+  const HAND = G === 'hearts' || FR || KING || FAMILY;  
+  const rules = Object.fromEntries(OPTS.map((o) => [o.id, o.def])); try { Object.assign(rules, JSON.parse(localStorage.getItem(RKEY) || '{}')); } catch {   }
+  if (TS) rules.players = 4;
+  if (preset!=null) rules.mode=preset;
+  const col = c => TS && pack.cols !== 10 && rk(c) > 6 ? rk(c)+3 : rk(c);  
+  const label = c => TS ? view.label(col(c),su(c)) : AT && c===44 ? 'Weli' : EU && c === 52 ? T.benny : CAT && document.documentElement.lang === 'ca' ? pack.ranks[rk(c)] + (su(c) === 0 || su(c) === 3 ? ' d’' : ' de ') + pack.suits[su(c)] :
+    CAT || pack.ranks?.length === 13 ? view.label(rk(c),su(c)) : NAME[rk(c)] + SUIT[su(c)];
+  const players = CardReview.seats(cfg,4,render,TEAMS), SEAT = TR ? players.names.slice() : players.names;
+  const arrived = Soli.arrivals();
+  let S = null, level = Number(localStorage.getItem(`${shared}-opt`)) || 2, totals = [0, 0, 0, 0], bags = [0, 0], handNo = 0, dealer = 0, wins = [0, 0], busy = true, gen = 0, geo = {}, picks = [], last = new Map(), lastHand = null;
+  let sheet = [];
+  if (replay) {
+    level=replay.level;
+    Object.assign(rules,replay.rules);
+  }
+  const STOP = {}, wait = (ms) => new Promise((ok) => setTimeout(ok, Computer.delay(quiet && ms < 500 ? Math.min(ms, 120) : ms)));
+  async function hold(ms) { const g = gen; await wait(ms); if (g !== gen) throw STOP; }
+  async function think(ms) { await hold(ms); Computer.begin(true); }
+  async function run(f) { try { await f(); } catch (x) { if (x !== STOP) throw x; } }
+  const save = () => { if (replay) return; try { localStorage.setItem(AT ? saveKey : slot(), JSON.stringify({ day:day || undefined, S, totals, bags, handNo, dealer, wins, carry, sheet: FAMILY || TR || BE ? sheet : undefined })); } catch {   } };
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+   
+  const els = Array.from({ length: DK || PIN ? 104 : EU ? 53 : 52 }, (_, c) => {
+    const e = document.createElement('div'), pic = !CAT && rk(c) > (TS ? 6 : 9); e.className = `card${su(c) % 2 ? ' red' : ''}${pic ? ' pic' : ''}`; e.dataset.c = c;
+    e.innerHTML = `<i class="face" style="--s:${su(c)};--r:${rk(c)}"><b></b><u></u><em></em></i><i class="back"></i>`;
+    if (EU && c === 52) { e.className = 'card joker'; e.firstChild.innerHTML = ''; e.setAttribute('aria-label', T.benny); }
+    board.append(e); return e;
+  });
+  function dress() {
+    last.clear();
+    pack = view.pack;
+    if (BY) { pack.suits=T.suits; pack.ranks[0]=T.sow; }
+    if (HR && pack.id === 'francesi') pack.letters = pack.indices.slice(10);
+    view.dress();
+    NAME.splice(0,13,...(pack.indices || standard));
+    if (pack.letters) { NAME.splice(-3,3,...pack.letters.slice(0,3)); NAME[0] = pack.letters[3] || 'A'; }
+    els.forEach((e,c) => {
+      if (EU && c === 52) return;
+      if (CAT && rk(c) === 12 || TS && rk(c) > 9) return;
+      if (TS) e.firstChild.style.setProperty('--r',col(c));
+      view.face(e, TS && pack.cols === 10 ? rk(c)+1 : NAME[col(c)], SUIT[su(c)]);
+      e.setAttribute('aria-label', label(c));
+    });
+  }
+  const add = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; board.append(e); return e; };
+  const tags = SEAT.map((n) => add('span', 'tag', n || '')), say = add('p', 'say'), act = add('button', 'act'); say.setAttribute('aria-live', 'polite');
+  if (HAND && $('scoreline')) $('scoreline').dataset.whole = T.game;
+  const contract = (AT || BY || CH || JASS || EU || PIN || CR || PT || MN || HOME) && add('span', 'contract'), call = (CH || JASS || TS) && add('span', 'calling');
+  const wies = BE && wiezenTable({R,T,SEAT,SUIT,NAME,tags,contract,board,esc,flash});
+  if (BE) contract.setAttribute('aria-live','polite');
+  if (BY) { contract.setAttribute('aria-live','polite'); $('end').classList.add('schafkopfEnd'); }
+  if (TS) { call.setAttribute('aria-live', 'polite'); $('end').classList.add('jass'); }
+  if (CH || JASS) { contract.setAttribute('aria-live', 'polite'); call.setAttribute('aria-live', 'polite'); $('end').classList.add('jass'); }
+  if (TR) { board.classList.add('turkish'); $('end').classList.add('turkishEnd'); }
+  const info = (FAMILY || TR) && add('div', 'dealInfo'), grid = PL && add('div', 'lottery');
+  if (FAMILY || TR) info.setAttribute('aria-live', 'polite');
+  if (FAMILY) $('end').classList.add('familyEnd');
+  if (MN) board.classList.add('manilleTable');
+  if (EU || PIN || CR || PT || MN) { contract.setAttribute('aria-live', 'polite'); $('end').classList.add('jass'); }
+  if (CR) $('end').classList.add('cruceEnd');
+  if (SA) $('end').classList.add('balootEnd');
+  if (HR) document.body.classList.add('bela-page');
+  if (CC) $('end').classList.add('coinche-end');
+  const counter = HR && add('span','played');
+  const offers = (CC || SA || BG || EU) && SEAT.map((_, p) => p && add('span', 'offer'));
+  const bidName = (b) => b < 0 ? T.pass : (pack.signs && b < 4 ? view.suit(b) : T.bids[b]) + (b < 4 ? ' ' + SUIT[b] : '');
+  const bgContract = () => [bidName(S.trump), SEAT[S.taker], S.factor > 1 && T.bids[S.factor === 2 ? 6 : 7]].filter(Boolean).join(' · ');
+  const meldName = (a) => T[a.type] + ' ' + (a.type === 'square' ? NAME[a.rank] : NAME[rk(a.cards.at(-1))] + SUIT[a.suit]);
+  act.type = 'button'; act.hidden = true; act.onclick = () => {
+    if (TR && S.phase==='bury') {
+      R.bury(S,picks); picks=[]; busy=true; Soli.played(); save(); render(); return run(next);
+    }
+    if (!EU) return doPass(); S.out = S.out === 2 ? -1 : 2; render(); };
+  const phone = matchMedia('(max-width: 760px) and (orientation: portrait)');
+   
+  const handSize = () => S.hand[0].length + Number(!!play && !!(S.collect || S.trick)?.some(([p])=>!p));
+  const twoRows = () => TS ? phone.matches : phone.matches && !BE && !(MN && !view.national()) && !PIN && S && !S.low && !(KING && S.phase === 'select') && !(TR && S.dummy > 0) &&
+    (handSize() > 10 || HR && S.hand[0].length === 8 || MN && S.hand[0].length > 7) && (!DK || S.phase === 'play');
+   
+   
+  const shortPlay = () => TS ? Soli.sideways() : !AT && !MN && !BE && Soli.sideways() && (S?.phase === 'play' || S?.phase === 'done') && !S.low && !(TR && S.dummy > 0);
+  function layout() {
+     
+    const W = board.clientWidth, top = board.getBoundingClientRect().top + scrollY, flat = Soli.sideways();
+     
+    const regional = !flat && W>=760 && (MN || BE || AT);
+    const space = Soli.height()-top-Math.max(8,48-Soli.spare());
+    const room = regional ? Math.max(435,space) : MN ? Math.max(366,Soli.height()-top-48) : PT && !flat ? Math.max(326, Soli.height() - top - 50) :
+      Math.max(flat ? 290 : 430, Soli.height() + (CH ? 0 : CC ? Math.min(24, Soli.spare()) : Soli.spare()) - top - (flat ? 34 : HOME ? 70 : 64));
+    const g = Math.max(5, Math.min(12, W * 0.011));
+     
+     
+    const playing = shortPlay(), short = playing || flat && (DK || FR || TR || HOME || PT || MN || EU || FAMILY || CR);
+    board.classList.toggle('short-table',short);
+    board.classList.toggle('short-play',playing);
+    if (AT) return alpineLayout(W,room,g,flat);
+    if (CR) {
+       
+      contract.style.left = short ? '16%' : '';
+      contract.style.flexDirection = short ? 'column' : '';
+    }
+    if (short) {
+      const H=innerHeight-42, cx=W/2, cw=playing ? Math.min(60,(H-52)/(2.65*pack.ratio)) : Math.min(MN ? 50 : 56,(H-36)/(3.55*pack.ratio)), ch=cw*pack.ratio;
+      geo={W,H,g,cw,ch,cx,cy:(H-ch+46)/2,peek:ch*.30,trim:0};
+      board.style.height=H+'px';
+      board.style.setProperty('--cw',cw+'px');
+      board.style.setProperty('--ch',ch+'px');
+      view.layout(cw,true);
+      tags.forEach((e,p)=>{
+        e.style.left=(p ? W*(2*p-1)/6 : 94)+'px';
+        e.style.top=(p ? ch*.42+(BE ? 22 : 15) : H-ch-(CR && playing ? 42 : 22))+'px';
+      });
+      if (playing) {
+        if (offers) offers.forEach((e,p)=>{ if (p) { e.style.left=W*(2*p-1)/6+'px'; e.style.top=ch*.42+46+'px'; } });
+        if (CC) { offers[2].style.left=(geo.peek+16+cx-2.08*cw)/2+'px'; offers[2].style.top=ch*.42+60+'px'; }  
+      }
+      if (CR) contract.style.top = (ch*.42+42)+'px';
+      if (DK) dkCall.style.bottom=ch+10+'px';
+      if (FR || HOME || PT || MN || EU) contract.style.bottom=ch+12+'px';
+      geo.own=94;
+      if (CH) { call.style.left=cx+'px'; call.style.top=(ch*.42+H-ch+22)/2+'px'; }  
+      if (EU && !playing) offers.forEach((e,p)=>{ if (p) { e.style.left=W*(2*p-1)/6+'px'; e.style.top=ch*.42+46+'px'; } });
+      if (EU || FAMILY) { act.style.left=cx+'px'; act.style.top=(EU ? geo.cy+40 : H-ch-55)+'px'; }
+      if (box) placeBox();
+      return;
+    }
+     
+    const available = regional ? room : phone.matches ? Math.max(344, Soli.height() - top - 48) :
+      !flat && W >= 760 ? Math.max(435, Soli.height() - top - 46) : Infinity;
+    if (DK) return dkLayout(W,room,g,available);
+     
+    const eight = CC || HR || SA || BG, wide = eight && W >= 600 && !flat;
+    const pad = W < 600 ? (CC ? 226 : HR ? 214 : SA || BG ? 220 : 168)
+      : wide ? (CC ? 160 : HR ? 136 : SA ? 166 : 148)
+      : CC ? 232 : HR ? 162 : SA ? 214 : BG ? 184 : 124;
+    const pairs = TR && (S?.o || rules).mode === 1;
+    const cw = TS ? twoRows() ? Math.max(46,Math.min(72,(W-28)/5,(available-90)/(4.16*pack.ratio))) : Math.max(46,Math.min(104,(W-8)/7.2,(room-84)/(3.65*pack.ratio))) : regional && (BE || MN) ? Math.min(120,(W-16)/(BE ? 9 : 8),(room-(BE ? 108 : 100))/(3.65*pack.ratio)) :
+      MN ? Math.max(48,Math.min(104,W/6,(room-112)/(3.65*pack.ratio))) : BY ? Math.max(54,Math.min(96,W/5.5,(room-180)/5.5)) : CH ? Math.max(54,Math.min(104,W/5.5,(room-125)/5.25)) : CR ? Math.max(43,Math.min(110,(W-12)/(S?.o.players < 4 ? 8.35 : 6.35),(room-180)/(3.7*pack.ratio))) : PT ? Math.max(44,Math.min(102,W/6.1,(room-105)/5.3)) : pairs ? Math.max(50, Math.min(98, (W-8)/6.4, (room-182)/(4.6*pack.ratio))) : PIN ? Math.max(52,Math.min(96,W/6.6,(room-190)/4.7)) : EU ? Math.max(50, Math.min(108, (W - 20) / 5, (room - 140) / 5.25)) : FAMILY || HOME || TR ? Math.max(50, Math.min(108, (W - 8) / 6.4, (room - 186) / (3.65 * pack.ratio))) : JASS ? Math.max(W < 600 ? Math.min(44, (W - 22) / 8) : 34, Math.min(108, (W - 22) / 8, (room - pad) / (3.65 * pack.ratio))) : Math.max(52, Math.min(108, (W - 2 * g) / 7.2, (room - 20) / (4.4 * pack.ratio)));
+     
+    const ch = cw * pack.ratio, natural = Math.round(TS ? Math.min(room,ch*(twoRows() ? 4.2 : 3.8)+90) : regional ? Math.min(room,810) : BE && W<760 ? Math.max(406,Math.min(innerHeight-top-6, ch*3.65+186)) : MN ? Math.min(room,700) : BY ? Math.max(508,Math.min(room,730)) : CH ? Math.max(ch*1.42+372,Math.min(room,730)) : CR ? Math.max(469,Math.min(room,710)) : PT ? Math.min(room,680) : PIN ? Math.max(500,Math.min(room,710)) : EU ? Math.max(470, Math.min(room, 690)) : TR ? pairs ? ch*4.6+182 : Math.max(W < 600 && KING && S?.phase === 'select' ? 564 : 415, ch*3.65+154) : FAMILY || HOME ? Math.max(HOME ? 470 : 510, ch * 3.65 + 186) : JASS ? ch * 3.65 + pad : Math.max(ch * 4.4, Math.min(room, ch * 4.9)));
+     
+     
+    const extra = twoRows() ? MN ? ch * .56 : ch + 7 : 0, H = Math.min(natural, available - extra);
+    const peek = Math.min(ch * 0.42, W * 0.12), cx = W / 2, cy = BE ? (H-ch*.58+12)/2 : MN ? (H-ch*.58)/2-5 : phone.matches && JASS ? (H-ch+22)/2 : BY ? (H-ch*.58)/2 : CH ? (H-ch*.58)/2-12 : CR ? (H-ch*.58+18)/2 : PT || TS ? (H-ch*.58)/2 : PIN ? (H-(W < 560 ? 160 : W < 760 ? 228 : ch)+ch*.42+8)/2 : EU ? (H - ch * .58 + 12) / 2 : TR ? (H - ch*.58 + 48)/2 : FAMILY || HOME ? (H - ch * .58 + 68) / 2 : JASS ? ch * 1.52 + pad / 2 + 2 - (wide ? HR ? 18 : CC ? 7 : 12 : 0) : G === 'hearts' ? (H - ch * .8) / 2 : ch * 0.62 + ch * 1.12;
+    geo = { W, H, g, cw, ch, cx, cy, extra, peek: BY || CH || CR || PIN ? Math.min(peek,W*.075) : EU ? Math.min(peek, W * .08) : peek };
+    board.style.setProperty('--cw', `${cw}px`); board.style.setProperty('--ch', `${ch}px`); board.style.height = `${H + extra}px`;
+    view.layout(cw, cw < 84);
+    const trim = phone.matches && !EU && !PT && !BE && (!MN || extra) ? Math.max(0,ch*.42-13) : 0;
+    geo.trim = trim;
+    const pin = (e, x, y) => { if (tags.indexOf(e)>0 || offers && offers.includes(e)) y -= trim; e.style.left = `${x}px`; e.style.top = `${y}px`; e.home = x; e.homeY = y; };
+     
+    const own = (phone, wide = 160) => geo.own = W < 760 ? phone : cx - wide;
+    pin(tags[0], W >= 760 ? cx : Math.max(46, cx - Math.min(W * 0.36, cw * 3.2)), H - ch - 24); pin(tags[1], peek + 46, ch * 0.42 + 16); pin(tags[2], cx, ch * 0.42 + 16); pin(tags[3], W - peek - 46, ch * 0.42 + 16);
+    if (CR) {
+      for (let p = 1; p < 4; p++) pin(tags[p],W*(2*p-1)/6,ch*.42+21);
+       
+      pin(tags[0],own(46,170),H-ch-44);
+      contract.style.top = (ch*.42+43)+'px';
+      if (box) placeBox();
+      return;
+    }
+    if (PT || MN) {
+      pin(tags[0],own(MN ? 54 : 42,190),H-ch-26);
+      const inset = Math.max(42,cw/2+12);
+      for (let p=1; p<4; p++) pin(tags[p],MN ? W*(2*p-1)/6 : p === 2 ? cx : p === 1 ? inset : W-inset,ch*.42+19);
+      contract.style.bottom = (ch+extra+12)+'px';
+    }
+    if (TS) pin(tags[0],own(38,190),H-ch-24);
+    if (HOME) contract.style.bottom = (ch+extra+12)+'px';
+    if (FAMILY || HOME || TR) {
+      pin(tags[0], BE ? Math.min(W/6,108) : HOME && W < 760 ? 56 : phone.matches && extra ? 84 : cx, H - ch - 26);
+      for (let p = 1; p < 4; p++) pin(tags[p], W * (2 * p - 1) / 6, ch * .42 + (BE ? 21 : 13));
+      if (info) info.style.top = (ch * .42 + 35 - trim) + 'px';
+      if (TR) info.style.insetInline = (peek + 8) + 'px';  
+      if (PL) { grid.style.top = (ch * .42 + 94) + 'px'; grid.style.bottom = (ch + 47) + 'px'; }
+      if (box) placeBox();
+    }
+    if (BY) {
+      for (let p=1;p<4;p++) pin(tags[p],W*(2*p-1)/6,ch*.42+17);
+      pin(tags[0],cx,H-ch-72);
+      contract.style.bottom=(ch+10)+'px';
+      if (box) placeBox();
+      return;
+    }
+    if (CH) {
+      pin(tags[0],own(32),H-ch-25);
+      for (let p=1;p<4;p++) pin(tags[p],W*(2*p-1)/6,ch*.42+17);
+      contract.style.bottom=(ch+10)+'px';
+      pin(call,cx,cy);
+      if (box) placeBox();
+      return;
+    }
+    if (JASS || EU) {
+      pin(tags[0], own(CC ? 30 : HR ? 28 : SA ? 32 : BG ? 28 : EU ? 44 : 46), H - ch - (SA ? 34 : EU ? 31 : 26));
+      for (let p = 1; p <= 3; p++) pin(tags[p], W * (2 * p - 1) / 6, ch * 0.42 + 17);
+      contract.style.bottom = (ch + extra + (SA ? 20 : BG ? 14 : 12)) + 'px';
+      if (HR) counter.style.top = (ch*.42+49)+'px';
+      if (CC || SA || BG || EU) for (let p = 1; p < 4; p++) pin(offers[p], W * (2 * p - 1) / 6, ch * 0.42 + 49);
+      if (box) placeBox();
+    }
+    if (PIN) {
+      for (let p = 1; p < 4; p++) pin(tags[p],W*(2*p-1)/6,ch*.42+20);
+      if (box) placeBox();
+      return;
+    }
+    if (G === 'hearts') {
+      for (let p = 1; p < 4; p++) pin(tags[p], cx + (p - 2) * (W - 2 * peek) / 3, ch * .42 + 16);
+      pin(tags[0], cx, H - ch * 1.22 - 23);
+      pin(act, cx, cy + (extra ? 22 : 42));
+    } else if (EU) pin(act, cx, cy + 40);
+    else if (FAMILY) pin(act, cx, H - ch - 55); else pin(act, Math.min(W - 70, cx + Math.min(W * 0.34, cw * 3)), H - ch - 30);
+  }
+  function describe() {
+    const us = S.g === 'hearts', d = S.handNo, k = Math.min(d, 7);
+    let title = T.dealOf + ' ' + (d + 1), note = us ? T.american : T.dutch;
+    if (S.g === 'kierki') {
+      title = S.low ? T.lottery : title + ' z ' + S.o.deals + ' · ' + T.names[k];
+      note = S.low ? (S.base ? T.base + ' ' + NAME[S.base % 13] : T.open) + ' · +800 / +500' : T.costs[k];
+      if (S.trump >= 0) title += ' ' + SUIT[S.trump];
+      if (!S.low && S.phase === 'play') note += ' · ' + T.trick + ' ' + (S.tricks + (S.collect ? 0 : 1));
+      if (d === 6) note = T.all + '\n' + note;
+    } else title += S.o.target ? ' · ' + T.target + ' ' + S.o.target : ' / 8';
+    const whole = s => view.text(s).replaceAll(' · ','\u00a0· ');  
+    info.innerHTML = '<b>' + whole(title) + '</b><span>' + whole(note) + '</span>';
+     
+    tags[0].hidden = S.phase === 'pass' || !!S.low && !!say.textContent;
+    if (!grid) return;
+    grid.hidden = !S.low;
+    if (!S.low) return;
+    grid.innerHTML = SUIT.map((symbol, s) => {
+      let col = '<b>' + view.text(symbol) + '</b>';
+      for (let v = 13; v; v--) {
+        const on = v >= S.low[s] && v <= S.high[s], base = v === S.base;
+        col += '<span class="' + (on ? 'laid' : '') + (base ? ' base' : '') + '">' + (on || base ? NAME[v % 13] : '') + '</span>';
+      }
+      return '<div>' + col + '</div>';
+    }).join('');
+  }
+   
+  let waitSince = 0, waitTimer;
+  let calling = false;  
+  function showTurn() {
+    clearTimeout(waitTimer);
+    if (calling) return;
+    const play = S?.phase === 'play';
+    if (!S || S.phase === 'done' || S.collect || (play ? myTurn() : !S.turn)) {
+      waitSince = 0;
+      if (say.classList.contains('waiting')) tell('');
+      return;
+    }
+    waitSince ||= performance.now();
+    const delay = 950 - (performance.now() - waitSince);
+    if (play && !say.classList.contains('waiting') && delay > 0) { waitTimer = setTimeout(showTurn, delay); return; }
+    tell(T.turnOf.replace('{}', SEAT[S.turn]), false, true);
+  }
+   
+   
+  function around(set,put) {
+    const { W, H, cw, ch, cx, g, peek, extra } = geo, small = W >= 600, size = small ? peek/ch : 1, cb = cw*size, top = extra ? 13 : ch*.42;
+    const place = (c,x,y,z,rot,tilt) => { if (put.has(c)) return; set(c,x,y,false,z,rot); Object.assign(put.get(c),{size:size < 1 ? size : 0, tilt}); };
+    const tilts = [0,-2,1.5,-1,2.2,-1.6,.8,-2.2,1.2,-.6], heap = (p,x,y,dx,dy,whole) => S.won[p].forEach((c,i) => {
+      const n = Math.floor(i/4);
+      place(c,x+n*dx,y+n*dy,20+i,p%2,tilts[n]);
+      if (whole) put.get(c).size = 0;
+    });
+     
+    const row = extra ? 5 : 10, width = cw+Math.min(cw+g,(W-cw-(extra ? 6 : 8))/(row-1))*(row-1), right = cx+width/2+(extra ? 6 : 14), free = W-right-cw-3, rise = extra ? 27 : ch*.3;
+    if (free >= 0) heap(0,right,H-ch-4+(extra || 0),Math.min(4,free/9),0,true); else heap(0,W-cw-13,H-ch-4-rise,1,0,true);
+     
+    const high = small ? ch*(size-1)/2 : top-ch, step = small ? cb*.52 : Math.min(cb*.25,W*.056), inset = (cw-cb)/2, hand = S.hand[2], span = hand.length && cb+step*(hand.length-1);
+    hand.forEach((c,i) => place(c,cx-span/2+i*step-inset,high,100+i,0));
+    heap(2,cx+span/2+(small ? 14 : 7)-inset,high,small ? 4 : 2,0);
+     
+    for (const p of [1,3]) {
+      const from = tags[p].offsetTop+tags[p].offsetHeight/2+5, to = H-ch-(p === 1 ? extra ? 40 : 12 : free < 0 ? rise+12 : 12), move = small ? 3 : 1.5, gap = small ? 12 : 7;
+      const each = Math.max(2,Math.min(cb*(small ? .52 : .42),(to-from-2*cb-gap-9*move)/9)), x = (p === 1 ? small ? peek/2 : peek-ch/2 : small ? W-peek/2 : W-peek+ch/2)-cw/2, lift = (cb-ch)/2;
+      S.hand[p].forEach((c,i) => place(c,x,from+i*each+lift,100+i,1));
+      heap(p,x,from+9*each+cb+gap+lift,0,move);
+    }
+  }
+   
+  let lined = false;  
+  function render() {
+    if (busy) board.querySelectorAll('.hint').forEach(e => e.classList.remove('hint'));
+    if (!!geo.extra !== !!twoRows() || !!shortPlay() !== board.classList.contains('short-play')) layout();
+    if (CR && S) players.resize(S.o.players, S.o.players === 4);
+    if (TR && S) {
+      players.resize(S.buried?3:4, !!S.teams);
+      SEAT.splice(0,4,...players.names);
+      if (S.buried) SEAT.splice(2,0,'');
+    }
+    const { W, H, cw, ch, cx, cy, g } = geo, put = new Map(), set = (c, x, y, up, z, rot = 0) => put.set(c, { x, y, up, z, rot });
+     
+    const own = view.national(), seen = new Set();
+     
+    const faces = (cards, w = cw, h = ch, lifted = 0) => { if (!own) Soli.faces(cards.filter(c => put.get(c)?.up).map(c => { seen.add(c); return [els[c], put.get(c).x, put.get(c).y + (picks.includes(c) ? lifted : 0)]; }), w, h); };
+    if (S) {
+      if (FAMILY) describe();
+       
+      const order = (c) => TS ? c : MN ? su(c)*20-R.rank(c) : DK ? (4-R.color(S,c))*30-R.rank(c,S.trump) : BY ? (R.suit(S,c)===4 ? 0 : [2,0,1,3].indexOf(su(c))+1)*30-R.rank(S,c) : CH ? su(c)*20-R.rank(c,S.trump) : CR ? su(c)*20+R.value(c) : PT ? c === S.up ? -1 : su(c)*10+9-R.rank(c) : PIN ? pinOrder(c) : EU && S.trump >= 0 ? R.suit(S.trump,c) * 20 + R.rank(S.trump,c) : su(c) * 20 + (rk(c) === 0 ? 13 : rk(c)), mine = [...(AT ? R.visible(S,0) : S.hand[0])].sort((a, b) => SA ? su(b)*20 + R.strength(S,b) - su(a)*20 - R.strength(S,a) : order(a) - order(b));
+      const gap = PT && mine[0] === S.up && mine.length > 1 ? cw+g : 0, steps = mine.length-1-Number(!!gap);
+      const sp = Math.min(cw + g, (W - cw - 8 - gap) / Math.max(1,steps)), x0 = Math.max(4, cx - (cw + gap + sp * steps) / 2);
+      if (own && !geo.extra && (BE || phone.matches || DK || G === 'hearts' || TR || PT || MN)) mine.forEach((c, i) => els[c].classList.toggle('overlap', sp < cw && i < mine.length - 1 && (!gap || i > 0)));
+      const blind = AT ? S.wat && ['schlag','trump'].includes(S.phase) && S.fore!==0 && S.dealer!==0 : MN && G === 'manillen' && S.dealer === 2 && S.taker < 0 || EU && S.up === 52 && S.phase === 'trump' && !S.dealer;
+      if (PIN) {
+        const low = board.classList.contains('short-play'), rows = mine.length > 6 && W < 760 && !low ? 2 : 1, n = Math.ceil(mine.length/rows);  
+        const width = low ? cw : Math.min(cw, (W-10)/Math.max(n,1)-5, rows === 2 ? W > 560 ? 76 : S.phase === 'meld' ? 43 : 52 : 96), height = width*pack.ratio;
+        const space = rows*height + (rows-1)*7;
+        board.style.setProperty('--pinWidth',width+'px'); geo.hand = space;
+        mine.forEach((c,i) => {
+          const row = Math.floor(i/n), len = row ? mine.length-n : n, step = width + (rows === 2 ? 5 : g);
+          set(c,cx-width/2+(i%n-(len-1)/2)*Math.min(step,(W-width-10)/Math.max(1,len-1)),
+            H-space-5+row*(height+7)-(picks.includes(c) ? 4 : 0),true,300+i);
+        });
+        Soli.cardPrint(board, Math.min(cw, width)); faces(mine, width, height, 4);
+      } else if (geo.extra) {
+        const per = Math.ceil(mine.length / 2);
+        mine.forEach((c,i) => {
+          const row = Math.floor(i / per), n = row ? mine.length - per : per;
+          const step = Math.min(cw + g, (W - cw - 6) / Math.max(1,n - 1));
+          if (own) els[c].classList.toggle('overlap', step < cw && i % per < n - 1);
+          set(c, cx - cw/2 + (i % per - (n-1)/2) * step,
+            H - ch - 4 + row * geo.extra - (picks.includes(c) ? 5 : 0), true, 300+i);
+        });
+      } else if (S.out !== 0) mine.forEach((c, i) => set(c, x0 + (gap && i ? gap+(i-1)*sp : i*sp), H - ch - 4 - (picks.includes(c) ? ch * 0.22 : 0), !blind, 300 + i));
+      if (!PIN) faces(mine, cw, ch, geo.extra ? 5 : ch * .22);
+       
+      const from = DK && phone.matches ? parseFloat(tags[1].style.top)+12 : -H, side = (p, h) => { const span = Math.max(cw, from > 0 ? Math.min(ch*2.5, H-ch-4-from) : AT || DK || BY || CH || JASS || EU || PIN || CR || TR || TS ? ch * 2.5 : H - ch * 2.1 - ch * 0.5); let step = Math.min(cw * 0.42, (span - cw) / Math.max(1, h.length - 1)), y0 = (AT || DK || BY || CH || JASS || EU || PIN || CR || TR || TS ? Math.max(from, cy - span / 2 + (from > 0 ? 2 : 0)) : ch * 0.5) + (span - (cw + step * (h.length - 1))) / 2 + (cw - ch) / 2;
+         
+        if (W < 600 && h.length > 1) {
+          const roof = Math.min(H, ...mine.filter(c => !picks.includes(c)).map(c => put.get(c)?.y ?? H)) - (EU && p === 3 ? 42 : 6), more = Math.max(0, y0 + (ch + cw) / 2 + step * (h.length - 1) - roof);
+          const shut = Math.min(more / (h.length - 1), Math.max(0, step - 3)); step -= shut; y0 -= more - shut * (h.length - 1);
+        }
+        const xc = p === 1 ? geo.peek - ch / 2 : W - geo.peek + ch / 2; h.forEach((c, i) => set(c, xc - cw / 2, y0 + i * step, false, 100 + i, 1)); };
+      if (PT || MN) {
+        const open = S.hand[S.dealer].includes(S.up);
+        tags[0].style.left = (tags[0].home = open && !S.dealer ? x0+cw/2 : geo.own)+'px';
+        for (let p=1; p<4; p++) {
+          const show = open && S.dealer === p, h = S.hand[p].filter(c => c !== S.up);
+          if (p === 2) {
+            const step = Math.min(cw*.36,W*.4/10), span = cw+step*(h.length-1);
+             
+            const free = show && W < 760 ? tags[3].getBoundingClientRect().left - board.getBoundingClientRect().left - cw - 5 : W;
+            const trumpX = Math.min(cx + Math.max(44,cw*.68),free);
+            const left = show ? trumpX-span-8 : cx-span/2;
+            h.forEach((c,i) => set(c,left+i*step,-ch*.58-(geo.trim||0),false,100+i));
+            if (show) set(S.up,trumpX,4,true,200);
+          } else {
+            const span = Math.min(ch*2.2,H-ch*2.42-95), step = Math.min(cw*.42,(span-cw)/Math.max(1,h.length-1));
+            const y = Math.max(cy-(cw+step*(h.length-1))/2,show ? ch*1.42+46 : ch*.42+40);
+            const x = p === 1 ? geo.peek-ch/2 : W-geo.peek+ch/2;
+            h.forEach((c,i) => set(c,x-cw/2,y+(cw-ch)/2+i*step,false,100+i,1));
+            if (show) set(S.up,p === 1 ? 12 : W-cw-12,ch*.42+38,true,200);
+          }
+        }
+        if (MN) {
+          const times = S.result?.times || R.factor(S);
+          const name = S.taker < 0 ? '' : S.trump === 4 ? T.noTrump : T.trump+' '+SUIT[S.trump];
+          contract.innerHTML = view.text(name+(name && times > 1 ? ' ×'+times : ''));
+          contract.title = S.taker < 0 ? '' : SEAT[S.taker]+' · '+(pack.suits[S.trump] || T.noTrump);
+        } else {
+          contract.textContent = T.trump+' '+SUIT[S.trump];
+          contract.title = pack.suits[S.trump];
+        }
+        board.style.setProperty('--step',sp+'px');
+      } else if (TS) around(set,put);
+      else if (!(PIN && S.phase === 'meld')) {
+        if (S.out !== 1) side(1, S.hand[1]);
+        if (S.out !== 3) side(3, S.hand[3]);
+        const tsp = Math.min(cw * 0.36, (W * 0.56) / Math.max(1, S.hand[2].length)); if (S.out !== 2) S.hand[2].forEach((c, i) => set(c, cx - (cw + tsp * (S.hand[2].length - 1)) / 2 + i * tsp, ch * 0.42 - ch - (geo.trim || 0), false, 100 + i));
+      }
+      if (CR && S.o.players === 2 && S.phase === 'play')
+        S.stock.forEach((c,i) => set(c,W*.16-cw/2+i,(board.classList.contains('short-play') ? Math.min(cy-ch/2,H-2*ch-59) : cy-ch/2)-i,false,200-i));
+      if (EU && S.phase === 'trump' && S.passes < 4)
+        set(S.up, cx - cw / 2, S.up === 52 ? ch * .42 + 36 : board.classList.contains('short-table') ? ch * .52 + 31 : cy - ch - 3, true, 400);
+      if (SA && S.phase === 'trump' && S.stage !== 'raise') set(S.up, cx - cw / 2, ch * .42 + 75 - geo.trim, true, 400);
+      if (HR && S.phase === 'trump' && mine.length) {
+        const i = ((S.dealer+3)%4)*2;
+        for (let j=0; j<2; j++) set(S.stock[i+j],cx+cw*(j-1)+g*(j-.5),H-2*ch-13,false,200+j);
+      }
+      if (FR && S.phase === 'trump') set(S.up, (Soli.sideways()?W*.30:cx) - cw / 2, ch * 0.42 + (Soli.sideways()?46:64), true, 400);
+       
+      const at = [[cx - cw / 2, cy + ch * 0.08], [cx - cw * 1.55, cy - ch * 0.5], [cx - cw / 2, cy - ch * 1.08], [cx + cw * 0.55, cy - ch * 0.5]];
+      if (G === 'spades' || G === 'callbreak') {
+         
+        const shift = Math.max(0, ch * .42 + 35 - at[2][1]);
+        for (const pos of at) pos[1] += shift;
+      }
+      if (CH) { at[0][1]-=ch*.06; at[2][1]+=ch*.06; }
+      if (TR && S.dummy > 0) {
+        const h = S.hand[S.dummy].slice().sort((a,b) => order(a)-order(b)), step = Math.min(cw+g,(W-cw-8)/Math.max(1,h.length-1));
+        h.forEach((c,i) => {
+          if (own) els[c].classList.toggle('overlap',step<cw && i<h.length-1);
+          set(c,cx-cw/2+(i-(h.length-1)/2)*step,ch*.42+64,true,300+i);
+        });
+        faces(h);
+        for (const a of at) a[1] += (H+ch*.42-6)/2-cy;
+      }
+       
+      if (board.classList.contains('short-play')) {
+         
+         
+        const top = ch*.42+32, bottom = H-ch-10;
+        at.forEach((pos,p) => {
+          pos[0] = cx + [0,-2.08,-1.03,1.05][p]*cw;
+          pos[1] = p===2 ? top : !p ? bottom-ch : (top+bottom-ch)/2;
+        });
+      }
+      if (BE && board.classList.contains('short-table')) {
+         
+        const top = ch*.42+36, bottom = H-ch*2-10;
+        at[2][1] = top; at[0][1] = bottom; at[1][1] = at[3][1] = (top+bottom)/2;
+      }
+      if ((phone.matches && !BE && !AT && !PT && !EU) || (SA || EU) && !Soli.sideways()) {
+         
+         
+        if (DK) dkHead();
+        const top = DK ? Math.max(innerHeight <= 640 ? 78 : 94, dkPanel.offsetTop+dkPanel.offsetHeight+5) : SA || EU ? ch*.42 + 70 - geo.trim : MN ? Math.max(48, parseFloat(tags[2].style.top) + 14) : 48 + (BY ? 42 : FAMILY ? 46 : TR && S.dummy > 0 ? ch+52 : TR || CC ? 31 : CR ? 53 : 0);
+        const mid = tags[0].homeY != null && Math.abs(parseFloat(tags[0].style.left)-cx) < cw;  
+        const bottom = Math.min(mid ? tags[0].homeY-10 : H, SA ? H-ch-96 : EU ? H-ch-50 : PIN ? H-geo.hand-100 : H-ch-(DK ? 60 : BY || JASS || CH || HOME ? 81 : CR ? 64 : TS ? 34 : geo.extra ? 43 : 75));
+        const scale = Math.max(.5,Math.min(1,(bottom-top)/(ch*2.16)));
+         
+        if (SA) geo.meldTop = (top+bottom+ch*scale)/2 + 5;
+        at.forEach(pos => { pos[1] = (top+bottom)/2 + (pos[1]+ch/2-cy)*scale - ch/2; });
+        if (DK && bottom-top < ch*scale*2.16) {
+           
+          at[2][0] -= cw*scale*.56;
+          at[0][0] += cw*scale*.56;
+          at[2][1] = top - ch*(1-scale)/2;
+          at[0][1] = bottom - ch*(1+scale)/2;
+          if (bottom-top < ch*scale) for (const pos of at) pos[1] = Math.max(pos[1], top+3-ch*(1-scale)/2);  
+        }
+        geo.trickScale = scale;
+         
+        const row = Math.min(1, (bottom-top)/(ch*1.16), (W-geo.peek*2-16)/(cw*4.24));
+        if (scale < .72 && row > scale*1.25 && !(TR && S.dummy > 0)) {
+          const room = bottom-top-ch*row;
+          at.forEach((pos,p) => { pos[0] = cx + [.02,-2.12,-1.05,1.09][p]*cw*row - cw*(1-row)/2; pos[1] = top + room*[1,.5,0,.5][p] - ch*(1-row)/2; });
+          geo.trickScale = row;
+        }
+      } else {
+        geo.trickScale = 1;
+         
+        const name = tags[0], hand = H-ch, low = at[0][1]+ch;
+        const between = name.homeY != null && Math.abs(parseFloat(name.style.left)-cx) < (cw+name.offsetWidth)/2;
+        if (DK) {
+          dkHead();
+          const over = dkPanel.offsetLeft < cx && dkPanel.offsetLeft+dkPanel.offsetWidth > cx;  
+          const down = over ? Math.max(0, dkPanel.offsetTop+dkPanel.offsetHeight+4-at[2][1]) : 0;
+          for (const pos of at) pos[1] += down;
+          geo.low = at[0][1]+ch; geo.side = at[3][1]+ch;
+        }
+        if (PIN) pinLine();
+         
+        let line = Infinity;
+        if (contract?.offsetWidth && !Soli.sideways()) {
+          const r = contract.getBoundingClientRect(), b = board.getBoundingClientRect();
+          if (r.top-b.top > cy && Math.abs((r.left+r.right)/2-b.left-cx) < (cw+r.width)/2) line = r.top-b.top;
+        }
+         
+        const foot = line - (between && name.homeY < line ? 20 : 0);
+        const up = Math.max(0, between ? low+20-hand : 0, low-foot);
+         
+        at[0][1] -= up; at[1][1] -= up/2; at[3][1] -= up/2; at[2][1] -= Math.max(0, up-ch*.16+3);
+        if (!up && tags[2].homeY && !Soli.sideways()) at[2][1] = Math.max(at[2][1], tags[2].homeY+10);
+        if (between) name.style.top = Math.max(name.homeY, low-up+10)+'px';
+      }
+      if (HR && level === 1 && S.o.count && S.phase === 'play') {  
+        const top = at[2][1] + ch*(1-geo.trickScale)/2, down = Math.max(0, tags[2].homeY+32-top);
+        at[2][1] += down; counter.style.top = Math.min(ch*.42+49, top+down-13)+'px';
+      }
+       
+      const edges = p => [at[p][0]+cw*(1+geo.trickScale)/2, at[p][1]+ch*(1-geo.trickScale)/2, at[p][1]+ch*(1+geo.trickScale)/2];
+      geo.partner = edges(2); geo.mine = edges(0);
+      if (BE) {
+         
+         
+        const open=[1,2,3].filter(p=>R.exposed(S,p));
+        const extra=open.length?Math.max(0,ch*.42+36+open.length*(ch+4)-at[2][1]):0;
+        board.style.height=H+extra+'px';
+        tags[0].style.top=H+extra-ch-26+'px';
+        for(const c of mine) put.get(c).y+=extra;
+        for(const pos of at) pos[1]+=extra;
+        open.forEach((p,row)=>{
+          const h=S.hand[p].slice().sort((a,b)=>order(a)-order(b)), step=Math.min(cw+g,(W-cw-8)/Math.max(1,h.length-1));
+          h.forEach((c,i)=>{
+            if (own) els[c].classList.toggle('overlap',step<cw && i<h.length-1);
+            set(c,cx-cw/2+(i-(h.length-1)/2)*step,ch*.42+35+row*(ch+4),true,260+i);
+          });
+          faces(h);
+        });
+        board.style.setProperty('--open-space',extra+'px');
+      }
+      if (S.buried) S.kitty.forEach((c,i)=>set(c,cx-cw*.95+i*cw*.3,-ch*.62,false,100+i));
+      const closing=(BE || BAT) && S.decided || S.last;
+      (S.trick.length ? S.trick : S.collect || (S.phase === 'done' && !(AT && S.result.why==='go') && closing) || []).forEach(([p, c], i) => set(c, at[p][0], at[p][1], true, 400 + i));
+       
+      if (W >= 600 && !TS) for (const p of [1,2,3]) {
+        const h = (S.buried && p === 2 ? S.kitty : S.hand[p]).filter(c => put.has(c) && !put.get(c).up); if (!h.length) continue;
+        const top = p === 2, size = Math.min(geo.peek, ch*.42-(geo.trim||0)) / ch, all = h.map(c => put.get(c)), at = top ? 'x' : 'y', mid = (all[0][at]+all.at(-1)[at])/2;
+        const step = Math.min(cw*size*.52, h.length > 1 ? all[1][at]-all[0][at] : cw);
+        all.forEach((v,i) => { v.size = size; v[at] = mid+(i-(h.length-1)/2)*step; if (top) v.y = ch*(size-1)/2; else v.x = (p === 1 ? ch*size/2 : W-ch*size/2)-cw/2; });
+      }
+       
+      const foot = parseFloat(board.style.height) + ch;
+      S.won.forEach((w, p) => w.forEach((c) => { if (!put.has(c)) set(c, [cx - cw / 2, -cw * 1.4, cx - cw / 2, W + cw * 0.4][p], [foot, cy, -ch * 1.6, cy][p], false, 1); }));
+    }
+    for (const c of put.keys()) if (!seen.has(c)) faces([c]);
+    const decisive=(BE || BAT) && !S?.collect && S?.decided || S?.last;
+    const winner=(BE || BAT) && S?.phase==='done' ? R.winner({...S,trick:decisive}) : S?.lead;
+    const legal = new Set(S && S.phase === 'play' && myTurn() && !busy ? R.legal(S, S.turn) : []), news = arrived(S ? S.hand[0] : []);
+    const ahead = MN && S?.trick.length ? R.winner(S) : -1;
+    for (let c = 0; c < els.length; c++) {
+      const v = put.get(c), e = els[c];
+      if (play && v && !v.up) {
+        const old=last.get(c);
+        if (old && !old.up && old.x===v.x && old.y===v.y && old.z===v.z && old.rot===v.rot && old.size===v.size) continue;
+      }
+      if (!v) {
+        e.style.visibility = 'hidden';
+        if (AT || BE) {
+          e.classList.remove('mine','no','up','closing','hint','winningCard');
+          e.removeAttribute('tabindex');
+          e.removeAttribute('aria-label');
+          e.setAttribute('aria-hidden','true');
+        }
+        continue;
+      }
+      e.style.visibility = '';
+      e.style.transform = `translate(${v.x}px,${v.y}px)${v.rot || v.tilt ? ` rotate(${(v.rot ? 90 : 0)+(v.tilt || 0)}deg)` : ''}${v.size ? ` scale(${v.size})` : ''}`; e.style.zIndex = v.z; e.classList.toggle('small', !!v.size); e.classList.toggle('up', v.up); e.classList.toggle('drawn', v.up && news.has(c));
+      if (play && (!BAT || !S.teams) && v.up && S.phase==='play' && last.get(c)?.mine && S.hand[0].includes(c)) {
+        v.mine=true;
+        const blocked=!busy && myTurn() && !legal.has(c);
+        e.classList.toggle('no',blocked);
+        if (e.getAttribute('aria-disabled')!==String(blocked)) e.setAttribute('aria-disabled',blocked);
+        continue;
+      }
+      if (geo.trickScale < 1 && v.z >= 400 && (S.phase === 'play' || S.phase === 'done')) e.style.transform += ' scale('+geo.trickScale+')';
+      if (e.getAttribute('aria-hidden')!==String(!v.up)) e.setAttribute('aria-hidden',String(!v.up));
+      e.classList.toggle('winningCard',!!(S?.phase === 'done' && decisive?.some(([p,id])=>p===0 && id===c)));
+      if (BE || BAT || AT || FR || MN || TS || G === 'hearts') e.classList.toggle('closing',!!((S?.phase === 'done' || MN && S?.collect) && decisive?.some(([p,id])=>p === winner && id === c)));
+      if (MN) e.classList.toggle('ahead', ahead >= 0 && S.trick.some(([p,id])=>p === ahead && id === c));
+      if (PT) e.classList.toggle('turned',c === S.up && S.hand[S.dealer].includes(c));
+      if (own && (BE || TR) && v.z >= 400) e.classList.remove('overlap');
+      if (v.up) { if (e.getAttribute('aria-label')!==label(c)) e.setAttribute('aria-label', label(c)); }
+      else e.removeAttribute('aria-label');
+      const mine = !!S && S.hand[TR && S.turn === S.dummy && !S.taker ? S.turn : 0].includes(c) && v.up; e.classList.toggle('mine', mine);
+      if (play) v.mine=mine && S.phase==='play';
+      e.classList.toggle('no', mine && S.phase === 'play' && myTurn() && !busy && !legal.has(c)); e.classList.toggle('sel', picks.includes(c));
+      if (EU) {
+        if (S.phase === 'trump' && S.up === c && c !== 52) e.style.transform += ' scale(1.2)';
+        if (mine && S.hand[0].length === 6 && geo.W < 6 * (cw + 4)) e.style.transform += ' scale(' + (geo.W - cw - 8) / (5 * cw + 20) + ')';
+        const left = S.trump >= 0 && c === (S.trump ^ 2) * 13 + 10;
+        if (v.up && left) e.setAttribute('aria-label', label(c) + ', ' + T.bower + ', ' + pack.suits[S.trump]);
+      }
+      if (FAMILY) {
+        const cost = v.up && R.cost(S, c);
+        e.classList.toggle('penalty', !!cost);
+        if (cost) e.setAttribute('aria-label', label(c) + ', ' + T.points + ' ' + cost);
+      }
+      if (CR) {
+        const bonus = mine && legal.has(c) && R.call(S,0,c);
+        e.dataset.call = bonus ? '+'+bonus : '';
+        if (bonus) e.setAttribute('aria-label',label(c)+', '+T.call+' '+bonus);
+      }
+      if (DK || PIN) e.setAttribute('aria-label',v.up ? label(c) : '');
+       
+      if (mine && (S.phase==='pass' || S.phase==='bury' || PIN && S.phase==='exchange')) e.setAttribute('aria-pressed',picks.includes(c));
+      else if (!e.classList.contains('waitingCard')) e.removeAttribute('aria-pressed');
+      if (mine && v.up) {
+        if (e.tabIndex!==0) e.tabIndex = 0;
+        if (e.getAttribute('role')!=='button') e.setAttribute('role','button');
+        e.setAttribute('aria-disabled',busy && !(play && S.phase==='play') || e.classList.contains('no') || BE && !['play','discard'].includes(S.phase));
+      } else {
+        e.removeAttribute('tabindex');
+        e.removeAttribute('aria-disabled');
+        e.setAttribute('role','img');
+      }
+    }
+     
+    tags.forEach((t, p) => { if (!SEAT[p]) { t.textContent = ''; return; } t.textContent = S && S.bids[p] >= 0 ? `${SEAT[p]} · ${S.taken[p]}/${S.bids[p] === 0 && G === 'spades' ? T.nil : S.bids[p]}` : S && FAMILY && S.pts ? SEAT[p] + ' · ' + (S.low ? S.hand[p].length : S.pts[p]) : S?.g === 'hearts' ? `${SEAT[p]} · ${S.won[p].filter((c) => su(c) === 1).length + (S.won[p].includes(11) ? 13 : 0) - (S.o.omnibus && S.won[p].includes(49) ? 10 : 0)}` : SEAT[p]; t.classList.toggle('on', !!S && S.turn === p && S.phase !== 'done'); });
+    act.hidden = !(S && S.phase === 'pass' && !busy); if (!act.hidden) { act.textContent = T.passBtn.replace('{}', T[['', 'toLeft', 'across', 'toRight'][S.passDir]]); act.disabled = picks.length !== 3; }
+    board.dataset.turn = S && !busy && (((S.phase === 'play' || S.phase === 'discard' || S.phase === 'bury') && myTurn()) || S.phase === 'pass' || ((S.phase === 'bid' || BE && S.phase === 'switch') && S.turn === 0)) ? 'me' : '';
+    if (JASS) {
+      if (CC && S) ccInfo();
+      else if (HR && S) {
+        contract.innerHTML = S.trump < 0 ? '' : view.text(T.trump+' · '+view.suit(S.trump)+' '+SUIT[S.trump]+' · '+SEAT[S.taker]);
+        counter.textContent = level === 1 && S.o.count && S.phase === 'play' ? T.played+' '+(4*S.tricks+S.trick.length)+'/32' : '';
+      } else if (SA && S) saInfo();
+      else if (BG) {
+        contract.innerHTML = view.text(S?.taker >= 0 ? bgContract() : '');
+        for (let p = 1; p < 4; p++) {
+          const bid = S && !S.tricks && !S.trick.length && S.auction.findLast(([q]) => p === q);
+          offers[p].innerHTML = view.text(bid ? bidName(bid[1]) : '');
+        }
+      } else contract.innerHTML = view.text(S?.taker >= 0 && (FR || S.phase !== 'done' || S.collect) ? T.trump + ' ' + SUIT[S.trump] + ' · ' + SEAT[S.taker] : '');
+      contract.title = CC || SA ? contract.textContent : S?.taker >= 0 ? BG && (!pack.signs || S.trump >= 4) ? T.bids[S.trump] : pack.suits[S.trump] : '';
+    }
+    if (CH && S) contract.innerHTML=S.trump<0 ? '' : view.text(chName(S.trump)+chTimes(S.trump)+' · '+SEAT[S.taker]);
+    if (BE && S) wies.render(S);
+    else if (HOME && S) {
+      const shown = OH || (!S.tricks && S.turn !== S.dealer);
+      contract.textContent = T.trump + ' ' + (shown ? NAME[rk(S.up)] : '') + SUIT[S.trump];
+      if (WH) tags.forEach((e,p)=>e.textContent += ' · ' + S.taken[p]);
+    }
+    if (AT && S) alpineInfo();
+    if (BY && S) byInfo();
+    if (TR && S) trInfo();
+    if (FR && S?.phase==='play') {
+      tags.forEach((tag,p)=>{
+        const points=S.won[p].reduce((n,c)=>n+Table.points(S,c),0);
+        tag.textContent=SEAT[p]+' · '+points;
+      });
+    }
+    if (CR && S) crInfo();
+    if (EU && S) eInfo();
+    if (PIN && S) pinInfo();
+    if (DK && S) dkInfo();
+    if (TR || FR || BG || CH || PT || SA) showTurn();
+    Computer.review(S?.last?.length && S.phase==='play' ? ()=>{
+      const {winner,trick}=S.review?.at(-1) || {winner:S.lead,trick:S.last};
+      return CardReview.last(trick,winner,CR ? [0,1,2,3].map(crSeat) : SEAT,c=>CardReview.mini(col(c),su(c),label(c)));
+    } : null);
+     
+    if (S && HAND && !S.low) tags[0].textContent = tags[0].textContent.replace(' · ',' · '+T.thisHand+' ');
+    stats(); last = put; mark(); light();
+    if (geo?.W < 480 || TS && geo) clear();
+     
+    if (contract && !!contract.offsetWidth !== lined) { lined = !lined; if (S && (S.trick?.length || S.collect || S.phase === 'done')) render(); }
+  }
+  const light = () => S && CardReview.light(tags, (TEAMS || S.teams || CR && S.o.players === 4) && (p => p%2),
+    S.hand.map((h,p) => [...h, ...S.won[p] || []]), els, S.trick.length ? S.trick : S.collect || S.phase === 'done' && S.last || []);
+   
+  function clear() {
+     
+    if (TS) for (const p of [1,3]) { const at = (geo.W < 600 ? 8 : 0) + tags[p].offsetWidth / 2; tags[p].style.left = (p === 1 ? at : geo.W - at)+'px'; }
+    for (const p of TS ? geo.W < 480 ? [0] : [] : [0,1,3]) {
+      const e = tags[p], half = e.offsetWidth / 2, edge = geo.peek + 8 + half, at = e.home ?? (p ? 0 : parseFloat(e.style.left));  
+      if (at && half) e.style.left = (p === 3 ? Math.min(at, geo.W - edge) : Math.max(at, Math.min(edge, geo.W / 2)))+'px';
+    }
+  }
+  let scoreKey;
+  function stats() {
+    const line = $('scoreline'); if (!line) return;
+    if (play) {
+      const key=JSON.stringify([SEAT,totals,wins,bags,S?.o.target,G==='spades' && [S?.phase,S?.bids,S?.taken]]);
+      if (scoreKey===key) return;
+      scoreKey=key;
+    }
+    if (CR && S) {
+      line.innerHTML = [...crNames(),T.target].map((n,i) => '<span>'+n+' <b>'+(i === S.cards.length ? S.o.target : totals[i])+'</b></span>').join('');
+      return;
+    }
+    const cells = TEAMS || TR && S?.teams ? [[T.us, totals[0]], [T.them, totals[1]]] : SEAT.map((n, p) => [n, Math.round(totals[p] * 10) / 10]);
+    if (AT && S) {
+      line.innerHTML=[...cells,[T.target,S.target]].map(([n,v])=>'<span>'+esc(n)+' <b>'+v+'</b></span>').join('');
+      return;
+    }
+    if (BY && S) {
+      line.innerHTML=cells.map(([n,v])=>'<span>'+n+' <b>'+v+'</b></span>').join('')+'<span>'+T.dealOf+' <b>'+(S.handNo+1)+'/'+S.o.deals+'</b></span>';
+      return;
+    }
+    if (DK) {
+      line.innerHTML=cells.map(([n,v])=>'<span>'+n+' <b>'+v+'</b></span>').join('');
+      return;
+    }
+    if (CH && S) {
+      const pts=S.result || S.trump<0 ? [0,0] : R.score(S).pts;
+      line.innerHTML=cells.map(([n,v],i)=>'<span>'+esc(n)+' <b>'+(v+pts[i])+'</b></span>').join('')+
+        '<span>'+T.target+' <b>'+S.o.target+'</b></span>';
+      return;
+    }
+    if (MN) {
+      if (S.phase !== 'trump') tags.forEach((tag,p) => {
+        if (S.taken[p]) tag.textContent += ' · '+S.taken[p];
+        tag.title = SEAT[p]+' · '+T.tricks+' '+S.taken[p];
+      });
+      else tags.forEach(tag => tag.removeAttribute('title'));
+      line.innerHTML = [...cells,[T.target,S.o.target]].map(([n,v]) => '<span>'+esc(n)+' <b>'+v+'</b></span>').join('');
+      return;
+    }
+    if (PT) {
+      const cards = S?.o.show && R.score(S).cards;
+      line.innerHTML = cells.map(([n,v],i) => '<span>'+esc(n)+' <b>'+v+'</b>'+(cards ? ' ('+cards[i]+' pt)' : '')+'</span>').join('') +
+        '<span>'+esc(T.target)+' <b>4</b></span>' + (carry ? '<span>+'+carry+'</span>' : '');
+      return;
+    }
+    if (G==='spades' && S?.phase==='play') {
+      R.score(S,bags).detail.forEach(({made,bid},i)=>{ cells[i][0]+=' '+made+'/'+bid+' ·'; });
+    }
+    if (FAMILY || TR) {
+      line.innerHTML = cells.filter((_,p)=>!S?.buried || p!==2).map(([n, v]) => '<span>' + esc(n) + ' <b>' + v + '</b></span>').join('');
+      return;
+    }
+    const rounds = BE || G === 'callbreak' || OH || NL || (PIN && !S?.o.target), deals = PIN ? 4 : S?.o.deals || 5;
+    line.innerHTML = `${cells.map(([n, v]) => `<span>${esc(n)} <b>${v}</b></span>`).join('')}<span>${esc(rounds ? T.dealOf : (BG || SA) && !S?.o.target ? T.single : T.target)} <b>${rounds ? `${Math.min((S?.handNo ?? handNo) + 1, deals)}/${deals}` : S?.o.target || ''}</b></span><span class="tally">${esc(T.wins)} <b>${wins[0]}</b></span><span class="tally">${esc(T.losses)} <b>${wins[1]}</b></span>`;
+  }
+  let told = '';
+  function tell(text, big = false, waiting = false) {
+    say.classList.toggle('waiting', waiting);
+    if (FAMILY && S?.low) tags[0].hidden = !!text;
+    told = text; const { cx, cy, ch, W, peek } = geo; Object.assign(say.style, { left: `${cx}px`, top: `${AT ? geo.H-ch-geo.line : DK ? geo.H-ch-74 : BY ? geo.H-ch-72 : CH ? geo.H-ch-61 : CR ? geo.H-ch-44 : PT || TS ? geo.H-ch-26 : TR ? geo.H-ch-54 : PIN ? S?.phase === 'play' ? geo.H-geo.hand-88 : geo.ch*.42+56 : SA ? geo.H - ch - 76 : G === 'hearts' && S?.trick.length ? geo.H - ch - 30 : EU ? S?.trick.length || S?.phase === 'trump' ? ch * .42 + 51 : cy - 15 : FAMILY && S?.low ? geo.H - ch - 26 : FAMILY && S?.trick.length ? geo.H - ch - 59 : JASS && S?.phase === 'play' && S.trick.length ? geo.H - ch - (W < 760 ? 59 : 66) : cy - ch * 0.42}px`, maxWidth: `${W - peek * 2 - 24}px` });
+    if (MN) {
+      say.style.top = (geo.H-ch-27)+'px';
+      say.style.left = (W < 760 ? (W-contract.offsetWidth)/2 : cx)+'px';
+      say.style.maxWidth = (W < 760 ? Math.max(120,W-contract.offsetWidth-24) : 222)+'px';
+      tags[0].hidden = !!text && W<760;
+    }
+    const message = view.text(text);
+     
+     
+    const following = (HOME || G === 'spades' || G === 'callbreak') && !big && S?.trick.length && text;
+    say.classList.toggle('following', !!following);
+     
+    if (!MN && board.classList.contains('short-table') && !DK && !KING && !big && S?.trick.length) say.style.top = (geo.H-ch-24)+'px';
+    else if (following) {
+      say.style.top = (geo.H-ch-63)+'px';
+      say.style.maxWidth = Math.max(134,W*.35)+'px';
+    }
+    if (BE) {
+      if(following) say.style.maxWidth=(W-geo.peek*2-24)+'px';
+      say.style.top = 'calc('+ (S?.trick.length && !board.classList.contains('short-table') ? geo.H-ch-60 : geo.cy-12) +'px + var(--open-space,0px))';
+      if (board.classList.contains('short-table') && S?.trick.length) {
+        say.style.top='calc('+(geo.H-ch-24)+'px + var(--open-space,0px))';
+         
+        if (!big && S.trick.some(([p]) => p === 0)) { const from = cx+geo.cw/2+8, to = W-peek-6; say.style.left = (from+to)/2+'px'; say.style.maxWidth = (to-from)+'px'; }
+      }
+    } else if (geo.extra && !big && S?.phase === 'play' && (TR || FAMILY || DK || following && !HOME)) {
+      say.style.top = (geo.H-ch-(DK ? 35 : 25))+'px';
+      say.style.left = (cx+(DK ? 0 : 28))+'px';
+      say.style.maxWidth = (DK ? W-206 : W-180)+'px';
+      if (DK) dkSay();
+      if (BAT) say.style.top=(geo.H-ch-29)+'px';
+      if (BAT || following) {  
+        const from=parseFloat(tags[0].style.left)+tags[0].offsetWidth/2+8, to=BAT ? W-peek-4 : W-4;
+        say.style.left=(from+to)/2+'px';
+        say.style.maxWidth=(to-from-6)+'px';
+      }
+    } else if (waiting || TR && text === T.turn) {
+      const short = board.classList.contains('short-table'), y = geo.H - ch - (short ? 22 : SA ? 76 : CR ? 44 : 59);
+      say.style.top = y+'px';
+       
+      if (!CR && S.trick.some(([p]) => p === 0) && (TR || cy + 1.08 * ch > y - 22)) {
+        const left = short ? parseFloat(tags[0].style.left) + 52 : peek + 6, right = cx - geo.cw / 2 - 8;
+        say.style.left = (left + right) / 2 + 'px';
+        say.style.maxWidth = (right - left) + 'px';
+      }
+    }
+    if (board.classList.contains('short-play') && !big) {
+       
+       
+      const from = cx+geo.cw*2.05+6, to = PT && S.dealer === 3 && S.hand[3].includes(S.up) ? W-geo.cw-18 : W-peek-6;
+      say.style.left = (from+to)/2+'px';
+      say.style.top = cy+'px';
+      say.style.maxWidth = Math.min(W*.29,to-from)+'px';
+    }
+    if (say.innerHTML !== message) say.innerHTML = message;
+     
+    if (following && !BE && W < 760 && !(geo.extra && !HOME) && !board.classList.contains('short-play')) say.style.maxWidth = (W-geo.peek*2-24)+'px';
+     
+     
+    if (CR && board.classList.contains('short-play') && !big) {
+      const out = S.trick.some(([p]) => p === 0);
+      if (out && S.o.players === 3) { say.style.left = W*.2+'px'; say.style.top = (geo.H-ch*.58-27)/2+'px'; }
+      else if (out) say.style.top = contract.getBoundingClientRect().top-board.getBoundingClientRect().top-board.clientTop-say.offsetHeight/2-5+'px';
+      else { say.style.left = cx+'px'; say.style.maxWidth = W*.42+'px'; say.style.top = geo.H-ch-(S.trick.length ? 18 : 42)+'px'; }
+    }
+     
+    if (CR && !board.classList.contains('short-table')) say.style.left = Math.max(cx, parseFloat(tags[0].style.left)+(tags[0].offsetWidth+say.offsetWidth)/2+8)+'px';
+    say.classList.toggle('big', big);
+    if (DK && (!geo.extra || S?.phase==='play')) dkSay();
+    if (G === 'hearts') tags[0].hidden = !!(text && (S?.trick.length || geo.extra && S?.phase === 'pass')); }
+  function flash(list) {
+    board.querySelectorAll('.hint').forEach(e => e.classList.remove('hint'));
+    for (const e of list) e?.classList.add('hint');
+    Soli.hintFocus(list.find(Boolean));
+  }
+
+   
+  let box = null;
+  function dealerTop() {
+    const { cy, ch } = geo;
+    return S.up === 52 ? ch * 1.42 + 43 : S.passes >= 4 ? cy - 103 : cy + ch * .16;
+  }
+  function placeBox() {
+    if (BE) {
+      const top=geo.ch*.42+50, bottom=geo.H-geo.ch-52;
+      box.style.top=(top+bottom)/2+'px';
+      box.style.maxHeight=(bottom-top)+'px';
+      return;
+    }
+    if (BAT && S.phase==='bid' && !board.classList.contains('short-table')) {
+      const upper=geo.ch*.42+62, lower=geo.H-geo.ch-(phone.matches ? 8 : 44);
+      box.style.top=(upper+lower)/2+'px';
+      box.style.maxHeight=(lower-upper)+'px';
+      box.style.left=geo.cx+'px';
+      return;
+    }
+    if (board.classList.contains('short-table')) {
+      box.style.left=(FR ? geo.W*.67 : geo.W*.56)+'px';
+      box.style.top=(EU ? geo.H-geo.ch-14-box.offsetHeight/2 : geo.cy+5)+'px';  
+      return;
+    }
+    box.style.left = geo.cx + 'px';
+    if (AT) {
+      box.classList.toggle('answer',S.phase==='answer');
+      box.style.top=(S.phase==='answer'?geo.H-geo.ch-28:geo.cy)+'px';
+      return;
+    }
+    if (MN) { box.style.top = geo.cy+'px'; return; }
+    const meld = SA && S.phase === 'play';
+    if (meld || phone.matches && !EU && !FR && !NL && !(PIN && S.phase === 'meld')) {
+      const upper = meld ? geo.meldTop : SA ? geo.ch*.42 + 75 - geo.trim + (S.stage !== 'raise' ? geo.ch + 5 : 0) :
+        KING && S.phase === 'select' ? 2 : DK ? 78 : TR || CC || CR ? 75 : 48;
+      const lower = geo.H - (PIN ? geo.hand : geo.ch) - (CC ? 43 : HR || SA ? 49 : 8);
+       
+      box.style.top = (phone.matches ? (upper+lower)/2 : upper)+'px';
+      box.style.maxHeight = (lower-upper)+'px';
+      return;
+    }
+    box.style.maxHeight = '';
+    if (CC) { box.style.top = ((geo.H - geo.ch * .58 + 18) / 2)+'px'; return; }
+    if (BY) {
+      box.style.top=(geo.cy+(box.classList.contains('double') ? (S.lead===0 ? -1 : 1)*geo.ch*.88 : 0))+'px';
+      return;
+    }
+    if (DK || KING) {
+       
+      const line = DK ? dkPanel : info, upper = Math.max(geo.ch*.42+26,line.offsetTop+line.offsetHeight+8), lower = geo.H-geo.ch-12;
+      box.style.top = (upper+lower)/2+'px'; box.style.maxHeight = (lower-upper)+'px';
+      return;
+    }
+    if (CH || TR) { box.style.top = (CH ? Math.max(geo.cy,geo.ch*.42+181) : geo.cy)+'px'; return; }
+    if (HR) { box.style.top = (S.phase === 'trump' ? (geo.H - geo.ch * 1.58 + 20) / 2 : geo.cy)+'px'; return; }
+    if (CR) { box.style.top = geo.cy+'px'; return; }
+    if (PIN) { box.style.top = (S.phase === 'meld' ? geo.H-geo.hand-107 : geo.cy)+'px'; return; }
+    if (SA) {
+      box.style.top = (S.stage === 'raise' ? geo.cy - 60 : geo.ch * 1.42 + 90) + 'px';
+      return;
+    }
+    if (EU) { box.style.top = (dealerTop() + 42) + 'px'; return; }
+    if (OH) { box.style.top = (geo.cy - 98) + 'px'; return; }
+    if (PL) { box.style.top = (geo.cy - 60) + 'px'; return; }
+    if (BG) {
+      box.style.top = (S.phase === 'trump' ? geo.ch * .42 + 66 : geo.H - geo.ch - 106) + 'px';
+      return;
+    }
+    box.style.top = (FR ? geo.ch * 1.42 + 74 : NL ? geo.cy - 54 : geo.cy - geo.ch * 0.6) + 'px';
+  }
+   
+  function mark(question) {
+    if (question) box.dataset.choice = '';
+    const mine = board.dataset.turn === 'me' || box?.dataset.choice === '';
+    Computer.free(mine || S?.phase === 'done', mine);
+  }
+  function ask(text, labels, choices, allowed) {
+    return new Promise((ok) => {
+      if (box) box.remove(); box = document.createElement('div'); box.className = choices ? 'pick suits' : 'pick bids'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', text);
+      const p = document.createElement('p'); p.innerHTML = view.text(text); box.append(p); const row = document.createElement('div'); row.className = 'nums'; box.append(row);
+      labels.forEach((l, i) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = view.text(l);
+        const suit = choices?.[i];
+        if (suit >= 0 && l === SUIT[suit]) { b.className = suit % 2 ? 'r' : ''; b.setAttribute('aria-label', pack.suits[suit]); }
+        b.dataset.bid = suit ?? i;
+        if (CH) {
+          const note=(suit===4 ? T.up : suit===5 ? T.down : '')+chTimes(suit);
+          if (note) b.innerHTML+='<small>'+note+'</small>';
+        }
+        if (CR && suit) b.innerHTML = '<b>'+suit+'</b><span>= '+33*suit+' '+T.need+'</span>';
+        if (SA && allowed) b.disabled = !allowed.includes(suit);
+        if (OH) b.disabled = !R.bids(S,0).includes(i);
+        if (BG && allowed) {
+          b.disabled = !allowed.includes(suit);
+          if (suit >= 0 && suit < 4 && suit % 2) b.className = 'r';
+        }
+        b.onclick = () => { box.remove(); box = null; ok(i); }; row.append(b); });
+      if (MN) box.className = 'pick manillePick'+(choices.length>2 ? ' pickTrump' : '');
+      if (AT || CH || CR) box.className = 'pick auction';
+      if (HR) box.className = choices ? 'pick auction' : 'pick meld';
+      if (SA || BG) box.className = allowed ? 'pick auction' : 'pick meld';
+      placeBox(); board.append(box);
+      mark(true);
+       
+      if (board.getBoundingClientRect().bottom > 0) row.querySelector('button:enabled').focus(AT || MN || DK || CH || SA || HR || CR ? {preventScroll:true} : undefined);
+    });
+  }
+
+   
+  const dkPanel = DK && add('div','dkPanel'), dkCall = DK && add('button','dkCall');
+  if (DK) {
+    $('new').textContent=T.again;
+    $('end').classList.add('dkEnd');
+    dkPanel.setAttribute('aria-live','polite');
+    dkCall.onclick=()=>{
+      if (R.call(S,0,Number(dkCall.dataset.n))) { if (!S.collect) save(); render(); }
+    };
+  }
+  function dkLayout(W,room,g,available) {
+    const natural=Math.max(500,Math.min(720,room)), cw=Math.min(100,W/5.4,(natural-194)/5.27), ch=cw*pack.ratio;
+    const extra=twoRows() ? ch+7 : 0, H=Math.min(natural,available-extra);
+    const cx=W/2, cy=(H-ch*.58+58)/2;
+    const trim=phone.matches ? ch*.42-13 : 0;
+    geo={W,H,g,cw,ch,cx,cy,extra,trim,peek:Math.min(W*.065,ch*.32)};
+    board.style.setProperty('--cw',cw+'px'); board.style.setProperty('--ch',ch+'px'); board.style.height=H+extra+'px';
+    view.layout(cw,cw<84);
+    tags.forEach((e,p)=>{
+      e.style.left=(p ? W*(2*p-1)/6 : e.home=Math.max(58,Math.min(cx-109,80)))+'px';
+      e.style.top=(p ? ch*.42+21-trim : H-ch-35)+'px';
+    });
+    dkPanel.style.top=(ch*.42+40-trim)+'px';
+    dkCall.style.bottom=ch+extra+13+'px';
+    if (box) placeBox();
+  }
+  const dkName = (k,n)=>n===1 ? T.sides[k] : T.raises[n-2];
+  function dkCalls(all) {
+     
+    const tight=!all && (phone.matches || Soli.sideways());
+    return T.sides.map((name,k)=>{
+      let list=S.calls.filter(a=>a[1]===k);
+      if (tight && list.length>2) list=[list[0],list[list.length-1]];
+      if (tight && geo.extra) list=list.slice(-1);  
+      return list.length ? '<div>'+list.map(([p,,n])=>'<b>'+dkName(k,n)+'</b> '+((tight || list.length>3) && SEAT[p].length>3 ? SEAT[p][0]+'.' : SEAT[p])).join(' · ')+'</div>' : '';
+    }).join('');
+  }
+  function dkContract() {
+    if (S.solo>=0) return SEAT[S.solo]+' · '+T.solos[S.trump]+(S.duty ? ' ('+T.duty+')' : '');
+    if (S.wedding>=0) return T.wedding+' · '+SEAT[S.wedding]+(S.clear ? ' + '+SEAT[S.mate] : '');
+    return S.old.includes(2) ? T.silent : T.normal;
+  }
+   
+  function dkHead() {
+    const reserve=S.phase==='reserve', side=R.known(S,0), eyes=[0,0,0];
+    S.eyes.forEach((n,p)=>{ eyes[side[p]<0 ? 2 : side[p]]+=n; });
+    const head=T.thisHand+' '+(S.handNo+1)+'/'+S.o.deals;
+     
+    const parts=[...T.sides.map((name,k)=>name+' <b>'+eyes[k]+'</b>'),...(eyes[2] ? [T.open+' '+eyes[2]] : [])];
+    dkPanel.innerHTML='<div><span>'+head+'</span>'+(reserve ? '' : '<i> · </i><span>'+dkContract()+'</span>')+'</div>'+
+      (reserve ? '' : '<div class="dkEyes"><span>'+T.eyes+'</span> '+parts.map((part,k)=>'<span>'+part+(k<parts.length-1 ? '<i> ·</i>' : '')+'</span>').join(' ')+'</div>'+dkCalls());
+    return side;
+  }
+  function dkInfo() {
+    const side=dkHead(), n=R.offer(S,0);
+    if (S.phase!=='reserve') tags.forEach((e,p)=>{ if (side[p]>=0) e.textContent+=' · '+T.sides[side[p]]; });
+    dkCall.hidden=!n; dkCall.dataset.n=n;
+    if (n) dkCall.textContent=n===1 ? T.announce[side[0]] : dkName(side[0],n);
+    dkSay();
+  }
+   
+  function dkSay() {
+    if (say.classList.contains('big')) return;
+    if (!geo.extra) {  
+      const foot=S?.trick.some(([p])=>!p) ? geo.low+15 : S?.trick.some(([p])=>p%2) ? geo.side+18 : 0;
+      if (geo.low && !Soli.sideways()) say.style.top=Math.max(geo.H-geo.ch-74,Math.min(foot,geo.H-geo.ch-17))+'px';
+      return;
+    }
+    const from=parseFloat(tags[0].style.left)+tags[0].offsetWidth/2+7, to=geo.W-Math.max(23,geo.peek+4);
+    const free=dkCall.hidden ? 0 : dkCall.offsetLeft-7;
+    say.style.left=(free ? (from+free)/2 : geo.cx)+'px';
+    say.style.maxWidth=(free ? free-from : Math.min(geo.W-206,2*(to-geo.cx)))+'px';
+    if (S?.phase==='play') say.style.top=parseFloat(tags[0].style.top)+(say.offsetHeight>30 ? 11 : 0)+'px';  
+  }
+  async function dkReserve() {
+    const p=S.turn, choices=R.options(S);
+    let b;
+    if (!p) {
+      const labels=choices.map(t=>t===-1 ? T.healthy : t===-2 ? T.wedding : T.solos[t]);
+      b=choices[await ask(S.forced ? T.forced : T.ask,labels,choices)];
+    } else {
+      await think(280); b=R.chooseBid(S,p,level);
+    }
+    R.bid(S,p,b); save(); render();
+  }
+  function dkEnd() {
+    const r=R.score(S);
+    if (handNo===S.handNo) {
+      totals=totals.map((v,p)=>v+r.pts[p]); handNo++; dealer=R.nextDealer(S);
+    }
+    save(); render();
+    const over=handNo>=S.o.deals, top=Math.max(...totals), win=totals[0]===top;
+    const title=r.win<0 ? T.noWin : T.sides[r.win]+' '+T.winsDeal;
+    const heading=over ? !win ? T.lost : totals.slice(1).includes(top) ? T.draw : T.won : title;
+    const marks=r.marks.map(a=>[...new Set(a)].map(key=>T.marks[key]+' +'+a.filter(x=>x===key).length).join(' · '));
+    const details=T.sides.map((name,k)=>'<section><b>'+name+' · '+r.eyes[k]+' '+T.eyes+'</b><div>'+marks[k]+'</div></section>').join('');
+    const rows=SEAT.map((name,p)=>'<tr><th>'+name+'</th><td>'+T.sides[r.side[p]]+'</td><td>'+r.pts[p]+'</td><td>'+totals[p]+'</td></tr>').join('');
+    const html='<div>'+dkContract()+(over ? ' · '+title : '')+'</div>'+dkCalls(true)+details+
+      '<table><thead><tr><th></th><th></th><th>'+T.thisHand+'</th><th>'+T.game+'</th></tr></thead><tbody>'+rows+'</tbody></table>';
+    finish(heading,over && win && !totals.slice(1).includes(top),html,over ? T.again : T.next,()=>over ? newMatch() : newHand());
+  }
+
+   
+  const crSeat = p => S.o.players === 4 ? SEAT[p] : players.names[S.seats.indexOf(p)];
+  const crNames = () => S.o.players === 4 ? [T.us,T.them] : S.seats.map(crSeat);
+  function crInfo() {
+    tags.forEach((tag,p) => {
+      tag.hidden = !S.seats.includes(p);
+      if (tag.hidden) { tag.textContent = ''; return; }
+      const b = S.bids[p];
+      tag.textContent = crSeat(p) + (b < 0 ? '' : ' · '+(b || T.pass));
+      tag.classList.toggle('bidder',p === S.taker);
+    });
+    const data = crNames().map((n,i) => n+' '+(S.cards[i]+S.bonus[i])+(S.sides[S.taker] === i ? '/'+33*S.high : ''));
+    if (S.trump >= 0) data.splice(1,0,T.trump+' '+SUIT[S.trump]+' '+view.suit(S.trump));
+    if (S.o.players === 2 && S.stock.length) data.push(T.draw+' '+S.stock.length);
+    contract.innerHTML = data.map((x,i) => S.trump >= 0 && i === 1 ? '<span class="tromf">'+view.text(x)+'</span>' : '<span>'+view.text(x)+'</span>').join('');
+  }
+  async function crAuction() {
+    const p = S.turn;
+    busy = !!p; render();
+    let b;
+    if (p) { await think(500); b = R.chooseBid(S,p,level); }
+    else {
+      const bids = [0,...Array.from({length:R.limit(S.hand[0])},(_,i) => i+1).filter(n => n > S.high)];
+      const i = await ask(T.bidAsk,bids.map(n => n || T.pass),bids);
+      b = bids[i]; busy = true;
+    }
+    R.bid(S,p,b); save(); render();
+    if (S.phase === 'play') await hold(380);
+  }
+  function crEnd() {
+    const r = R.score(S), names = crNames();
+    if (!S.result) {
+      S.result = r; handNo++; dealer = S.next[S.dealer];
+      r.pts.forEach((v,i) => totals[i] += v);
+      const w = R.match(S,totals);
+      if (w >= 0) wins[Number(w !== 0)]++;
+      save();
+    }
+    render();
+    const w = R.match(S,totals), over = w >= 0;
+    const row = (label,a,cls = '') => '<tr class="'+cls+'"><th>'+esc(label)+'</th>'+names.map((_,i) => '<td>'+a[i]+'</td>').join('')+'</tr>';
+    const html = '<p>'+T.bid+' · '+names[r.side]+' · '+S.high+' = '+S.high*33+' '+T.need+'</p>'+
+      '<table><thead>'+row('',names)+'</thead><tbody>'+row(T.cards,S.cards)+row(T.calls,S.bonus)+row(T.points,r.raw,'sum')+
+      row(T.written,r.pts.map(n => n > 0 ? '+'+n : n))+row(T.game,totals,'sum')+'</tbody></table>'+
+      (!over && Math.max(...totals) >= S.o.target ? '<p>'+T.margin+'</p>' : '');
+    finish(over ? w === 0 ? T.won : T.lost : T.handEnd,w === 0,html,over ? T.again : T.next,() => over ? newMatch() : newHand());
+  }
+
+   
+  const saBid = (b) => typeof b === 'number' ? SUIT[b] : T[b];
+  function saContract() {
+    const b = ['','','double','three','four','coffee'][S.factor];
+    return [S.trump === 4 ? T.sun : T.hokom + (S.trump < 0 ? '' : ' ' + SUIT[S.trump]),
+      T.buyer + ' ' + SEAT[S.taker], b && T[b + (S.locked ? 'Lock' : '')]].filter(Boolean).join(' · ');
+  }
+  function saInfo() {
+    const bidding = S.phase === 'trump', first = !S.trick.length && !S.tricks;
+    for (let p = 1; p < 4; p++) {
+      const bids = S.auction.filter(([q]) => q === p);
+      const last = bids.findLast(([,b]) => b !== 'pass') || bids.at(-1);
+      offers[p].innerHTML = view.text(first && last ? saBid(last[1]) : '');
+    }
+    contract.innerHTML = view.text(S.taker < 0 ? T.dealer + ' ' + SEAT[S.dealer] : saContract());
+    tags[0].hidden = bidding;
+    const trick = S.collect || S.trick, winning = trick.length ? R.winner({...S,trick}) : -1;
+    for (const e of board.querySelectorAll('.winning')) e.classList.remove('winning');
+    if (winning >= 0) els[trick.find(([q]) => q === winning)[1]].classList.add('winning');
+  }
+  async function saTrump() {
+    busy = true; render();
+    const p = S.turn, legal = R.options(S), stage = S.stage, old = S.dealer;
+    let b;
+    if (p) { await think(650); b = R.chooseTrump(S,p,level,totals); }
+    else {
+      const list = stage === 'suit' ? [0,1,2,3] : stage === 'raise' ? legal : ['hokom','sun','ashkal','pass'];
+      const title = stage === 'suit' ? T.suit : stage === 'raise' ? T.raiseAsk : T.rounds[S.round];
+      b = list[await ask(title,list.map((x) => legal.includes(x+'Lock') ? T[x]+' '+T.open : saBid(x)),list,legal)];
+    }
+    R.take(S,b,totals); dealer = S.dealer; save(); render();
+    if (old !== dealer) { await announce(0,T.againDeal); await dealAnim(); }
+    else if (S.phase === 'play') await hold(850);
+  }
+  function saTip() {
+    if (!S.trick.length) return S.locked && R.legal(S,0).length < S.hand[0].length ? T.locked : T.leadTip;
+    const led = su(S.trick[0][1]), same = S.hand[0].filter((x) => su(x) === led), L = R.legal(S,0);
+    if (same.length) return L.length < same.length ? T.raise : T.follow;
+    if (L.length < S.hand[0].length) return S.trick.some(([,x]) => su(x) === S.trump) ? T.overcut : T.cut;
+    return T.free;
+  }
+  function saCall(key,a) {
+    if (key === 'project') return T.projects[a];
+    if (key !== 'show') return T[key];
+    return T.projects[a.type] + '  \u2066' + a.cards.map((c) => NAME[rk(c)]+SUIT[su(c)]).join(' ') + '\u2069';
+  }
+  function saEnd(r,over,restore) {
+    const w = S.factor === 5 || !S.o.target ? r.w : +(totals[1] > totals[0]);
+    if (!restore && over) wins[w]++;
+    save(); render();
+    const line = S.factor === 5 ? T.gahwa[r.w] : r.sweep >= 0 ? T.sweep[r.w] : S.factor > 1 ? T.doubled[r.w] : (r.failed ? T.failed : T.made)[S.taker%2];
+    const rows = [[T.raw,r.raw],[T.cardPts,r.cards],[T.bonus,r.bonus],[T.baloot,r.belote],[T.extra,r.extra],[T.total,r.total],[T.thisHand,r.pts],[T.game,totals]];
+    const html = '<b>'+view.text(saContract())+'</b><p>'+esc(line)+'</p><table><thead><tr><th></th><th>'+T.us+'</th><th>'+T.them+
+      '</th></tr></thead><tbody>'+rows.map(([name,v],i) => '<tr class="'+(i>=5?'sum':'')+'"><th>'+esc(name)+'</th>'+
+      [0,1].map((j) => '<td>'+(S.factor === 5 && v === r.pts ? (j === w ? T.coffee : 0) : v[j])+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+    finish(over ? w ? T.lost : T.won : T.handEnd,over && !w,html,over ? T.again : T.next,() => over ? newMatch() : newHand());
+  }
+
+   
+  async function announce(p, text) {
+    calling = true; if (say.classList.contains('waiting')) tell('');
+    call.style.left = p ? tags[p].style.left : CC || HR || BG || SA || text === T.againDeal ? '50%' : '70px';
+    call.style.top = (p ? geo.ch * 0.42 - geo.trim + (CC ? 80 : BG || SA || HR ? 50 : 45) : geo.H - geo.ch - (SA ? 76 : 61)) + 'px';
+    call.classList.toggle('bonus', text !== T.pass && text !== T.againDeal);
+    call.innerHTML = view.text(text);
+     
+    const trick = S.collect || S.trick, laid = trick.length && !call.matches('.weis, .zvanja');  
+    if (laid && !p && trick.some(([q]) => !q)) {
+       
+      const half = call.offsetWidth/2+6, line = contract.getBoundingClientRect(), home = board.getBoundingClientRect(), y = geo.mine[2]-10;
+      const full = line.width && Math.abs((line.top+line.bottom)/2-home.top-y) < 22 && line.left-home.left < geo.mine[0]+half*2;
+      call.style.left = (full ? geo.mine[0]-geo.cw*geo.trickScale-half : geo.mine[0]+half)+'px'; call.style.top = y+'px';
+    } else if (laid && p === 2) {
+      const home = board.getBoundingClientRect(), high = geo.partner[1], height = call.offsetHeight*.7;
+      const from = Math.max(...[tags[2], contract, info, ...(offers || [])].filter(e => e?.offsetWidth && e.textContent.trim()).map(e => e.getBoundingClientRect())
+        .filter(r => r.top-home.top < high && r.left-home.left < geo.cx+30 && r.right-home.left > geo.cx-30).map(r => r.bottom-home.top), 0);
+      if (high-from >= height) call.style.top = (from+high)/2+'px';
+      else {
+        call.style.top = high+10+'px';
+        call.style.left = geo.partner[0]+6+call.offsetWidth/2+'px';
+      }
+    } else if ((CC || BG || SA) && p) {
+      const min = call.offsetWidth / 2 + 3;
+      call.style.left = Math.max(min, Math.min(geo.W - min, parseFloat(tags[p].style.left))) + 'px';
+    }
+    await hold(text === T.pass ? 550 : 1350); call.textContent = ''; calling = false;
+  }
+   
+  const laid = PIN && add('div','laid'), note = PIN && add('div','pinNote');
+  const pinOrder = c => su(c)*10 - R.rank(c);
+   
+  function pinLine() {
+    contract.innerHTML = view.text((S.high ? SEAT[S.taker] + ' · ' + S.high : T.dealer + ' · ' + SEAT[S.dealer]) +
+      (S.trump >= 0 ? ' · ' + view.suit(S.trump) + ' ' + SUIT[S.trump] : ''));
+    contract.style.bottom = (geo.hand+30)+'px';
+  }
+  function pinInfo() {
+    const {H,hand:height,cx,cy} = geo, phase = S.phase, meld = phase === 'meld', bid = phase === 'auction';
+    board.dataset.phase = phase;
+    if (box) placeBox();
+    pinLine();
+    tags.forEach((tag,p) => {
+      const b = S.bids[p];
+      tag.hidden = meld || !p;
+      tag.textContent = SEAT[p] + (bid && b !== -1 ? ' · ' + (b === -2 ? T.helpShort : b || T.pass) :
+        phase === 'play' ? ' · ' + S.taken[p] : '');
+    });
+    laid.hidden = !meld;
+    if (meld) {
+      laid.innerHTML = [2,1,3,0].map(p => {
+        const {cards,pts} = S.meld[p];
+        const shown = cards.slice().sort((x,y) => pinOrder(x)-pinOrder(y)).map(c =>
+          '<i class="' + (su(c)%2 ? 'red' : '') + '" style="--s:' + su(c) + '" aria-label="' + esc(label(c)) + '">' + NAME[rk(c)] + '<span>' + view.text(SUIT[su(c)]) + '</span></i>').join('');
+        return '<div><strong>' + esc(SEAT[p]) + ' · ' + pts + '</strong><div>' + shown + '</div></div>';
+      }).join('');
+      laid.style.bottom = (height+162)+'px';
+    }
+    const play = phase === 'play', trading = phase === 'exchange' && !S.turn && !busy;
+     
+    const twin = play && S.trick.some(([,c]) => S.hand[0].some(x => su(x) === su(c) && rk(x) === rk(c)));
+    note.textContent = play ? twin ? T.first : '' : trading ? S.taker ? T.give : T.back : '';
+    note.style.bottom = (trading ? H-cy+32 : height+6)+'px';
+    act.hidden = !trading;
+    if (trading) {
+      act.textContent = T.send + ' · ' + picks.length + '/4'; act.disabled = picks.length !== 4;
+      act.style.left = cx+'px'; act.style.top = cy+'px';
+    }
+    board.dataset.turn = !busy && !S.turn && (trading || play) ? 'me' : '';
+    for (const c of S.hand[0]) els[c].classList.toggle('received',!!S.sent[2]?.includes(c) && (trading || meld));
+  }
+  function focusBid(title) {
+    box.setAttribute('role','dialog');
+    if (title) box.setAttribute('aria-label',title);
+    const rect=board.getBoundingClientRect();
+    if (rect.bottom>0 && rect.top<innerHeight) box.querySelector('button:enabled')?.focus({preventScroll:true});
+  }
+  function pinAsk() {
+    return new Promise(ok => {
+      box = add('div','pick'); placeBox();
+      const finish = x => { box.remove(); box = null; ok(x); };
+      const title = document.createElement('p'); box.append(title);
+      const button = (text,id,fn) => {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.bid = id;
+        b.innerHTML = view.text(text); b.onclick = fn || (() => finish(id)); box.append(b); return b;
+      };
+      if (S.phase === 'meld') {
+        title.textContent = S.trump < 0 ? T.stuck : S.set ? T.set : T.need + ' · ' + Math.max(0,S.high-S.points[S.taker%2]);
+        button(S.set ? T.handEnd : T.play,0);
+        if (!S.taker && !S.set) button(T.fold,1);
+      } else {
+        const suits = R.suits(S.hand[0]);
+        if (S.phase === 'name') {
+          title.textContent = T.choose;
+          SUIT.forEach((s,t) => {
+            const b = button(s+' '+view.suit(t),t); b.disabled = !suits.includes(t);
+            if (t%2) b.className = 'r';
+          });
+        } else {
+          const min = S.high ? S.high+10 : 250;
+          title.innerHTML = view.text(suits.length ? T.meld + '   ' + suits.map(t => SUIT[t]+' '+R.meld(S.hand[0],t,S.o.extra).pts).join('   ') : T.noPair);
+          if (suits.length) {
+            let n = min;
+            const update = v => { n += v; minus.disabled = n === min; call.textContent = T.bid+' '+n; };
+            const minus = button('−','minus',() => update(-10)), call = button('',1,() => finish(n));
+            minus.setAttribute('aria-label',T.lower); button('+','plus',() => update(10)).setAttribute('aria-label',T.raise);
+            box.suggest = value => update(value-n);
+            update(0); box.append(document.createElement('br'));
+          }
+          button(T.pass,0);
+          button(T.help,-2).title=T.helpTip;
+        }
+      }
+      focusBid(title.textContent || T.bid); mark(true);
+    });
+  }
+  async function pinTurn() {
+    const p = S.turn, phase = S.phase;
+    busy = true; render();
+    if (phase === 'meld') R.begin(S,!!await pinAsk());
+    else if (phase === 'exchange') {
+      if (!p) { busy = false; render(); return false; }
+      await think(700); R.pass(S,R.choosePass(S,p,level));
+    } else {
+      if (p) await think(620);
+      const v = p ? R.chooseBid(S,p,level) : await pinAsk();
+      if (phase === 'auction') R.bid(S,p,v); else R.name(S,v);
+    }
+    save(); render(); return true;
+  }
+  function eInfo() {
+    const first = !S.tricks && !S.trick.length, bidding = S.phase === 'trump';
+    contract.innerHTML = view.text(bidding ? T.dealer + ' · ' + SEAT[S.dealer] :
+      T.trump + ' ' + SUIT[S.trump] + ' · ' + SEAT[S.taker] + (S.out >= 0 ? ' · ' + T.solo : ''));
+    contract.title = bidding ? '' : view.suit(S.trump);
+    contract.style.top = bidding ? dealerTop() + 'px' : '';
+    contract.style.bottom = bidding ? '' : (geo.ch + 16) + 'px';
+    tags[0].hidden = bidding;
+    for (let p = 0; p < 4; p++) {
+      if (p === S.out) tags[p].textContent += ' · ' + T.out;
+      else if (S.phase === 'play') tags[p].textContent += ' · ' + S.taken[p];
+      if (!p) continue;
+      const bid = first && S.auction.findLast(([q]) => q === p);
+      offers[p].innerHTML = view.text(!bid ? '' : bid[1] >= 0 ?
+        (S.passes >= 4 || S.up === 52 ? view.suit(bid[1]) : p === S.dealer ? T.picked : T.ordered) + ' ' + SUIT[bid[1]] :
+        p === S.dealer && S.passes >= 4 ? T.down : T.pass);
+    }
+     
+    const beside = bidding && S.passes < 4 && (board.classList.contains('short-table') || parseFloat(offers[2].style.top) + 18 > geo.cy - geo.ch * 1.1);
+    offers[2].style.left = geo.cx + (beside ? geo.cw * .6 + 10 : 0) + 'px'; offers[2].style.translate = beside ? '0 -50%' : '';
+    act.hidden = !(S.phase === 'discard' && !S.turn && S.up === 52);
+    if (!act.hidden) { act.textContent = T.alone; act.setAttribute('aria-pressed', S.out === 2); }
+  }
+  function eAsk() {
+    const blind = S.up === 52, first = !blind && S.passes < 4, a = R.options(S);
+    return new Promise((ok) => {
+      box = add('div', 'pick ' + (first ? 'order' : 'nameSuit'));
+      const finish = (t, alone) => { box.remove(); box = null; ok([t,alone]); };
+      const button = (text, id, f) => {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.bid = id;
+        b.innerHTML = view.text(text); b.onclick = f; box.append(b); return b;
+      };
+      if (first) {
+        const t = su(S.up);
+        if (!R.forced(S)) button(S.dealer ? T.order : T.pickup, t, () => finish(t,false));
+        button(T.alone, 'alone', () => finish(t,true));
+      } else {
+        const title = document.createElement('p'); title.textContent = blind ? T.blind : T.choose; box.append(title);
+        let alone = false;
+        SUIT.forEach((sign, t) => {
+          const b = button(sign + ' ' + view.suit(t), t, () => finish(t,alone));
+          b.disabled = !a.includes(t); if (t % 2) b.className = 'r';
+        });
+        if (!blind) {
+          const b = button(T.alone, 'alone', () => b.setAttribute('aria-pressed', alone = !alone));
+          b.setAttribute('aria-pressed', 'false');
+        }
+      }
+      if (a.includes(-1)) button(T.pass, -1, () => finish(-1,false));
+      placeBox(); focusBid(box.querySelector('p')?.textContent || T.choose); mark(true);
+    });
+  }
+  async function eTrump() {
+    busy = true; render();
+    if (S.turn) await hold(800);
+    const [t, alone] = S.turn ? R.chooseTrump(S, S.turn, level, totals) : await eAsk();
+    const redeal = S.passes === 7 && t < 0;
+    R.take(S,t,alone); dealer = S.dealer; save(); render();
+    if (redeal) { tell(T.redeal); await hold(1250); tell(''); await dealAnim(); }
+    else if (t >= 0) await hold(800);
+  }
+  function ccLabel(b,short=false) {
+    if (b < 0) return b === -1 ? T.pass : b === -2 ? T.double : T.redouble;
+    const s = b%10;
+    return (b >= 250 ? T.capot : b-s)+' '+(s<4 ? SUIT[s] : short ? T.short[s-4] : T.special[s-4]);
+  }
+  function ccInfo() {
+    const name = S.high ? SEAT[S.taker]+' · '+ccLabel(S.high+S.trump,S.factor>1) : T.dealer+' · '+SEAT[S.dealer];
+    contract.textContent = name;
+    if (S.factor>1) contract.innerHTML = '<span>'+contract.textContent+'</span><i> · </i><span>'+ccLabel(-S.factor)+' ×'+S.factor+'</span>';
+    for (let p=1;p<4;p++) {
+      const bid = S.phase === 'trump' && S.auction.findLast(([q]) => p === q);
+      offers[p].textContent = bid ? ccLabel(bid[1],true) : '';
+    }
+    if (S.phase==='play') {
+      const pts = S.belote.slice();
+      S.won.forEach((h,p) => { for (const c of h) pts[p%2] += R.value(S,c); });
+      offers[2].innerHTML = '<span>'+T.thisHand+'</span><i> · </i><span>'+T.us+' '+pts[0]+' · '+T.them+' '+pts[1]+'</span>';
+    }
+  }
+  function ccResult(r) {
+    const sum = r.base+' + '+S.high;
+    const calc = S.factor===1 ? sum : (S.o.bidOnly ? sum : '('+sum+')')+' × '+S.factor;
+    return (r.failed ? T.failed : T.made)+' · '+(r.w ? T.them : T.us)+' · '+calc+' = '+r.pts[r.w];
+  }
+  function ccAsk() {
+    return new Promise(resolve => {
+      const a = R.options(S), nums = a.filter(b => b>0 && b%10===0);
+      let n = nums[0];
+      box = add('div','pick'); placeBox();
+      const title = document.createElement('p');
+      title.textContent = nums.length ? T.ask : S.factor === 2 ? T.reply : ccLabel(S.high+S.trump);
+      box.append(title);
+      function row(cls) {
+        const e = document.createElement('div'); e.className = cls; box.append(e); return e;
+      }
+      function button(e,label,b,fn) {
+        const el = document.createElement('button'); el.type = 'button'; el.textContent = label;
+        el.dataset.bid = b; e.append(el);
+        el.onclick = fn || (() => { box.remove(); box = null; resolve(Number(el.dataset.bid)); });
+        return el;
+      }
+      if (nums.length) {
+        const points = row('amount'), strain = row('strain');
+        function select(x) {
+          n = x;
+          for (const b of points.children) b.setAttribute('aria-pressed', Number(b.dataset.bid) === n);
+          [...strain.children].forEach((b,s) => {
+            b.dataset.bid = n+s;
+            b.setAttribute('aria-label',(n === 250 ? T.capot : n)+' '+(s<4 ? view.suit(s) : T.special[s-4]));
+          });
+        }
+        for (const x of nums) button(points,x===250 ? T.capot : x,x,()=>select(x));
+        for (let s=0;s<(S.o.special ? 6 : 4);s++) {
+          const b = button(strain,s<4 ? SUIT[s] : T.special[s-4],n+s);
+          if (s<4 && s%2) b.className = 'r';
+        }
+        select(n);
+      }
+      const actions = row('actions');
+      for (const b of a.filter(x => x<0)) button(actions,ccLabel(b),b);
+      focusBid(title.textContent); mark(true);
+    });
+  }
+  async function ccTurn() {
+    const old = S.dealer, p = S.turn;
+    if (p) {
+       
+      const interrupt = R.options(S,0).includes(-2);
+      let doubled = false;
+      if (interrupt) {
+        box = add('div','pick'); placeBox();
+        const b = document.createElement('button'); b.textContent = T.double; b.dataset.bid = -2; box.append(b); Soli.speak(T.double);
+        b.onclick = () => { doubled = true; b.disabled = true; };
+      }
+      await hold(interrupt ? 1350 : 780);
+      if (box) { box.remove(); box = null; }
+      if (doubled) R.take(S,-2,0);
+      else R.take(S,R.chooseTrump(S,p,level));
+    } else R.take(S,await ccAsk());
+    dealer = S.dealer; save(); render();
+    if (old !== dealer) { await announce(0,T.againDeal); await dealAnim(); }
+  }
+
+  async function trump() {
+    if (CC) return ccTurn();
+    if (SA) return saTrump();
+    if (EU) return eTrump();
+    const p = S.turn, choices = R.options(S), first = FR && S.passes < 4;
+    busy = true; render();
+    let suit;
+    if (BG) {
+      const bids = [...R.contracts, S.factor > 1 ? 7 : 6, -1];
+      if (!p) suit = bids[await ask(T.ask, bids.map(bidName), bids, choices)];
+      else { await think(600); suit = R.chooseTrump(S, p, level); }
+      const redeal = S.passes === 3 && suit < 0;
+      R.take(S, suit); dealer = S.dealer; save(); render();
+      if (redeal) { await announce(0, T.againDeal); await dealAnim(); }
+      else if (S.phase === 'play') await hold(900);
+      return;
+    }
+    if (p === 0) {
+      const prompt = FR ? (first ? T.ask : T.second) : (choices.includes(-1) ? T.ask : T.forced);
+      suit = choices[await ask(prompt, choices.map((s) => s < 0 ? T.pass : HR ? view.suit(s)+' '+SUIT[s] : first ? T.take : SUIT[s]), choices)];
+    } else {
+      await think(480); suit = R.chooseTrump(S, p, level);
+      if (suit < 0) await announce(p, T.pass);
+    }
+    const redeal = S.passes === 7 && suit < 0;
+    R.take(S, suit); dealer = S.dealer; save(); render();
+    if (redeal) { await announce(0, T.againDeal); await dealAnim(); }
+    else if (suit >= 0) await hold(620);
+  }
+   
+  const myTurn = () => TR && S.turn === S.dummy ? S.taker === 0 : S.turn === 0;
+  const trLabel = k => k<4 ? T.trump+' '+SUIT[k]+' '+pack.suits[k] : T.names[k-4];
+  function bidLog() {
+    return (S.auction || []).map(([p,b])=>SEAT[p]+' '+(b || T.pass)).join(' · ');
+  }
+  function contractLine(d) {
+    const name=S.teams ? d.p%2 ? T.them : T.us : SEAT[d.p];
+    const score=(d.won ? '+' : '−')+d.bid;
+    const label=name+' · '+d.made+'/'+d.bid+' ('+score+')';
+    if (!d.number) return label;
+    const all=S.buried ? 16 : 13;
+    const reason=d.won ? d.number===all ? T.lastMade : T.wonAt.replace('{}',d.number) :
+      d.number===all ? T.shortBy.replace('{}',d.bid-d.at) :
+      T.lostAt.replace('{}',d.number).replace('{}',d.bid-d.at).replace('{}',all-d.number);
+    return label+' · '+reason;
+  }
+  function trInfo() {
+    tags[2].hidden=!!S.buried;
+    if (S.phase==='bury' && !S.turn && !busy) {
+      act.hidden=false; act.disabled=picks.length!==4;
+      act.style.left=geo.cx+'px'; act.style.top=geo.cy+'px';
+      act.textContent='Göm · '+picks.length+'/4';
+    }
+    tags[0].hidden = !S.turn && (KING && S.phase==='select' || BAT && phone.matches && S.phase==='bid' || S.phase==='bury');  
+    const n = S.handNo+1+' / '+S.o.deals, playing = S.kind >= 0;
+    const title = S.phase==='bury' ? S.turn?'Dört kâğıt gömüyor':'Gömeceğin dört kâğıdı seç' : playing ? trLabel(S.kind) : S.fixed ? T.fixed : KING ? T.select : S.phase === 'name' ? T.name : T.auction;
+    const caller = S.teams && S.taker === 2 ? SEAT[2] : S.taker >= 0 ? SEAT[S.taker] : '';
+    info.textContent = [n,caller,title,S.dummy > 0 ? T.open+' '+(S.dummy === 2 ? T.partner : SEAT[S.dummy]) : S.dummy === 0 ? T.open+' '+T.you : ''].filter(Boolean).join(' · ');
+    if (BAT) {
+      if (S.phase==='bid' && S.auction?.length) info.textContent=bidLog();
+      if (playing) {
+        const seat=S.fixed ? 0 : S.taker;
+        const made=S.taken[seat]+(S.teams ? S.taken[seat^2] : 0);
+        const progress=made+'/'+S.bids[seat];
+        info.textContent=[n,caller || SEAT[seat],progress,title,S.dummy>=0 ? T.open+' '+SEAT[S.dummy] : ''].filter(Boolean).join(' · ');
+      }
+    }
+    tags.forEach((e,p) => {
+      const b = S.bids[p], name = SEAT[p];
+      let value=b<0 ? '' : b || T.pass;
+      if (KING) value=S.pts[p];
+      else if (playing) value=b ? S.taken[p]+'/'+b : T.pass+' · '+S.taken[p]+(geo.W < 380 ? '' : ' '+T.trick);  
+      e.textContent = name+(value !== '' ? ' · '+value : '');
+    });
+  }
+  function trAsk(a) {
+    return new Promise(ok => {
+      box = add('div','pick'); box.dataset.phase = S.phase; box.setAttribute('role','dialog');
+      const select = S.phase === 'select', check = S.phase === 'check', bid = S.phase === 'bid';
+      const title = check ? (S.kind === 8 ? T.checkHeart : T.checkTrump) : bid ? T.ask : select ? T.askGame : T.name;
+      box.setAttribute('aria-label',title);
+      box.innerHTML = '<p>'+esc(title)+'</p>'; mark(true);
+      function button(x,label,cls='') {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.bid = x; b.disabled = !a.includes(x);
+        b.textContent = label; b.className = cls;
+        b.onclick = () => { box.remove(); box = null; ok(x); }; box.append(b); return b;
+      }
+      if (select) {
+        const table = document.createElement('table');
+        const row = (label,list) => '<tr><th>'+esc(label)+'</th>'+list.map(x => '<td>'+esc(x)+'</td>').join('')+'</tr>';
+        table.innerHTML = row(T.leftOver,SEAT)+row(T.penalty,S.quota.map(q => q[0]))+row(T.trump,S.quota.map(q => q[1]));
+        box.append(table);
+        S.open.forEach((v,i) => button(i+4,T.names[i]+' · '+v,'pen'));
+      }
+      if (check) { button(0,T.keepDeal); button(1,T.redeal); }
+      else if (bid) {
+        const cost=b=>b===(S.buried ? 16 : 13) ? T.cost :
+          [b,b,b+1,b,b-1,b].reduce((s,n)=>s.replace('{}',n),T.example);
+        const example=a.includes(6) ? 6 : a[0];
+        box.firstChild.textContent=example ? T.ask : T.pass;
+        for (const x of a) {
+          const b=button(x,x || T.pass);
+          if (x) b.setAttribute('aria-description',cost(x));
+        }
+        placeBox();
+        box.querySelector('button').focus({preventScroll:true});
+        return;
+      }
+      else SUIT.forEach((s,i) => button(i,s,i%2 ? 'r' : '').setAttribute('aria-label',trLabel(i)));
+      placeBox(); box.querySelector('button:enabled').focus({preventScroll:true});
+    });
+  }
+  async function trTurn() {
+    busy = true; render();
+    const p = S.turn, check = S.phase === 'check';
+    if (p) await think(550);
+    const x = p ? R.chooseTrump(S,p,level) : await trAsk(R.options(S));
+    R.take(S,x); save(); if (KING) layout(); render();
+    if (check && x) { tell(T.cancelDeal); await hold(1200); tell(''); await dealAnim(); }
+    else if (S.phase === 'play') await hold(750);
+  }
+  function trEnd(restore=false) {
+    busy = false;
+    const pts = R.score(S).pts;
+    if (!restore) {
+      totals = totals.map((v,p) => v+pts[p]); handNo++; dealer = KING ? S.taker : R.nextDealer(S);
+      sheet.push({p:S.taker,k:S.kind,pts});
+    }
+    const over = R.over(S), out = R.out(S,totals), cols = S.teams ? [0,1] : S.buried ? [0,1,3] : [0,1,2,3];
+    const draw = !KING && Table.placing(cols.map(p=>totals[p]))==='draw';
+    if (over && !restore && !draw) wins[out[0] ? 0 : 1]++;
+    if (BAT) S.decided=R.decision(S).trick;
+    render(); save();
+    const header = S.teams ? [T.us,T.them] : cols.map(p=>SEAT[p]);
+    const row = (label,list,sum=false) => '<tr'+(sum?' class="sum"':'')+'><th>'+esc(label)+'</th>'+cols.map(p => '<td>'+esc(list[p])+'</td>').join('')+'</tr>';
+    const lines = KING ? sheet.map(({k,pts},i) => row((i+1)+'. '+(k<4 ? T.trump+' '+SUIT[k] : T.names[k-4]),pts)).join('') :
+      row(T.bid,S.teams ? cols.map(p => p === S.taker%2 ? S.bids[S.taker] : T.pass) : S.bids.map(b => b || T.pass))+
+      row(T.taken,S.teams ? cols.map(p => S.taken[p]+S.taken[p+2]) : S.taken)+row(T.thisHand,pts);
+    const html = (BAT && S.auction ? '<p>'+esc(bidLog())+'</p>' : '')+
+      '<table><thead><tr><th></th>'+header.map(n => '<th>'+esc(n)+'</th>').join('')+'</tr></thead><tbody>'+lines+
+      (over && KING ? row(T.result,out.map(v => v ? T.safe : T.down),true) : '')+row(T.game,totals,true)+'</tbody></table>';
+    const title = S.king >= 0 ? SEAT[S.king]+' · King!' : over ? draw ? T.draw : out[0] ? T.won : T.lost : T.handEnd;
+    finish(title,over && !draw && out[0],html,over ? T.again : T.next,() => over ? newMatch() : newHand());
+  }
+   
+  const bySeats=()=>S.taker<0 ? '' : SEAT[S.taker]+(S.mate<0 ? '' : ' + '+SEAT[S.mate]);
+  function byName(showSeats=true) {
+    const open=S.phase!=='auction', game=open && (S.high===3 || S.high===5) ? pack.suits[S.trump]+'-'+T.names[S.high] : T.names[S.high];
+    return [showSeats && bySeats(),game,open && S.ace>=0 && label(S.ace),S.factor===4 ? T.re : S.factor===2 && T.kontra].filter(Boolean).join(' · ');
+  }
+  function byInfo() {
+    const auction=S.phase==='auction' || S.phase==='redeal';
+     
+    const line=auction && !(S.high && S.turn) ? '' : [bySeats(),byName(false)].filter(Boolean).map(x=>'<span>'+esc(x)+'</span>').join('<i> · </i>');
+    if (contract.line!==line) contract.innerHTML=contract.line=line;
+    tags[0].hidden=S.phase!=='play' || !!S.turn || busy || !!say.textContent;
+    if (S.phase==='kontra') tags.forEach(t=>t.classList.remove('on'));
+  }
+  function byAsk(a) {
+    return new Promise(resolve=>{
+      box=add('div','pick'); box.setAttribute('role','dialog');
+      const choose=b=>{ box.remove(); box=null; resolve(b); };
+      function button(b,text,note,go) {
+        const el=document.createElement('button'); el.dataset.bid=b;
+        el.innerHTML=text+(note ? '<small>'+note+'</small>' : '');
+        el.disabled=!go && !a.includes(b); el.onclick=go || (()=>choose(b)); box.append(el); return el;
+      }
+      function show(mode) {
+        box.className='pick '+mode; box.replaceChildren();
+        const ace=mode==='ruf', solo=mode==='solo' || mode==='soloTout';
+        if (S.phase!=='auction') {
+          box.className='pick double'; box.setAttribute('aria-label',T[S.phase]);
+          button(1,T[S.phase]); button(0,T.no);
+        } else {
+          const title=ace ? T.chooseAce : solo ? T.chooseSuit : S.high ? byName() : T.ask;
+          box.setAttribute('aria-label',title);
+          box.innerHTML='<p>'+title+'</p>';
+          if (ace || solo) {
+            for (const s of ace ? [2,0,3] : [2,0,1,3]) {
+              const pic=ace ? '<i class="mini" style="--r:0;--s:'+s+'"></i>' : view.text(SUIT[s]);
+              button((ace ? 1 : mode==='soloTout' ? 11 : 6)+s,pic+(ace ? label(13*s) : pack.suits[s]));
+            }
+            const note=document.createElement('small'); note.textContent=ace ? T.need : T.soloNeed;
+            box.append(note); button('back',T.back,'',()=>show('byGames'));
+          } else if (mode==='tout') {
+            button(10,T.names[4],T.allEight);
+            button('soloTout',T.names[5],T.allEight,()=>show('soloTout')).disabled=!a.some(b=>b>10);
+            button('back',T.back,'',()=>show('byGames'));
+          } else {
+            const calls=[2,0,3].map(s=>'<span class="'+(a.includes(1+s) ? '' : 'off')+'">'+view.text(SUIT[s])+pack.suits[s]+'</span>').join('');
+            if (S.high) {
+              const note=document.createElement('small');
+              note.textContent=S.duel?.[0]===0 ? T.hold : T.higher;
+              box.append(note);
+            }
+            const ruf=button('ruf',T.names[1]+'<span class="calls">'+calls+'</span>',S.high ? '' : T.need,()=>show('ruf'));
+            ruf.disabled=!a.some(b=>b>0 && b<5);
+            button(5,T.names[2],S.o.tout ? '' : T.alone);
+            button('solo',T.names[3],S.o.tout ? '' : T.solo,()=>show('solo')).disabled=!a.some(b=>b>5 && b<10);
+            if (S.o.tout) button('tout','Tout',T.allEight,()=>show('tout')).disabled=!a.some(b=>b>=10);
+            button(0,S.high ? T.good : T.pass);
+          }
+        }
+        placeBox(); focusBid();
+      }
+      show('byGames'); mark(true);
+    });
+  }
+  async function byTurn() {
+    busy=true; render();
+    const p=S.turn, a=R.bids(S,p);
+    if (p && S.phase==='auction') await hold(430);
+    if (S.phase==='kontra' && p===R.next(S.taker)) await hold(380);
+    const b=a.length===1 ? a[0] : p ? R.chooseBid(S,p,level) : await byAsk(a);
+    R.bid(S,p,b); save(); render();
+    if (b && S.factor>1) await hold(850);
+  }
+  function byEnd(restore=false) {
+    const r=R.score(S);
+    busy=false;
+    if (!restore) {
+      S.result=r; handNo++; dealer=R.next(dealer);
+      totals=totals.map((v,p)=>v+r.pts[p]);
+    }
+    const over=handNo>=S.o.deals, top=Math.max(...totals), win=totals[0]===top, draw=win && totals.indexOf(top)!==totals.lastIndexOf(top);
+    render(); save();
+    const names=[SEAT[S.taker],SEAT[S.mate]].filter(Boolean).join(' + ');
+    const opponents=SEAT.filter((_,p)=>p!==S.taker && p!==S.mate).join(' + ');
+    const eyes=S.high===6 ? '<p>'+names+' · Sie</p>' : S.high ? '<p>'+names+' · '+r.cards+' '+T.eyes+'<br>'+opponents+' · '+(120-r.cards)+' '+T.eyes+'</p>' : '';
+    const extra=[T.bonus[r.bonus],r.run && r.run+' '+T.run].filter(Boolean).join(' · ');
+    const rows=SEAT.map((n,p)=>'<tr><th>'+n+'</th>'+(S.high ? '' : '<td>'+S.cards[p]+'</td>')+'<td>'+(r.pts[p]>0 ? '+' : '')+r.pts[p]+'</td><td>'+totals[p]+'</td></tr>').join('');
+    const html='<p>'+byName(false)+'</p>'+eyes+(extra ? '<p>'+extra+'</p>' : '')+'<table><thead><tr><th></th>'+(S.high ? '' : '<th>'+T.eyes+'</th>')+'<th>'+T.thisHand+'</th><th>'+T.game+'</th></tr></thead><tbody>'+rows+'</tbody></table>';
+    finish(over ? draw ? T.draw : win ? T.won : T.lost : T.handEnd,over && win && !draw,html,over ? T.again : T.next,()=>over ? newMatch() : newHand());
+  }
+
+  const slot = () => KEY + (day ? '-daily' : '');
+  const daily = MN && Soli.challenge(T,null,() => ({
+    started: S?.tricks || S?.trick.length || handNo,
+    resume: day && localStorage.getItem(KEY) ? () => openTable('') : null
+  }));
+  function openTable(date) {
+    day = date;
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(slot())); } catch {}
+    if (saved?.S?.g !== G || (saved.day || '') !== date) saved = null;
+    const url = new URL(location.href);
+    if (day) url.searchParams.set('daily',''); else url.searchParams.delete('daily');
+    history.replaceState(history.state,'',url);
+    $('day').setAttribute('aria-pressed',String(!!day));
+    gen++; arrived([]); EndShow.reset(); Computer.reset(); Computer.forget(); $('end').hidden = true;
+    box?.remove(); box = null; ended = false; busy = true;
+    S = saved?.S; handNo = saved?.handNo || 0;
+    daily(day);
+    layout(); tell('');
+    if (!saved) return newMatch();
+    ({ totals, bags, dealer, wins, carry } = saved);
+    matchRules = S.o;
+    if (S.phase === 'done') return jEnd(!!S.result);
+    render(); run(next);
+  }
+
+   
+  let carry = 0, matchRules, ended = false;
+  function newMatch() {
+    if(BE && day && S) { location.assign(location.pathname); return; }
+    sheet = []; carry = 0; matchRules = BE && day ? {day,colour:1,alone:5,deals:1,early:false} : portugal ? { ...rules, portugal } : { ...rules }; totals = [0, 0, 0, 0]; bags = [0, 0]; handNo = 0; dealer = day ? BE ? 3 : Soli.dayIndex(day,4) : TR && rules.mode===3 ? [0,1,3][Math.floor(Math.random()*3)] : CR ? R.seats(rules.players)[Math.floor(Math.random()*rules.players)] : Math.floor(Math.random() * 4); newHand(true); }
+  function newHand(fresh = false) {
+    ended = false;
+    play?.reset();
+    Computer.reset(); Computer.forget();
+    if (box) { box.remove(); box = null; }
+    if (CH || JASS || TS) call.textContent = '';
+    calling = false;
+    if (CH) call.classList.remove('weis','notice');
+    if (HR) call.classList.remove('zvanja');
+    EndShow.reset(); arrived([]); gen++; busy = true; picks = []; lastHand = null; $('end').hidden = true; tell('');
+    if (AT) alpineSeed();
+    const index = BE && day && !fresh ? S.dailyIndex+1 : 0;
+    const cutPack = FR && replay && replay.rest.length>7 ? replay.rest.slice(7) : day ? R.daily(day,BE ? index : handNo) : BE && !fresh ? R.gather(S) : FR && !fresh && S ? S.won.flat() : undefined;
+    if (play) {
+      const current=TR || FR ? matchRules : {...rules};
+      const context=[...totals,...bags,carry,...(cutPack || [])];
+      S=play.deal(Table.setRandom,level,current,dealer,handNo,context,()=>
+        BAT ? R.start(dealer,current,handNo,sheet) : R.start(dealer,current,handNo,cutPack));
+    } else S = DK ? R.start(dealer,matchRules,handNo,undefined,fresh ? [] : S.played) : TR ? R.start(dealer,matchRules,handNo,sheet) : R.start(dealer, AT || BY || CH || JASS || TS || FAMILY || EU || PIN || CR || PT || MN || HOME ? matchRules : { ...rules }, handNo, cutPack);
+    if (AT) { S.totals=totals.slice(0,2); S.day=today; }
+    if (BE && day) S.dailyIndex=index;
+    if (MN) S.carry = carry;
+    if (TR || CR) layout(); save(); render();
+    if (play) return run(next);
+    if(BE && fresh) fitHand();
+    run(async () => { await dealAnim(); await next(); });
+  }
+  async function dealAnim() { const keep = S; S = { ...S, hand: [[], [], [], []] }; render(); S = keep; await hold(120); render(); await hold(quiet ? 0 : 520); }
+   
+  const hrName = a => a.pts+' · '+(a.type === 'square' ? '4 × '+NAME[a.rank] : a.cards.map(c => NAME[rk(c)]).join(' ')+' '+SUIT[a.suit]);
+  async function hrMelds() {
+    busy = true; render();
+    const mine = R.declarations(S.hand[0],S.trump,S.o.prefer);
+    if (mine.length) { tags.forEach((tag,p) => tag.classList.toggle('on',!p)); light(); }
+    const show = !mine.length || !await ask(mine.map(hrName).join('\n'),[T.declare,T.hide]);
+    R.show(S,show); save(); render();
+    for (const a of S.winners) {
+      call.classList.add('zvanja');
+      call.innerHTML = view.text(SEAT[a.p]+' · '+T.bonus)+'<br>'+view.text(hrName(a));
+      await hold(1800);
+      call.classList.remove('zvanja'); call.textContent = '';
+    }
+  }
+  async function askMelds() {
+    const picked = [];
+    for (const a of R.declarations(S.hand[0], S.trump)) {
+      if (picked.some((b) => b.cards.some((c) => a.cards.includes(c)))) continue;
+      const label = T.declare + ' ' + meldName(a).replace(T[a.type], T[a.type].toLowerCase());
+      if (!await ask(T.ask, [label, T.hide])) picked.push(a);
+    }
+    S.choice = picked; save();
+  }
+   
+  const chName = t => t<0 ? T.push : t===4 ? T.high : t===5 ? T.low : SUIT[t]+' '+view.suit(t);
+  const chTimes = t => S.o.factors && t>=0 ? ' ×'+R.factor(S,t) : '';
+  async function chTrump() {
+    busy=true; render();
+    const p=S.turn, list=R.options(S);
+    if (p) await think(650);
+    const t=p ? R.chooseTrump(S,p,level) : list[await ask(S.pushed ? T.pushed : T.ask,list.map(chName),list)];
+    R.take(S,t,totals); save(); render();
+    if (t<0) {
+      call.textContent=p ? SEAT[p]+' '+T.shove : T.sent;
+      await hold(1350); call.textContent='';
+    } else await hold(650);
+  }
+   
+  async function showSet(p,cards) {
+    calling = true;
+    call.classList.add('weis','accuso');
+    const top = geo.partner[1], foot = geo.mine[2], n = cards.length;
+    call.style.left = geo.cx+'px'; call.style.top = (top+foot)/2+'px';
+    call.style.setProperty('--w', Math.min((geo.W-46-6*n)/n, Math.max(geo.cw, Math.min(84,(foot-top-46)/1.6)))+'px');  
+    tags.forEach((tag,i) => tag.classList.toggle('on',i === p)); light();  
+    call.innerHTML = esc(SEAT[p]+' · '+T.accusi+' +'+cards.length)+'<span>'+cards.map(c => CardReview.mini(col(c),su(c),label(c))).join('')+'</span>';
+    await hold(1800);
+    call.textContent = ''; call.classList.remove('weis','accuso'); calling = false;
+  }
+  async function chShow(p,key,pts,a) {
+    calling=true; if (say.classList.contains('waiting')) tell('');
+    call.classList.toggle('weis',!!a);
+    call.classList.toggle('notice',!a);
+    const cards=a ? '<br>'+view.text(a.square ? '4 × '+NAME[rk(a.cards[0])] : SUIT[su(a.cards[0])]+' '+a.cards.map(c=>NAME[rk(c)]).join(' ')) : '';
+    call.innerHTML=esc(SEAT[p]+' · '+T[key]+' '+pts+chTimes(S.trump))+cards;
+    await hold(a ? 2200 : 1100);
+    call.textContent=''; call.classList.remove('weis','notice'); calling=false;
+  }
+  function chEnd(restore=false) {
+    const r=R.score(S);
+    busy=false;
+    if (!restore) {
+      S.result=r; handNo++; dealer=S.fore;
+      for (const k of [0,1]) totals[k]+=r.pts[k];
+    }
+    const over=Math.max(...totals)>=S.o.target, win=totals[0]>=S.o.target;
+    if (over && !restore) wins[win ? 0 : 1]++;
+    render(); save();
+    const rows=['cards','last','extra','weis','stock'].filter(k=>k==='cards' || r[k].some(Boolean)).map(k=>[T[k],r[k]]);
+    rows.push([T.thisHand+chTimes(S.trump),r.pts],[T.game,totals]);
+    const html='<p>'+contract.innerHTML+'</p><table><thead><tr><th></th><th>'+T.us+'</th><th>'+T.them+'</th></tr></thead><tbody>'+
+      rows.map(([n,v])=>'<tr class="'+(v===totals ? 'sum' : '')+'"><th>'+n+'</th><td>'+v[0]+'</td><td>'+v[1]+'</td></tr>').join('')+'</tbody></table>';
+    finish(over ? win ? T.won : T.lost : T.handEnd,win,html,over ? T.again : T.next,()=>over ? newMatch() : newHand());
+  }
+  async function manilleCall() {
+    const p = S.turn, bids = R.options(S);
+    const name = b => b < 4 ? (CAT ? T.suits[b]+' ' : '')+SUIT[b] :
+      [T.noTrump,T.delegate,T.raises[S.raises],T.pass][b-4];
+    busy = true; render();
+    let b;
+    if (p) {
+      await think(610);
+      b = R.chooseTrump(S,p,level);
+    } else {
+      const lastCall = S.calls.findLast(([,bid]) => bid !== 7);
+      const question = S.taker < 0 ? S.dealer === 0 ? T.ask : T.partnerAsk :
+        SEAT[lastCall[0]]+' · '+(S.raises ? T.raises[S.raises-1] : S.trump === 4 ? T.noTrump : pack.suits[S.trump])+
+        ' · '+T.raiseAsk+' ×'+(2*R.factor(S));
+      b = bids[await ask(question,bids.map(name),bids)];
+      Soli.played();
+    }
+    const message = SEAT[p]+' · '+name(b);
+    R.take(S,b); save(); render();
+    if (p) {
+      tell(message);
+      await hold(900);
+      tell('');
+    } else await hold(280);
+  }
+
+  function manilleTip(card) {
+    if (!S.trick.length) return T.leadTip;
+    const led = su(S.trick[0][1]), same = S.hand[0].filter(c => su(c) === led);
+    const follow = T.follow+' '+SUIT[led];
+    if (same.length && card != null && su(card)!==led) return follow;
+    const L = R.legal(S,0), win = R.winner(S);
+    const takes = c => R.winner({...S,trick:[...S.trick,[0,c]]}) === 0;
+    if (win%2 && L.every(takes)) {
+      if (same.length) return T.beat+' '+SUIT[led];
+      return S.trick.some(([,c])=>su(c)===S.trump) ? T.overcut : T.cut;
+    }
+    if (L.length < (same.length || S.hand[0].length)) {
+      if (!CAT) return T.discardTip;
+      if (card != null || !L.some(c => R.value(c) || takes(c))) return T.discardTip;
+    }
+    return same.length ? follow : T.turn;
+  }
+  async function next() {
+    for (;;) {
+      if (AT && S.phase!=='done') {
+        if (S.phase==='play' && !S.turn) { busy=false; render(); return; }
+        await alpineTurn(); continue;
+      }
+      if (BE && S.phase==='redeal') { tell(T.redeal); await hold(1350); return newHand(); }
+      if (BE && ['bid','switch'].includes(S.phase)) {
+        const p=S.turn;
+        busy=!!p; render();
+        let a;
+        if(p) { await think(870); a=R.chooseBid(S,p,level); }
+        else {
+          box=add('div','pick'); placeBox();
+          a=await new Promise(ok=>wies.ask(S,box,ok));
+          box.remove(); box=null; busy=true; Soli.played();
+        }
+        R.bid(S,p,a); save(); render();
+        if(S.phase==='play' || S.phase==='discard') { tell(wies.announce(S)); await hold(1150); tell(''); }
+        continue;
+      }
+      if (BY && S.phase==='redeal') { tell(T.redeal); await hold(1450); dealer=R.next(dealer); return newHand(); }
+      if (BY && !['play','done'].includes(S.phase)) { await byTurn(); continue; }
+      if (DK && S.phase==='reserve') { await dkReserve(); continue; }
+      if (DK && S.phase==='play' && S.turn) {
+        const n=R.chooseCall(S,S.turn,level);
+        if (n && R.call(S,S.turn,n)) { save(); render(); await hold(750); }
+      }
+      if (TR && S.phase==='bury') {
+        busy=!!S.turn; render();
+        if (!busy) return;
+        await think(750); R.bury(S,R.buryChoice(S)); save(); render(); continue;
+      }
+      if (TR && !['play','done'].includes(S.phase)) { await trTurn(); continue; }
+      if (CR && S.phase === 'bid') { await crAuction(); continue; }
+      if (CR && S.phase === 'redeal') { tell(T.redeal); await hold(1450); dealer = S.next[S.dealer]; return newHand(); }
+      if (PIN && !['play','done'].includes(S.phase)) { if (!await pinTurn()) return; continue; }
+      if (S.phase === 'trump') { if (MN) await manilleCall(); else if (CH) await chTrump(); else await trump(); continue; }
+      if (HR && S.phase === 'meld') { await hrMelds(); continue; }
+      if (S.phase === 'discard') {
+        busy = !!S.turn; render();
+        if (!busy) { tell(T.discard); return; }
+        await think(650); R.discard(S,...R.chooseDiscard(S,S.turn,level,totals)); save(); render(); continue;
+      }
+      if (S.phase === 'pass') { busy = false; render(); tell(T.passTip); return; }
+      if (S.phase === 'bid') {
+        if (S.turn === 0) {
+          busy = false; render(); const lo = R.minBid(S), n = OH ? S.size+1 : 14 - lo;
+          const i = await ask(OH && R.bids(S,0).length < n ? T.hook : T.bidAsk, Array.from({ length: n }, (_, k) => (k + lo === 0 && !OH ? T.nil : String(k + lo))));
+          busy = true; R.bid(S, 0, i + lo); save(); render(); continue;
+        }
+         
+        busy = true; render(); await hold(520); R.bid(S, S.turn, R.chooseBid(S, S.turn, level)); save(); render(); continue;
+      }
+      if (S.phase === 'done') { play?.clear(); return endHand(); }
+      if (S.low && !R.legal(S, S.turn).length) {
+        busy = true; render(); const tag = tags[S.turn]; tag.textContent = SEAT[S.turn] + ' · ' + T.pass;
+        await think(720); R.play(S, S.turn, -1); save(); continue;
+      }
+      if (SA && !S.turn && !S.tricks && S.choice == null) {
+        const a = R.offer(S,0);
+        if (a) { busy = true; render(); S.choice = !await ask(T.declare, [T.declare+' '+saCall('show',a), T.hide]); save(); }
+      }
+      if (BG && !S.turn && !S.tricks && !S.choice) await askMelds();
+      if (play && myTurn()) {
+        busy=false; Computer.free(true,true);  
+        const legal=R.legal(S,S.turn);
+        const c=play.choice(S.hand[S.turn],legal);
+        if (c!=null) {
+          if (!legal.includes(c)) render();
+          return tapCard(c);
+        }
+        render();
+        tell(S.turn ? T.playDummy : S.trick.length && play.opening(S.tricks) || (!S.trick.length && !S.tricks && T.leadTip || T.turn));
+        return;
+      }
+      if (myTurn()) { busy = false; render(); tell(BE ? wies.tip(S) : MN ? manilleTip() : BY ? '' : TR ? S.turn ? T.playDummy : T.turn : SA ? saTip() : S.tricks === 0 && !S.trick.length && !S.low ? T.leadTip : T.turn || ''); return; }
+      busy = true;
+      if (!play || !S.trick.length) render();
+      await think(play ? 430 : S.trick.length ? 520 : 700); await playCard(S.turn, R.choose(S, S.turn, level, totals));
+    }
+  }
+  async function playCard(p, c) {
+    if (p) Soli.speak(CR ? crSeat(p) : SEAT[p],label(c));  
+    if (SA) els[c].classList.remove('hint');
+    const bonus = (CR || AT && !S.wat) && R.call(S,p,c);
+    const w = CH ? R.play(S,p,c,totals) : R.play(S, p, c); if (!p) Soli.played();
+    if (w >= 0 && S.last?.length) (S.review ||= []).push({trick:S.last,winner:w});
+    if (bonus) { render(); if (AT) tags[0].hidden=true; tell((AT ? SEAT[p]+' · '+pack.suits[su(c)] : crSeat(p)+' · '+T.call)+' +'+bonus); await hold(1050); tell(''); }
+    if (CH && S.calls.length) {
+      if (w>=0) S.collect=S.last;
+      render();
+      for (const [q,key,n] of S.calls) await chShow(q,key,n);
+    }
+    if (TS) for (const [q,cards] of S.calls) {
+      if (w >= 0) S.collect = S.last;
+      render(); await showSet(q,cards);
+    }
+    if (JASS && S.calls.length) {
+      if (w >= 0) S.collect = S.last;
+      render();
+      for (const [q, key, n] of S.calls) await announce(q, SA ? saCall(key,n) : BG && n ? meldName(n) : T[key].replace('{}', key === 'square' ? T.squares[n] : n));
+    }
+    if (w < 0) { render(); save(); if (!play) await hold(120); return; }
+    if (MN || play) save();  
+    S.collect = S.last; render();
+    if (play) {
+      const version=gen;
+      await play.pause();
+      if (version!==gen) throw STOP;
+    } else await hold(950);
+    S.collect = null;
+    if (play && S.phase==='done') return;
+    render(); save();
+    if (CH && S.tricks===1) for (const a of S.open) await chShow(a.p,'weis',a.pts,a);
+    if (SA && S.tricks === 1 && S.best) {
+      const p = S.bestSeat, a = S.projects[p][0];
+      if (S.declared.some((v,q) => q%2 !== S.owner && v === a.type))
+        await announce(p, T.projects[a.type]+' · '+(a.square ? T.square+' ' : '')+NAME[a.rank]);
+    }
+    if (BG && S.tricks === 1) for (const a of S.winners) await announce(0, a ? SEAT[a.p] + ' · ' + meldName(a) : T.cancelled);
+    if (!play) await hold(260);
+  }
+  async function tapCard(c) {
+    if (play && S?.phase==='play' && !S.hand[myTurn() ? S.turn : 0].includes(c)) return;
+    if (play && busy && S?.phase==='play' && S.hand[0].includes(c) && S.dummy!==0 && !box) return play.select(els[c]);
+    if (busy || !S || (BY && box)) return;
+    if (S.phase === 'discard') {
+      busy = true; tell(''); R.discard(S,c); save(); render(); return run(next);
+    }
+    if (S.phase==='bury' || PIN && S.phase === 'exchange') { picks = picks.includes(c) ? picks.filter(x => x !== c) : picks.length < 4 ? [...picks,c] : picks; render(); return; }
+    if (S.phase === 'pass') { picks = picks.includes(c) ? picks.filter((x) => x !== c) : picks.length < 3 ? [...picks, c] : picks; render(); return; }
+    if (S.phase !== 'play' || !myTurn()) return;
+    const L = R.legal(S, S.turn); if (!L.includes(c)) {
+      if (BY) tags[0].hidden=true;
+      if (AT) return flash(L.map(x=>els[x]));
+      if (BE) tell(wies.tip(S));
+      else if (BY) tell(!S.trick.length ? T.leadAce : L.length===1 && L[0]===S.ace ? T.forced :
+        R.suit(S,S.trick[0][1])===R.suit(S,L[0]) ? R.suit(S,L[0])===4 ? T.trump : T.follow : T.bound);
+      else if (MN) tell(manilleTip(c));
+      else if (DK) tell(R.color(S,L[0])===4 ? T.cut : T.follow);
+      else if (CH) tell(su(c)===S.trump ? T.cut : S.trump>=4 || su(S.trick[0][1])===S.trump ? T.same : T.follow);
+      else if (BAT) {
+        const {key,card}=R.reason(S,S.turn,c);
+        tell(key==='beat' ? T.beat.replace('{}',T.accusative[rk(card)]) : T[key]);
+      }
+      else if (TR) tell(!S.trick.length && !S.broken && S.trump >= 0 ? T.ban : T.follow);
+      else if (SA) tell(saTip());
+      else if (PIN || CR) {
+        const suit = su(L[0]);
+        tell(L.length < S.hand[0].filter(x => su(x) === suit).length ? T.beat : suit === su(S.trick[0][1]) ? T.follow : T.cut);
+      } else if (HR || CC) {
+        const suit = su(L[0]), follow = suit === su(S.trick[0][1]), over = L.length < S.hand[0].filter(x => su(x) === suit).length;
+        tell(follow ? over ? T.raise : T.follow : over ? T.overcut : T.cut);
+      } else if (BG) {
+        const led = su(S.trick[0][1]), same = S.hand[0].filter((x) => su(x) === led);
+        tell(same.length ? L.length < same.length ? T.raise : T.follow : S.trick.some(([, x]) => su(x) === S.trump) ? T.overcut : T.cut);
+      } else if (FR) {
+        const led=su(S.trick[0][1]), hasSuit=S.hand[0].some(x=>su(x)===led);
+        const over=S.hand[0].some(x=>su(x)===S.trump && !L.includes(x));
+        tell(hasSuit && (led!==S.trump || su(c)!==led) ? T.follow : over ? T.overcut : T.cut);
+      } else if (G==='callbreak' && S.trick.length && !S.hand[0].some(x=>su(x)===su(S.trick[0][1]))) {
+        tell(S.trick.some(([,x])=>su(x)===0) ? T.higherSpade : T.playSpade);
+      } else if (G==='callbreak' && S.trick.length && su(c)===su(S.trick[0][1])) {
+        tell(T.beat);
+      } else if (G==='spades' && !S.trick.length) {
+        tell(T.unbroken);
+      } else if (S.g === 'hearts' && S.trick.length && !S.tricks && S.o.firstClean && !S.hand[0].some((x) => su(x) === 2)) {
+        tell(OPTS.find((o) => o.id === 'firstClean').label);
+      } else if (!S.low) tell(S.trick.length ? T.follow : S.g === 'hearts' ? S.tricks === 0 ? T.lead2c : T.notYet : T.ban || T.notYet);
+      return flash(L.map((x) => els[x]));
+    }
+    busy = true; tell(''); await run(async () => { await playCard(S.turn, c); await next(); });
+  }
+  function doPass() {
+    if (PIN) {
+      if (busy || S.turn || S.phase !== 'exchange' || picks.length !== 4) return;
+      busy = true; R.pass(S,picks); picks = []; save(); render(); return run(next);
+    }
+    if (busy || !S || S.phase !== 'pass' || picks.length !== 3) return;
+    busy = true; const all = [picks, ...[1, 2, 3].map((p) => R.choosePass(S, p))]; picks = []; R.pass(S, all); save();
+    run(async () => { render(); tell(T.received); Soli.speak(T.received,S.received.map(label).join(', ')); S.received.forEach((c) => els[c].classList.add('sel')); await hold(1600); S.received.forEach((c) => els[c].classList.remove('sel')); tell(''); await next(); });
+  }
+  function manilleResult(r) {
+    if (r.side < 0) return T.tie;
+    const excess = r.total[r.side]+' − '+R.base;
+    const sum = r.times>1 ? '('+excess+') × '+r.times : excess;
+    return (r.sweep ? T.sweep+' · ' : '') + [T.us,T.them][r.side]+' · '+sum+' = '+r.pts[r.side];
+  }
+  const third = n => (Math.floor(n/3) || (n%3 ? '' : 0))+['','⅓','⅔'][n%3];  
+  function jEnd(restore = false) {
+    const r = restore ? S.result : R.score(S, carry), t = S.taker % 2;
+    busy = false;
+    if (!restore) {
+      S.result = r; carry = r.carry; handNo++; dealer = FR ? R.next(S.dealer,S.o) : R.next(S.dealer);
+      totals[0] += r.pts[0]; totals[1] += r.pts[1];
+    }
+    const outcome = (PIN || FR) && R.match(S,totals), over = PT || MN || TS ? R.over(S,totals) : PIN || FR ? outcome >= 0 : CC || SA || EU || BG || HR ? R.over(S, totals, r) : handNo >= S.o.deals;
+    if (SA) return saEnd(r,over,restore);
+    const result = BG && !S.o.target ? r.total : totals;
+    const draw = PIN || FR ? outcome === 2 : result[0] === result[1], win = PIN ? outcome === 0 : result[0] > result[1] && !draw;
+    if (BG || HR) $('end').classList.add('bg-score');
+    if (!restore && over && !draw) wins[win ? 0 : 1]++;
+    save(); render();
+    if (EU || PIN || PT || MN || TS) {
+      const line = TS ? over ? T.us+' '+totals[0]+' · '+T.them+' '+totals[1] : r.pts[0] === r.pts[1] ? T.draw : r.pts[0] > r.pts[1] ? T.handWon : T.handLost : MN ? manilleResult(r) : PT ? r.side < 0 ? carry <= 1 ? T.draw : T.extra.replace('{}',carry) : (r.tricks[r.side] === 10 ? T.sweep : T.made)[r.side] : PIN ? (r.failed ? T.failed : T.made)[t] : (r.failed ? T.failed : r.tricks[t] < 5 ? T.made : S.out < 0 ? T.march : T.loner)[t];
+      const rows = TS ? [[T.cardPoints,r.cards.map(third)],[T.lastTrick,r.last],...(S.o.accusi ? [[T.accusi,r.acc]] : []),[T.total,r.pts],[T.game,totals]] : MN ? [[T.tricks,r.tricks],[T.cardPts,r.cards],[T.thisHand,r.pts],[T.game,totals]] : PT ? [[T.tricks,r.tricks],[T.points,r.cards],[T.thisHand,r.pts],[T.game,totals]] : PIN ? [[T.meld,r.meld],[T.cards,r.cards],[T.thisHand,r.pts],[T.game,totals]] : [[T.tricks, r.tricks], [T.points, r.pts], [T.game, totals]];
+      if (MN) {
+        if (R.trickValue) rows.splice(2,0,[T.subtotal,r.total]);
+        rows.at(-1)[0] += ' / '+S.o.target;
+        if (day && over) Soli.finish(G,day);
+      }
+      const heading = CAT && S.trump < 4 ? T.trump+' · '+pack.suits[S.trump]+(r.times > 1 ? ' ×'+r.times : '') : contract.textContent;
+      const scoreCell = (v,i) => {
+        const marks = portugal && v === totals && v[i] > 0 && v[i] <= 7 ? ' <span aria-hidden="true">'+ '/'.repeat(v[i]) +'</span>' : '';
+        return '<td>'+esc(v[i])+marks+'</td>';
+      };
+      const html = (PIN || MN ? '<b>'+esc(heading)+'</b>' : '') + '<p>' + esc(line) + '</p><table><thead><tr><th></th><th>' + esc(T.us) + '</th><th>' + esc(T.them) +
+        '</th></tr></thead><tbody>' + rows.map(([name,v]) => '<tr class="' + (v === totals ? 'sum' : '') + '"><th>' + esc(name) + '</th>' + scoreCell(v,0) + scoreCell(v,1) + '</tr>').join('') + '</tbody></table>';
+      return finish(over ? draw ? T.draw : win ? T.won : T.lost : T.handEnd, over && win, html, over ? T.again : T.next, () => over ? day ? openTable('') : newMatch() : newHand());
+    }
+    if (HR && S.belot >= 0) return finish(win ? T.won : T.lost,win,'<p>'+esc(SEAT[S.belot]+' · '+T.belot)+'</p>',T.again,newMatch);
+    const rows = HR ? [[T.cardPts,r.cards],[T.bonus,r.bonus],[T.belote,r.belote],[T.last,r.last]] : BG ? [[T.cardPts, r.cards], [T.bonus, r.bonus], [T.belote, r.belote], [T.last, r.last], [T.extra, r.extra], [T.total, r.total, 'sum']] : [[T.cardPts, r.cards], [T.last, r.last]];
+    if (!BG && r.sweep >= 0) rows.push([T.extra, r.extra]);
+    if (CC || FR) rows.push([T.belote, r.belote]);
+    if (NL || S.o.annonces) rows.push([T.bonus, r.bonus]);
+    if (CC || HR) rows.push([T.total,r.total,'sum']);
+    if (r.awarded?.some(Boolean)) rows.push([T.awarded, r.awarded]);
+    if (!HR || r.failed) rows.push([T.thisHand, r.pts, 'sum']);
+    rows.push([T.game, totals, 'sum']);
+    const line = CC ? ccResult(r) : HR ? (r.failed ? T.failed : T.made)[t] : r.dispute ? (BG && !S.o.target ? T.equal : T.dispute.replace('{}', carry)) : r.sweep >= 0 ? T.sweep[r.sweep] : (r.failed ? T.failed : T.made)[t];
+    const hanging = BG ? `<tr><th>${esc(T.hanging)}</th><td colspan="2">${carry}</td></tr>` : '';
+    const html = `${CC || HR ? '<b>'+contract.innerHTML+'</b>' : BG ? '<b>' + view.text(bgContract()) + '</b>' : ''}<p>${esc(line)}</p><table><thead><tr><th></th><th>${esc(T.us)}</th><th>${esc(T.them)}</th></tr></thead><tbody>${rows.map(([name, v, cls]) => `<tr class="${cls || ''}"><th>${esc(name)}</th><td>${v[0]}</td><td>${v[1]}</td></tr>`).join('')}${hanging}</tbody></table>`;
+    finish(over ? (draw ? T.draw : win ? T.won : T.lost) : T.handEnd, over && win, html, over ? T.again : T.next, () => over ? newMatch() : newHand());
+  }
+  function familyEnd(restore = false) {
+    const r = R.score(S), polish = S.g === 'kierki';
+    busy = false;
+    if (!restore) {
+      totals = totals.map((v, p) => v + r.pts[p]); handNo++; dealer = R.next(S.dealer);
+      sheet.push({ pts: r.pts, trump: S.trump });
+    }
+    const over = R.over(S, totals), best = polish ? Math.max(...totals) : Math.min(...totals);
+    const draw = polish ? totals.filter(n=>n===best).length>1 : Table.placing(totals,true)==='draw', win = !draw && totals[0] === best;
+    if (!restore && over && !draw) wins[win ? 0 : 1]++;
+    render(); save();
+    const row = (n, a, sum) => '<tr class="' + (sum ? 'sum' : '') + '"><th>' + view.text(n) + '</th>' + a.map((v) => '<td>' + v + '</td>').join('') + '</tr>';
+    const lines = PL ? sheet.map(({ pts, trump }, i) => row(!polish ? T.dealOf + ' ' + (i + 1) : i === 11 ? T.lottery : (i + 1) + '. ' + (i < 7 ? T.short[i] : T.names[7] + ' ' + SUIT[trump]), pts)).join('') : row(T.thisHand, r.pts);
+    const html = '<table><thead><tr><th></th>' + SEAT.map((n) => '<th>' + esc(n) + '</th>').join('') + '</tr></thead><tbody>' + lines + row(T.game, totals, true) + '</tbody></table>' +
+      (r.moon >= 0 ? '<p>' + esc(T.moon.replace('{}', SEAT[r.moon]).replace('#', S.g === 'hearts' ? 26 : 15)) + '</p>' : '');
+    finish(over ? draw ? T.draw : win ? T.won : T.lost : T.handEnd, over && win, html, over ? T.again : S.handNo === 10 && polish ? T.lottery : T.next, () => over ? newMatch() : newHand());
+  }
+  function endHand(restore = false) {
+    if (AT) return alpineEnd(restore);
+    if (BY) return byEnd(restore);
+    if (DK) return dkEnd();
+    if (CH) return chEnd();
+    if (TR) return trEnd();
+    if (CR) return crEnd();
+    if (FAMILY) return familyEnd();
+    if (JASS || EU || PIN || PT || MN || TS) return jEnd();
+    if (restore && !S.result && G === 'spades') {
+       
+      const added = R.score(S).bags;
+      S.result = R.score(S, bags.map((n, i) => (n + 10 - added[i]) % 10));
+    }
+    const r = S.result || R.score(S, bags); lastHand = r; busy = false;
+    if (!restore) {
+      S.result = r;
+      if (TEAMS) { totals[0] += r.pts[0]; totals[1] += r.pts[1]; bags = r.bags; } else totals = totals.map((x, p) => Math.round((x + r.pts[p]) * 10) / 10);
+      if (BE) sheet.push(r.pts);
+      handNo++; dealer = R.next(dealer);
+    }
+    const over = G === 'hearts' ? Math.max(...totals) >= S.o.target : TEAMS ? Math.max(totals[0], totals[1]) >= S.o.target && totals[0] !== totals[1] : handNo >= S.o.deals;
+    const result = BE && S.o.deals===1 ? (r.pts[0]>0?'won':r.pts[0]<0?'lost':'draw') : Table.placing(TEAMS ? totals.slice(0,2) : totals,G==='hearts');
+    const iWin = result==='won';
+    if(day && over) Soli.finish(G,day);
+    if (over && !restore && result!=='draw') wins[iWin ? 0 : 1]++;
+    save(); render();
+    const rows = TEAMS ? [[T.us, r.pts[0], totals[0]], [T.them, r.pts[1], totals[1]]] : SEAT.map((n, p) => [n, r.pts[p], totals[p]]);
+    const recap = WH ? '<p>' + T.tricks + ' · ' + (S.taken[0]+S.taken[2]) + ' / ' + (S.taken[1]+S.taken[3]) + '</p>' : OH ? '<p>' + T.tricks + ' · ' + S.taken[0] + ' / ' + S.bids[0] + '</p>' : '';
+    const bids = OH || G === 'callbreak';  
+    const html = BE ? wies.result(S,sheet,totals) : G === 'spades' ? spadesCount(r) : recap + `<table><thead><tr><th></th>${bids ? '<th></th>' : ''}<th>${esc(T.thisHand)}</th><th>${esc(T.game)}</th></tr></thead><tbody>${rows.map(([n, a, b], p) => `<tr><th>${esc(n)}</th>${bids ? '<td>'+S.taken[p]+'/'+S.bids[p]+'</td>' : ''}<td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table>${r.moon >= 0 && G === 'hearts' ? `<p>${esc(T.moon.replace('{}', SEAT[r.moon]))}</p>` : ''}`;
+    finish(over ? T[result] : T.handEnd, over && iWin, html, over ? T.again : T.next, () => (over ? newMatch() : newHand()));
+  }
+   
+  function spadesCount(r) {
+    const teams = r.detail.map(({bid,made},t) => {
+      const nil = [t,t+2].filter(p=>!S.bids[p]), contract = (made>=bid ? 10 : -10)*bid;
+      const nils = nil.reduce((v,p)=>v+(S.taken[p] ? -100 : 100),0), extras = Math.max(0,made-bid)+nil.reduce((n,p)=>n+S.taken[p],0);
+      return [made+'/'+bid,contract,nils,extras,r.pts[t]-contract-nils-extras,r.pts[t],totals[t]];
+    });
+    const lines = ['Tricks / bid','Bid points',T.nil,T.bags,'10 bags',T.thisHand,T.game].map((n,i) => [n,...teams.map(v=>v[i])]);
+    return '<table><thead><tr><th></th><th>'+esc(T.us)+'</th><th>'+esc(T.them)+'</th></tr></thead><tbody>'+
+      lines.filter(([,a,b],i) => i<2 || i>4 || a || b).map(([n,a,b]) => '<tr class="'+(n===T.game ? 'sum' : '')+'"><th>'+esc(n)+'</th><td>'+a+'</td><td>'+b+'</td></tr>').join('')+'</tbody></table>';
+  }
+  function finish(title, happy, html, button, go) {
+    ended = button === T.again;
+    const box2 = $('end'); $('endh').textContent = title; $('endb').innerHTML = html;
+    const b = $('endgo'); b.textContent = button; b.onclick = () => { box2.hidden = true; go(); };
+    const r = S.result || R.score(S);
+    const pts = r.pts, sides = CR ? crNames() : pts.length === 2 || S.teams ? [T.us,T.them] : SEAT;
+    const scores = sides.map((n,p)=>{
+      if (S.buried && p===2) return null;
+      if (G === 'spades') return n+' '+r.detail[p].made+'/'+r.detail[p].bid+' ('+pts[p]+')';
+      if (G === 'callbreak' || OH) return n+' '+S.taken[p]+'/'+S.bids[p]+' ('+pts[p]+')';
+      return n+' '+pts[p];
+    }).filter(Boolean).join(' · ');
+    const face = c => AT ? alpineMini(c) : EU && c === 52 ? CardReview.joker(T.benny) : CardReview.mini(col(c),su(c),label(c));
+    const hearts = G === 'hearts', penalty = c => su(c) === 1 ? 1 : c === 11 ? 13 : S.o.omnibus && c === 49 ? -10 : 0;
+    const detail = $('endb').querySelector('p')?.textContent;
+    let why = BE ? wies.summary(S) : MN ? detail : DK ? T.sides.map((n,i)=>n+' '+r.eyes[i]).join(' · ')+' '+T.eyes :
+      BY ? byName(false)+' · '+scores : hearts && r.moon >= 0 ? T.moon.replace('{}',SEAT[r.moon]) :
+      (detail && (JASS || EU || PIN || PT || CR) ? detail+(/[.!?]$/.test(detail) ? ' ' : ' · ') : '')+scores;
+    if (portugal) why = detail+' '+T.points+': '+r.cards.join(' a ')+'.';
+    if (DK) {
+      const missed=T.sides.map((side,k)=>S.level[k]>1 && r.win!==k ?
+        side+' '+dkName(k,S.level[k])+' '+T.missed : '').filter(Boolean);
+      why=[...missed,why,r.win<0 ? T.noWin : T.sides[r.win]+' '+T.winsDeal].join(' · ');
+    }
+    if (BY && S.high>=4) why=byName()+(S.high===6 ? '' : ' · '+S.taken[S.taker]+'/8 '+T.tricks)+' · '+scores;
+    if (BAT) why=contractLine(R.decision(S));
+    if (KING && S.kind===8) why=T.names[4]+' · '+scores;
+    if (G==='spades') {
+      const failed=SEAT.flatMap((name,p)=>!S.bids[p] && S.taken[p] ? [name+' · '+T.nil+' -100'] : []);
+      if (failed.length) why=failed.join(' · ')+' · '+scores;
+    }
+    if (HR && S.winners?.length && S.belot<0) {
+      const best=S.winners.find(a=>a.key===S.best);
+      if (best) why=SEAT[best.p]+' · '+hrName(best)+' · '+why;
+    }
+    if (hearts) why = (r.moon >= 0 ? why+' ' : '')+T.thisHand+' · '+scores;
+    if (FR && (r.failed || r.dispute)) {
+      const raw = r.cards.map((n,p)=>n+r.last[p]+r.extra[p]+r.bonus[p]+r.belote[p]);
+      why = detail+' '+raw.join('/')+' → '+scores;
+    }
+    if (FAMILY && r.moon>=0) why=T.moon.replace('{}',SEAT[r.moon]).replace('#',S.g==='hearts' ? 26 : 15)+' '+scores;
+    if ((hearts || G==='spades' || FR || DK || BY || TR || FAMILY || OH || G==='callbreak') && button === T.again) {
+      why += ' · '+(hearts ? T.lowest+' · ' : '')+title;  
+    }
+    if (AT) why=detail;
+     
+    const charged = TS ? CardReview.rows(S.declared.map(d=>d[1]),S.declared.map(([p,cards])=>SEAT[p]+' · '+T.accusi+' +'+cards.length),face)+
+      CardReview.rows([0,1].map(p=>[...S.won[p],...S.won[p+2]].filter(R.value).sort((a,b)=>R.value(b)-R.value(a) || a-b)),sides,face,c=>third(R.value(c))) : AT ? alpineEvidence(face) : hearts ? CardReview.rows(S.won.map(h=>h.filter(penalty)),SEAT,face,penalty) : '';
+    const value = AT ? [0,2,5].includes(S.kind) ? R.value : null : hearts ? penalty : PIN ? Table.counter : CC ? c=>R.value(S,c) :
+      CH ? c=>R.value(c,S.trump) : BY || DK || PT || CR || MN ? R.value :
+      JASS ? c=>Table.points(S,c)*(BG && S.trump===4 ? 2 : 1) : null;
+    if (FR) $('endb').insertAdjacentHTML('afterbegin','<b>'+esc(contract.textContent)+'</b>');
+    $('endb').innerHTML += CardReview.tricks(S.review || [],CR ? [0,1,2,3].map(crSeat) : SEAT,face,
+      TS ? trick=>third(trick.reduce((v,x)=>v+R.value(x[1]),0)) : value ? trick=>trick.reduce((v,x)=>v+value(x[1]),MN ? R.trickValue : 0) : null,hearts);
+    if (AT) {
+       
+      const report=$('endb');
+      report.append(...Array.from(report.querySelectorAll('.reviewCards')).reverse());
+    }
+    if (BAT) {
+      const d=R.decision(S);
+      const cards=d.trick ? CardReview.rows([d.trick.map(x=>x[1])],[d.number+'. '+SEAT[d.winner]],face) : '';
+      $('endb').insertAdjacentHTML('afterbegin','<b>'+esc(contractLine(d))+'</b>'+cards);
+    }
+    const short=button!==T.again;
+    const low = hearts || FAMILY && S.g !== 'kierki';
+    const handWin = BE ? pts[0]>0 : !pts.every(n => n===pts[0]) && pts[0] === (low ? Math.min(...pts) : Math.max(...pts));
+    const matchWin = S.king >= 0 ? S.king === 0 : title === T.won;
+    const bidding=BAT && (S.fixed || !S.taker || S.dummy===0);
+    const won=short ? (bidding ? pts[0]>0 : handWin) : matchWin;
+    if (MN) {
+       
+       
+      box2.querySelector('.fan')?.remove();
+      if (won) box2.insertAdjacentHTML('afterbegin','<div class="fan" aria-hidden="true">'+
+        S.last.map(([,c],i)=>'<i style="--n:'+i+';--s:'+su(c)+';--r:'+rk(c)+'"></i>').join('')+'</div>');
+    }
+    play?.finish(S);
+    CardReview.show(T,why,won,charged || (BY && S.high===6 ? CardReview.rows([S.hand[S.taker]],[SEAT[S.taker]],face) : HR && S.belot >= 0 ? CardReview.rows(S.hand,SEAT,face) : ''),short,!BE);
+  }
+
+   
+  play?.drag(tapCard,()=>S?.phase==='play');
+  board.addEventListener('click', (ev) => { const e = ev.target.closest('.card.mine'); if (e) tapCard(Number(e.dataset.c)); });
+  board.addEventListener('keydown', (ev) => { const e = ev.target.closest('.card.mine'); if (e && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); tapCard(Number(e.dataset.c)); } });
+  $('hint').onclick = () => {
+    if (S?.phase==='bury' && !S.turn) return flash(R.buryChoice(S).map(c=>els[c]));
+    if (AT) return alpineHint();
+    if (BE && box) return box.suggest();
+    if (CC && box && !S.turn) {
+      const b = R.chooseTrump(S,0,3);
+      if (b>0) box.querySelector('[data-bid="'+(b-b%10)+'"]').click();
+      return flash([box.querySelector((b>0 ? '.strain ' : '')+'[data-bid="'+b+'"]')]);
+    }
+    if (BY && box) {
+      const b=R.chooseBid(S,0,3), id=box.classList.contains('byGames') && b && b!==5 ? b>=10 ? 'tout' : b>5 ? 'solo' : 'ruf' : box.classList.contains('tout') && b>10 ? 'soloTout' : b;
+      return flash([box.querySelector('[data-bid="'+id+'"]') || box.querySelector('[data-bid=back]')]);
+    }
+    if (DK && box) return flash([box.querySelector('[data-bid="'+R.chooseBid(S,0,3)+'"]')]);
+    if (CH && box && S.phase==='trump') return flash([box.querySelector('[data-bid="'+R.chooseTrump(S,0,3)+'"]')]);
+    if (box && S && !S.turn && !CC && !BY && !DK && !CH && !CR &&
+        ['bid','trump','auction','name','select','check'].includes(S.phase)) {
+      let bid = TR || S.phase === 'trump' ? R.chooseTrump(S,0,3,totals) : R.chooseBid(S,0,3), also;
+      if (EU) {
+        const [suit,alone] = bid;
+        if (S.up !== 52 && S.passes >= 4 && suit >= 0) {
+          const toggle = box.querySelector('[data-bid="alone"]');
+          if (alone !== (toggle.getAttribute('aria-pressed') === 'true')) also = toggle;
+        }
+        bid = alone && S.up !== 52 && S.passes < 4 ? 'alone' : suit;
+      }
+      if (PIN && S.phase === 'auction' && bid > 0) {
+        box.suggest(bid);
+        bid = 1;
+      }
+      if (S.phase === 'bid' && !TR) bid -= R.minBid(S);
+      return flash([box.querySelector('[data-bid="'+bid+'"]'), also]);
+    }
+    if (busy || !S) return;
+    if (CR && S.phase === 'bid') return flash([box?.querySelector('[data-bid="'+R.chooseBid(S,0,3)+'"]')]);
+    if (S.phase === 'pass' || PIN && S.phase === 'exchange') { picks = PIN ? R.choosePass(S,0,3) : R.choosePass(S,0); render(); return flash([...picks.map(c => els[c]),act]); }
+    if (S.phase === 'discard') return flash([els[R.chooseDiscard(S,0,3,totals)[0]]]);
+    if (S.phase === 'play' && myTurn()) flash([els[R.choose(S, S.turn, 3, totals)]]);
+  };
+  $('new').onclick = () => MN && day ? openTable('') : CardReview.confirmNew(T, !ended && S && (S.tricks > 0 || handNo > 0), newMatch);
+  const pickLevel = $('opt'); pickLevel.value = String(level); if (pickLevel.selectedIndex < 0) { pickLevel.value = '2'; level = 2; }
+  pickLevel.onchange = () => { level = Number(pickLevel.value); if (HR) render(); try { localStorage.setItem(`${shared}-opt`, level); } catch {   } };
+  const panel = $('rulesBox');
+  if (panel) {
+    const fill = () => { panel.innerHTML = `<h2>${esc(T.rules)}</h2>${OPTS.map((o) => (o.values ? `<label class="opt"><span>${esc(o.label)}${o.note ? `<small>${esc(o.note)}</small>` : ''}</span><select data-o="${o.id}">${o.values.map((v, i) => `<option value="${v}"${String(rules[o.id]) === String(v) ? ' selected' : ''}>${esc(o.names?.[i] ?? v)}</option>`).join('')}</select></label>` : `<label class="opt"><input type="checkbox" data-o="${o.id}"${rules[o.id] ? ' checked' : ''}> <span>${esc(o.label)}${o.note ? `<small>${esc(o.note)}</small>` : ''}</span></label>`)).join('')}<p class="note">${esc(T.rulesNote)}</p><button type="button" class="done">${esc(T.done)}</button>`; };
+    const drawn = () => { panel.querySelector('[data-o="show"]').disabled = rules.players === 4; };  
+    $('rules').onclick = () => {
+      fill();
+      if(day) for(const x of panel.querySelectorAll('[data-o]')) {
+        x.disabled=true;
+        if(x.type==='checkbox') x.checked=S.o[x.dataset.o];
+        else x.value=String(S.o[x.dataset.o]);
+      }
+      if (TS) drawn();
+      panel.showModal();
+    };
+     
+    if (TS) panel.addEventListener('close', () => { if (rules.players === 2) Computer.seats(2); });
+    panel.addEventListener('click', (ev) => { if (ev.target === panel || ev.target.closest('.done')) panel.close(); });
+    panel.addEventListener('change', (ev) => { const o = ev.target.dataset.o; if (!o) return; rules[o] = ev.target.type === 'checkbox' ? ev.target.checked : Number(ev.target.value); if (TS) drawn(); try { localStorage.setItem(RKEY, JSON.stringify(rules)); } catch {   } });
+  }
+  const root = document.documentElement, look = { table: 'green', back: 'red', cards: 'classic' }; try { Object.assign(look, JSON.parse(localStorage.getItem('solicards-look') || '{}')); } catch {   }
+  const paint = () => { for (const k in look) root.dataset[k] = look[k]; }; paint();
+  const sty = $('sty');
+  sty.innerHTML = Object.entries({ table: ['green', 'blue', 'wine', 'night'], back: ['red', 'blue', 'green', 'black'], cards: ['classic', 'holdem', 'four', 'big', 'old'] }).map(([k, v]) => `<div data-row="${k}">${v.map((x) => `<button type="button" class="sw sw-${k}" data-k="${k}" data-v="${x}" aria-label="${k}: ${x}"></button>`).join('')}</div>`).join('');
+  sty.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === sty) sty.close(); return; } look[b.dataset.k] = b.dataset.v; try { localStorage.setItem('solicards-look', JSON.stringify(look)); } catch {   } paint(); layout(); render(); follow(); };
+  dress();
+  view.palette(() => {
+    dress(); layout(); render();
+    if (HR && box) {
+      if (S.phase === 'trump') R.options(S).forEach((s,i) => { if (s >= 0) box.querySelectorAll('button')[i].innerHTML = view.text(view.suit(s)+' '+SUIT[s]); });
+      else box.querySelector('p').innerHTML = view.text(R.declarations(S.hand[0],S.trump,S.o.prefer).map(hrName).join('\n'));
+    }
+     
+    if (AT && box) R.options(S).forEach((b,i) => { const e = box.querySelectorAll('button')[i]; if (e) e.innerHTML = view.text(alpineName(b)); });
+    follow();
+  });
+  $('style').onclick = () => sty.showModal();
+
+  Computer.undo(() => ({S,totals,bags,handNo,dealer,wins,carry,sheet}),was => {
+    gen++; busy=true; ended=calling=false; picks=[]; lastHand=null;
+    if (box) { box.remove(); box=null; }
+    play?.reset(); EndShow.reset(); arrived([]); tell('');
+    $('end').hidden=true; board.closest('.desk').inert=false;
+    if (call) { call.textContent=''; call.classList.remove('weis','notice','zvanja','accuso'); }
+    ({S,totals,bags,handNo,dealer,wins,carry,sheet}=was);
+    matchRules=S.o; play?.restore(Table.setRandom,S);
+    if (TR || CR) layout();
+    save(); render(); run(next);
+  });
+
+   
+  let size = [innerWidth, innerHeight];
+   
+  function follow() {
+    if (box) placeBox();
+    if (told) tell(told, say.classList.contains('big'), say.classList.contains('waiting'));
+  }
+  addEventListener('resize', () => { if (innerWidth === size[0] && innerHeight === size[1]) return; size = [innerWidth, innerHeight]; layout(); render(); follow();
+  });
+  let saved = null; try { saved = JSON.parse(localStorage.getItem(AT ? saveKey : slot()) || 'null'); } catch {   }
+  if(BE) {
+    if(day && saved?.S?.o?.day!==day) saved=null;
+    const resume=()=>location.assign(location.pathname);
+    $('day').setAttribute('aria-pressed',String(!!day));
+    $('day').onclick=()=>day===Soli.dealDate()?resume():location.assign(location.pathname+'?daily');
+    if(day) {
+      $('new').textContent=T.resume;
+      $('new').onclick=resume;
+      T.again=T.resume;
+      T.rulesNote=T.dailyRules;
+    }
+    Soli.challenge(T,null,()=>({started:!!saved,resume:localStorage.getItem(KEY)?resume:null}))(day);
+  }
+  layout();
+  if (MN) {
+    if (document.body.classList.contains('embed')) $('day').after(pickLevel);
+    else $('day').classList.add('help');
+    $('day').onclick = () => openTable(day === Soli.dealDate() ? '' : Soli.dealDate());
+    if ($('printHand')) $('printHand').onclick = () => window.print();
+    openTable(new URLSearchParams(location.search).has('daily') ? Soli.dealDate() : '');
+    requestAnimationFrame(() => requestAnimationFrame(() => board.classList.add('ready')));
+    return;
+  }
+  if (AT) {
+    if (today && saved?.S?.day!==today) saved=null;
+    alpineDaily(saved);
+  }
+   
+  if (FR && saved?.S?.g === G && saved.S.o) {
+    saved.S.o.clockwise ??= true;
+    saved.S.o.shared ??= true;
+  }
+  if (replay) {
+    dealer=replay.first;
+    handNo=replay.round;
+    totals=replay.rest.slice(0,4);
+    bags=replay.rest.slice(4,6);
+    carry=replay.rest[6];
+    wins=Object.freeze([0,1].map(i=>saved?.wins?.[i] || 0));  
+    matchRules={...rules};
+    newHand(true);
+  } else if (saved?.S?.g === G || (FAMILY && saved?.S?.g === 'hearts')) { ({ S, totals, bags, handNo, dealer, wins, carry = 0, sheet = [] } = saved); S.collect = null; matchRules = S.o; play?.restore(Table.setRandom,S); if (TR || CR) layout(); if (BY && S.phase==='done') byEnd(!!S.result); else if (CH && S.phase === 'done') chEnd(!!S.result); else if (CR && S.phase === 'done') crEnd(); else if (TR && S.phase === 'done') trEnd(sheet.length > S.handNo); else if (FAMILY && S.phase === 'done') familyEnd(sheet.length > S.handNo); else if ((JASS || EU || PIN || PT || TS) && S.phase === 'done') jEnd(!!S.result); else if (S.phase === 'done') endHand(handNo > S.handNo); else { render(); busy = true; run(next); } } else newMatch();
+  function fitHand() {
+    if(location.hash || (!Soli.sideways() && innerWidth>760)) return;
+    const show=()=>requestAnimationFrame(()=>Soli.show(true));
+    const intro=$('daymatch');
+    if(intro) intro.addEventListener('close',show,{once:true});
+    else show();
+  }
+  if(BE && saved && S.phase!=='done') fitHand();
+  requestAnimationFrame(() => requestAnimationFrame(() => board.classList.add('ready')));
+})();

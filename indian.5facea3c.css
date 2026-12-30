@@ -1,0 +1,85 @@
+#board.rummy.indian {
+  --cw: clamp(58px,min(10vw,12svh),110px);
+  --ch: calc(var(--cw) * 1.454);
+  --rows: auto minmax(calc(var(--ch) + 35px),1fr) auto auto auto auto;
+  grid-template: var(--rows) / minmax(0,1fr);
+  gap: 7px;
+  line-height:1.25;
+  height:auto; min-height:clamp(475px,calc(100svh - 232px),780px);
+}
+#board.rummy.indian.finished { grid-template-rows:var(--rows) !important; }
+.indian #seats { gap: 3%; }
+.indian .iSeat { flex: 0 1 27%; text-align: center; min-width: 0; }
+.iSeat > div { height: 43px; display:flex; justify-content:center; padding-right:23px; }
+.iSeat .back {
+  position:relative; flex:none; width:30px; height:42px; margin-right:-23px;
+  background:var(--back) center/cover; border:1px solid #fff; border-radius:3px;
+  box-shadow:0 1px 3px #0005;
+}
+.iSeat.shade .back { box-shadow:inset 0 0 0 99px #0008; }
+.iSeat span { display:inline-block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:3px 4px; font-weight:600; }
+.iSeat.turn span { color:#ffd257; -webkit-text-stroke:.5px; }
+.indian #piles { padding:0 0 29px; gap:calc(var(--cw) * .85); align-items:center; }
+.indian #piles small { white-space:nowrap; font-size:15px; }
+.iStock { position:relative; }
+#iCut { position:absolute; inset:0; rotate:-90deg; translate:-38% 0; }
+#iCut.printed { translate:-72% 0; }
+.indian #iLine { display:flex; align-items:center; justify-content:center; gap:1.5em; font-weight:600; }
+#iLine strong { color:#ffe19c; }
+#board.indian #message { min-height:2.4em; padding-inline:4px; }
+#board.indian #hand {
+  display:flex; flex-wrap:wrap; margin-inline:auto; gap:34px 4px; padding:4px 0 24px;
+  max-width:calc((var(--cw) + 4px) * var(--hand-cols)); height:auto; align-content:center;
+}
+#board.indian #hand button { width:var(--cw); top:auto; }
+.indian #hand button[aria-pressed=true] .card { translate:0 -7px; }
+.indian #hand button small {
+  position:absolute; z-index:2; left:0; top:calc(100% + 4px); width:calc(var(--span) * (var(--cw) + 4px) - 4px);
+  border-top:2px solid currentColor; text-align:center; font:600 14px/1.35 var(--font-body);
+  white-space:nowrap; pointer-events:none; color:#ffe2a1;
+}
+.indian #hand small[style="--span:1"] { font-size:12px; }
+.indian #hand :is(.iG1,.iG3) small { color:#c8f4ec; }
+.indian #actions { gap:8px; min-height:42px; }
+.indian #actions button { white-space:nowrap; }
+.indian #actions .iPlain { background:#0002; color:inherit; border:1px solid #fff9; }
+.indian #actions .iPlain:hover { background:#0004; }
+.iScores { margin:12px auto; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+.iScores td,.iScores th { padding:6px 12px; text-align:right; border-bottom:1px solid #8886; }
+.iScores th:first-child { text-align:left; }
+@media(min-width:761px) and (min-height:441px) and (max-height:800px) {
+  #board.rummy.indian { --cw:clamp(52px,9svh,78px); gap:3px; }
+}
+@media(max-width:760px) and (min-height:441px) {
+  #board.rummy.indian { min-height:clamp(436px,calc(100svh - 154px),710px); gap:3px; --cw:clamp(48px,8.4svh,78px); }
+  #board.rummy.indian #piles { --cw:inherit; --ch:inherit; }
+  .indian #seats { gap:1%; }
+  .indian .iSeat { flex-basis:32%; }
+  .iSeat span { font-size:13px; padding:2px 6px; line-height:1.35; }
+  .iSeat > div { height:31px; padding-right:16px; }
+  .iSeat .back { width:21px; height:30px; margin-right:-16px; }
+  .indian #actions { gap:4px; }
+  .indian #actions button { padding:6px 8px; font-size:14px; }
+  #board.indian #message:not(:empty) { font-size:14px; min-height:34px; }
+}
+@media(max-height:440px) {
+  #board.rummy.indian {
+    --cw:48px; min-height:clamp(250px,calc(100svh - 92px),322px);
+    --rows: 1fr auto auto auto;
+    grid-template: var(--rows) / minmax(0,1fr) 175px minmax(0,1fr);
+    gap:2px;
+  }
+  .indian #seats { grid-column:1; gap:2px; }
+  .indian .iSeat { flex:1; }
+  .iSeat > div { height:30px; padding-right:16px; }
+  .iSeat .back { width:20px; height:29px; margin-right:-16px; }
+  .iSeat span { font-size:12px; padding:3px 4px; }
+  .indian #piles { grid-area:1/2/3/3; }
+  .indian #iLine { grid-area:2/1; font-size:14px; }
+  #board.indian #message { grid-area:1/3/3/4; font-size:15px; }
+  #board.indian #hand { grid-area:3/1/4/-1; }
+  #board.indian #actions { grid-area:4/1/5/-1; }
+}
+
+.indian ~ #scoreline { margin-top:5px; font-size:14px; }
+.indian ~ #scoreline:empty { display:none; }
