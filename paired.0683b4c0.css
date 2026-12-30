@@ -1,0 +1,96 @@
+.crossword.arrowwords .felt { padding:12px; color:white }
+.paired {
+  --room:clamp(390px,100svh - 192px,680px);
+  display:grid; grid-template-columns:min(49%,var(--room) * .86) minmax(0,1fr);
+  align-items:center; gap:20px; max-width:1100px; margin:auto;
+}
+.paired #cw-play { display:block; width:100%; min-width:0 }
+.paired .cw-grid { height:var(--room); aspect-ratio:auto }
+.paired .cw-grid,#cw-printout .cw-grid {
+  grid-template:repeat(var(--rows,10),minmax(0,1fr))/repeat(var(--n,8),minmax(0,1fr));
+  background:#38594f; border-color:#173b32;
+}
+.paired .cw-grid:empty { background:#20453c }
+.cw-grid i { display:grid; grid-template-rows:minmax(0,1fr); min-width:0; background:#20453c }
+.cw-grid i.split { grid-template-rows:repeat(2,minmax(0,1fr)); gap:1px; background:#78918a }
+.cw-grid button[data-flow] {
+  display:grid; place-items:center; grid-template-columns:minmax(0,1fr);
+  width:100%; min-width:0; min-height:0; padding:0 1px; border:0; border-radius:0;
+  position:relative; z-index:1; background:#dceae6; color:#12362c; cursor:pointer;
+  white-space:normal; box-shadow:none; line-height:1; text-align:center;
+}
+.cw-grid [data-flow] b { display:block; font-weight:600; width:100%; hyphens:manual; scale:var(--scale,1) 1; pointer-events:none }
+.cw-grid [data-flow] em {
+  position:absolute; width:clamp(6px,21cqi / var(--n),11px); aspect-ratio:1;
+  background:#10352a; clip-path:polygon(0 0,100% 50%,0 100%);
+}
+.cw-grid [data-flow=across] em { left:100%; top:50%; translate:0 -50% }
+.cw-grid [data-flow=down] em { left:50%; top:100%; translate:-50% 0;
+  height:min(21cqi / var(--n),var(--room,240mm) * .24 / var(--rows),10px);
+  clip-path:polygon(0 0,100% 0,50% 100%) }
+.cw-grid button[data-flow].lit { background:#195141; color:white; box-shadow:inset 0 0 0 1px #ffda80 }
+.cw-grid button[data-flow].lit em { background:#9e4b00 }
+.paired .cw-grid .suggest { outline:2px solid #ffbd2b; outline-offset:-2px }
+.paired .cw-grid button.suggest em { background:#cc4d00; scale:1.3 }
+.paired .cw-grid:not(.edges) span,#cw-printout .cw-grid span { padding:0; color:#163d67; font-size:min(49cqi / var(--n),var(--room,240mm) * .74 / var(--rows)) }
+.paired-side { display:grid; align-content:center; gap:14px; min-width:0; text-align:center }
+.paired-mode { width:100%; display:grid; place-items:center; min-height:32px; font-size:17px }
+.paired-mode #daily-line { width:100%; margin:0; background:none; box-shadow:none; padding:0; color:white }
+.paired-tools { display:flex; align-items:center; justify-content:center; gap:6px }
+.paired-tools button { padding:5px 12px; font-size:16px; height:40px }
+.paired-tools #cw-print { display:grid; place-items:center }
+.paired-clue { display:grid; align-items:center; padding:0 7px; font:500 21px/1.16 var(--font-body); height:4.7em }
+.paired-clue strong { color:#ffda80 }
+.paired #cw-keys:not([hidden]) { display:grid; grid-column:auto; gap:5px; margin:0; touch-action:manipulation }
+.paired #cw-keys div { display:flex; gap:3px; justify-content:center }
+.paired #cw-keys button { flex:0 1 9%; min-width:0; padding:0; min-height:44px; border:0; box-shadow:0 2px #c5c6bb; font:650 19px/1 var(--font-body) }
+.paired #cw-keys button[aria-label] { flex-basis:15%; background:#dbe5e0 }
+.paired #cw-result:not([hidden]) { margin:0; align-content:center; min-height:142px; width:100% }
+.paired #cw-result span { flex-basis:100% }
+.paired #cw-again { background:#ffda80; color:#14372b }
+#cw-style,#cw-summary { border:1px solid #6d624e; background:var(--color-paper); border-radius:9px; color:var(--color-ink); padding:18px }
+#cw-summary::backdrop { background:#0006 }
+#cw-style form,#cw-summary form { display:grid; gap:16px; width:min(340px,74vw) }
+#cw-style label { display:flex; align-items:center; justify-content:space-between; gap:10px }
+#cw-style select { height:42px }
+#cw-style p,#cw-summary p,#cw-style h2,#cw-summary h2 { margin:0 }
+#cw-score { white-space:pre-line }
+#cw-words { line-height:1.5 }
+#cw-summary form>div:last-child,#cw-style form>div:last-child { display:flex; gap:8px; justify-content:end; flex-wrap:wrap }
+@media screen and (max-width:760px) and (orientation:portrait) {
+  .crossword.arrowwords .felt { padding:6px 6px 9px }
+  .paired { --key-height:clamp(31px,5svh,42px); --room:clamp(244px,100svh - 269px - 3 * var(--key-height),570px); display:flex; flex-direction:column; gap:4px }
+  .paired-side { display:contents }
+  .paired-mode { order:-1; min-height:40px; font-size:14px }
+  .paired-mode #daily-line { font-size:14px }
+  .paired-tools { gap:5px }
+  .paired-tools button { padding:2px 9px; font-size:14px; min-height:32px; height:32px }
+  .paired-clue { height:54px; font-size:15px; line-height:1.12 }
+  .paired #cw-keys:not([hidden]) { width:100%; gap:4px }
+  .paired #cw-keys div { gap:2px }
+  .paired #cw-keys button { min-height:var(--key-height); font-size:17px }
+  .paired #cw-result span { padding-inline:5px; font-size:clamp(13px,3.8vw,15px) }
+  .paired #cw-result:not([hidden]) { min-height:calc(8px + 3 * var(--key-height)); font-size:15px }
+}
+@media screen and (orientation:landscape) and (max-height:500px) {
+  .crossword.arrowwords .felt { padding:5px 8px }
+  .paired { --room:max(243px,100svh - 72px); grid-template-columns:45% minmax(0,1fr); gap:12px }
+  .paired-side { gap:4px }
+  .paired #cw-keys button { min-height:34px }
+  .paired-clue { font-size:16px; height:3.6em }
+  .paired-tools button { min-height:32px; height:32px; font-size:14px }
+  .paired-mode { min-height:22px }
+}
+@media print {
+  #cw-printout .cw-grid button[data-flow] { font-size:calc(18cqi / var(--n)); print-color-adjust:exact }
+  #cw-printout article .cw-grid { width:166mm; height:193mm; aspect-ratio:auto; margin-bottom:3mm }
+  #cw-printout [data-flow] { font-size:calc(21cqi / var(--n)); color:black }
+  #cw-printout [data-flow] b { font-family:var(--font-body) }
+  #cw-printout article p { font-size:10pt; line-height:1.25; text-align:center }
+}
+@media screen and (max-width:760px), screen and (max-height:500px) {
+  #cw-summary { width:min(94vw,740px); max-height:94svh; padding:16px; }
+  #cw-summary form { width:100%; gap:10px; font-size:16px; line-height:1.35; }
+  #cw-summary h2 { font-size:22px; }
+  #cw-summary button { padding-inline:10px; font-size:15px; }
+}

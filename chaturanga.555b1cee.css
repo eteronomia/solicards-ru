@@ -1,0 +1,69 @@
+.ct-bar #ct-options {font:24px/1 system-ui}
+.ct-bar :is(#undo,#hint,#ct-options) {display:grid;place-items:center;min-width:42px}
+.ct-bar #undo:before,.ct-bar #hint:before {display:none!important}
+.ct-bar svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2}
+.ct-bar select {height:46px}
+.ct-desk {max-width:1080px}
+#ct {padding:10px 12px;color:#fff8df}
+#ct #board {
+  width:min(100%,760px,max(312px,100svh - 285px));min-height:0;margin:auto;
+  font-size:clamp(14px,1.4vw,18px);font-variant-numeric:tabular-nums;
+}
+.ct-seat,.ct-foot {display:flex;align-items:center;justify-content:space-between;gap:8px;line-height:1.35;min-height:24px}
+.ct-seat strong {white-space:nowrap}
+.ct-seat.on strong {color:#ffd257}
+.ct-seat.on strong:before {content:"› ";font-family:serif}
+.ct-seat span {text-align:right;color:#ffefcd}
+#ct-grid {
+  --light:#eec78f;--dark:var(--light);--on-light:#ffe2ae;--on-dark:var(--on-light);
+  --mark:#185747;--move-edge:#97601a;--move-paper:#ffe768;
+  margin:12px 4px 30px 18px;
+  box-shadow:0 0 0 2px #4c2714,0 0 0 4px #dca35f,0 0 0 7px #5f311b,0 4px 7px 5px #112c2180;
+}
+#ct-grid:empty {aspect-ratio:1}
+#ct-grid > button {border:solid #976638;border-width:0 1px 1px 0}
+#ct-grid > .ch-good {--tint:#fff483;box-shadow:inset 0 0 0 3px #187654}
+#ct-grid small {font-size:clamp(12px,3cqw,16px);left:-22px;top:50%;translate:0 -50%}
+#ct-grid small.file {left:50%;top:calc(100% + 13px);translate:-50% 0}
+.ct-foot {margin-top:7px}
+#ct-status {font-weight:600}
+#ct-see,#ct-settings button,#ct-record button {
+  min-height:40px;padding:7px 10px;border:0;border-radius:var(--radius,7px);
+  font:inherit;font-weight:bold;cursor:pointer;background:#fff7e2;color:#16382d;box-shadow:0 2px 0 #ad9974;white-space:nowrap;
+}
+#ct-see:disabled {opacity:.72;cursor:default}
+#ct-settings,#ct-record {padding:18px;border:0;border-radius:9px;text-align:center;max-height:88svh;width:min(94vw,420px)}
+#ct-settings label {display:block;margin-bottom:16px;text-align:left}
+#ct-settings select {display:block;height:44px;font:inherit;width:100%;margin-top:5px}
+#ct-settings [value=apply] {background:#ffdc91}
+#ct-record h2 {font-size:20px;margin-top:0}
+#ct-record ol {text-align:left;overflow-y:auto;max-height:37svh;font-variant-numeric:tabular-nums}
+#ct-record li {padding:3px}
+.ct-lesson {display:block;width:min(100%,218px);height:auto;margin:auto}
+@media(max-width:760px) {
+  .ct-bar .bar-actions {gap:4px}
+  .ct-bar .bar-actions #ct-level {--edge:4px;height:44px;min-height:44px;font-size:14px;flex:1 1 0;width:0;min-width:0}
+  .ct-bar .bar-actions :is(#undo,#hint,#ct-options) {min-width:38px!important;flex:0 0 38px!important;padding:0}
+  .ct-bar .bar-actions #new {padding-inline:6px;white-space:nowrap;font-size:14px}
+  #ct {padding:8px 12px 10px}
+  #ct-grid {margin-top:10px}
+  .ct-seat span {font-size:13px}
+}
+@media(min-width:760px), (min-width:550px) and (max-height:520px) {
+  #ct #board {
+    display:grid;grid-template-columns:minmax(0,1fr) clamp(176px,21vw,240px);
+    grid-template-rows:1fr auto 1fr;gap:12px 32px;width:min(100%,100svh + 74px,1000px);
+  }
+  #ct-grid {grid-row:1/4;grid-column:1;margin-block:8px 29px}
+  .ct-seat,.ct-foot {flex-direction:column;justify-content:center;text-align:center}
+  .ct-seat strong {font-size:1.15em}
+  .ct-seat span {min-height:2.7em;text-align:center}
+  .ct-foot {grid-row:2;grid-column:2;margin:0}
+}
+@media(min-width:550px) and (max-height:520px) {
+  .ct-desk {padding:0}
+  #ct #board {width:min(100%,max(420px,100svh + 40px));grid-template-columns:minmax(0,1fr) 180px;gap:0 20px;font-size:14px}
+  .ct-seat {gap:2px}
+  .ct-seat span {min-height:1.35em}
+  .ct-seat strong {font-size:1em}
+}

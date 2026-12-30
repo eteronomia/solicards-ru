@@ -1,0 +1,63 @@
+#board.danskwhist .card { transform-origin:0 0 }
+#board.danskwhist .card:not(.mine) { pointer-events:none }
+#board.danskwhist .card.mine.no { cursor:default }
+#board.danskwhist:not([data-phase="play"]) .mine.no .face { filter:none }
+#board.danskwhist .mine.sel .face, #board.danskwhist .mine.hint .face { transform:translateY(-9px);box-shadow:0 0 0 3px #ffd257 }
+#board.danskwhist .tag { overflow:hidden;text-overflow:ellipsis;font-size:clamp(13px,3.8vw,16px) }
+#board.danskwhist .dwLine, #board.danskwhist .dwActions {
+  position:absolute; left:9px;right:9px;translate:0 -50%;text-align:center;
+  color:var(--color-chalk);font:600 clamp(14px,3.7vw,18px)/1.16 var(--font-body)
+}
+#board.danskwhist .dwActions { display:flex;gap:6px;align-items:center;justify-content:center }
+#board.danskwhist :is(.dwSchool,.dwHistory) { position:absolute;translate:0 -50%;font-size:13px;min-height:32px;height:32px;padding:0 7px }
+#board.danskwhist .dwSchool { right:9px }
+#board.danskwhist .dwHistory { left:9px }
+#board.danskwhist .dwActions :is(select,button) {
+  min-width:0;height:40px;padding:0 clamp(5px,1.6vw,16px);font:inherit;
+  border-radius:var(--radius);white-space:normal;line-height:1.04
+}
+#board.danskwhist .dwActions select { flex:0 1 11em;background:#fffaf0;color:#24211e }
+#board.danskwhist .dwActions button:first-of-type, .dwModal .done { background:var(--color-red,#af292d);color:white }
+#board.danskwhist .dwActions .hint { outline:3px solid #ffd257;outline-offset:1px }
+#board.danskwhist .dwGoal.hint { position:absolute;outline:3px solid #ffd257;border-radius:4px }
+.dwModal { max-height:90dvh;overflow:auto;text-align:center }
+.dwModal button { margin:4px }
+.dwModal p { margin:10px auto }
+.dwModal table { margin:auto;width:100%;font-variant-numeric:tabular-nums }
+.dwModal td,.dwModal th { padding:3px;text-align:right }
+.dwModal th:first-child { text-align:left }
+.dwRow { display:flex;justify-content:center;gap:5px;--cw:42px;--ch:61px }
+.dwRow .card { position:relative }
+@media (max-width:420px) {
+  #board.danskwhist .dwActions:has(button:nth-child(4)) { font-size:13px;gap:4px }
+}
+.dwLast:not([hidden]) { display:flex;position:absolute;justify-content:center;left:0;right:0;gap:14px }
+#board.danskwhist[data-phase="bid"] .mine.no .face::before { content:none }
+#board.danskwhist:not([data-phase="play"]) .mine.no .face :is(b,u,em) { opacity:1 }
+#board.danskwhist:not([data-phase="play"]) .mine.no .face::after { opacity:1 }
+.dwModal > div:has(.dwRow) { display:inline-block;margin:4px 5px 10px }
+.dwModal .dwRow { margin-top:5px }
+dialog.dwModal.rules { width:min(440px,calc(100vw - 24px));padding:16px;max-height:92dvh;line-height:1.28 }
+dialog.dwModal.rules h2 { font-size:clamp(18px,5vw,23px) }
+dialog.dwModal.rules .dwRow { gap:3px }
+dialog.dwModal.rules p { margin:8px auto }
+dialog.dwModal.rules .done { margin:6px 0 0 }
+.dwLast.dwSides:not([hidden]) {
+  left:9px;right:9px;justify-content:space-between;translate:0 -50%;
+  color:var(--color-chalk);text-align:center;font:600 13px/16px var(--font-body)
+}
+.dwSides .dwRow { margin-top:8px;gap:3px }
+@media (max-width:380px) {
+  dialog.dwModal.rules:has(table) { padding:12px; font-size:16px }
+  dialog.dwModal.rules > div:has(.dwRow) { margin:4px 3px 6px }
+}
+@media (orientation:landscape) and (min-width:650px) and (max-height:500px) {
+  dialog.dwModal.rules[open]:has(table) {
+    display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; align-items:center;
+    width:min(94vw,800px); font-size:16px; padding:12px
+  }
+  dialog.dwModal.rules:has(table) :is(h2,p,.done) { grid-column:1 / -1; margin:0 }
+  dialog.dwModal.rules table { grid-column:1; grid-row:span 2 }
+  dialog.dwModal.rules > div:has(.dwRow) { grid-column:2; margin:0 }
+  dialog.dwModal.rules :is(th,td) { padding-block:2px }
+}
