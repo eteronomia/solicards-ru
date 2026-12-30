@@ -1,0 +1,104 @@
+#board.pitch {
+  height:var(--pt-height);
+  color:var(--color-chalk);
+  font:600 clamp(14px,1.55vw,18px)/1.2 var(--font-body);
+  text-align:center;
+}
+.pitch .pt-score, .pitch .pt-banner, .pitch .pt-seat, .pitch .pt-auction,
+.pitch .pt-zone, .pitch .pt-winner, .pitch .pt-hand {position:absolute}
+.pitch .pt-score {top:10px; white-space:nowrap}
+.pitch .pt-score b {font:700 1.38em/1 var(--font-display)}
+.pitch .pt-team0 {left:12px}
+.pitch .pt-team1 {right:12px; color:#9fd4ff}
+.pitch .pt-banner {top:42px; left:12px}
+.pitch .pt-seat {display:grid; justify-items:center; gap:4px; white-space:nowrap; width:max-content}
+.pitch .pt-seat.them {color:#9fd4ff}
+.pitch .pt-seat.on {color:#ffd257}
+.pitch .pt-top .pt-call {font-weight:800; text-decoration:underline; text-underline-offset:3px}
+.pitch .pt-name {max-width:22vw; overflow:hidden; text-overflow:ellipsis}
+.pitch .pt-s0 {bottom:calc(var(--ch) + 28px); left:50%; translate:-50% 0; display:flex; gap:8px}
+.pitch .pt-s2 {grid-template-columns:auto auto; column-gap:8px; top:9px; left:50%; translate:-50% 0}
+.pitch .pt-s2 .pt-backs {grid-column:1/-1}
+.pitch .pt-s2 .pt-name:not(:has(+ .pt-call)) {grid-column:1/-1}
+.pitch.pt-pitch .pt-banner {top:var(--pt-middle); left:50%; translate:-50% -50%; width:max-content; max-width:48%}
+.pitch .pt-s1,.pitch .pt-s3 {top:var(--pt-middle); translate:0 -50%; min-width:17%}
+.pitch .pt-s1 {left:9px}
+.pitch .pt-s3 {right:9px}
+.pitch .pt-backs {display:flex; margin-top:5px}
+.pitch .pt-backs .back,.pitch .pt-pile .back {
+  display:block; width:var(--pt-back); aspect-ratio:1/var(--ratio); border-radius:3px;
+  box-shadow:0 0 0 1px #0005,0 2px 3px #0003;
+}
+.pitch .shade .pt-backs .back {box-shadow:inset 0 0 0 99px #0008,0 0 0 1px #0005,0 2px 3px #0003}
+.pitch .pt-backs .back + .back {margin-left:calc(-.78 * var(--pt-back))}
+.pitch .pt-s2 .back + .back {margin-left:calc(-.63 * var(--pt-back))}
+.pitch .pt-pile {position:absolute; display:flex; gap:8px; align-items:center; top:calc(100% + 10px)}
+.pitch .pt-pile .back {width:calc(var(--pt-back)*.56); box-shadow:2px 2px #eee,3px 3px #0005}
+.pitch :is(.pt-s0,.pt-s2) .pt-pile {top:50%; left:calc(100% + 12px); translate:0 -50%}
+.pitch .pt-auction {top:var(--pt-middle); left:50%; translate:-50% -50%; width:max-content}
+.pitch .pt-auction strong {font:600 clamp(21px,3vw,30px)/1.2 var(--font-display)}
+.pitch .pt-bids {display:flex; justify-content:center; gap:9px; margin-top:14px}
+.pitch .pt-bids .act {position:static; translate:none; min-width:clamp(46px,6vw,65px); padding:6px 12px}
+.pitch .pt-zone {top:var(--pt-middle); left:50%; --cw:var(--pt-play); --ch:calc(var(--cw)*var(--ratio))}
+.pitch .pt-play {translate:-50% -50%; cursor:default}
+.pitch .pt-p0,.pitch .pt-goal {top:calc(.55 * var(--ch))}
+.pitch .pt-p2 {top:calc(-.55 * var(--ch))}
+.pitch .pt-p1 {left:calc(-1.11 * var(--cw))}
+.pitch .pt-p3 {left:calc(1.11 * var(--cw))}
+.pitch .pt-goal {position:absolute; width:var(--cw); height:var(--ch); translate:-50% -50%; border-radius:4px}
+.pitch .pt-winner {right:12px; top:42px; max-width:30%}
+.pitch .pt-hand {bottom:11px; left:50%; translate:-50% 0; display:flex}
+.pitch .pt-hand .mine {position:relative; flex:none}
+.pitch .pt-hand .mine:not(:last-child) {margin-right:calc(var(--pt-step) - var(--cw))}
+.pitch .pt-hand .mine[role=img] {cursor:default}
+.pitch .pt-hand .no {filter:brightness(.66)}
+.pitch .pt-hint {outline:3px solid #ffd257; outline-offset:2px}
+.pitch .mine[role=button]:focus-visible {outline:3px solid #ffd257}
+.pitch .pt-hand .mine.up[role=img]:hover .face {transform:none}
+.pitch.pt-ended {display:grid; align-content:center; justify-items:center; gap:9px}
+.pt-contract {font:700 clamp(16px,2.4vw,22px)/1.2 var(--font-display)}
+.pt-awards {display:grid; grid-template-columns:repeat(2,auto); gap:5px 16px; text-align:left; justify-content:center; font-size:clamp(13px,1.5vw,17px)}
+.pt-open {display:grid; grid-template-columns:1fr 1fr; gap:10px clamp(15px,4vw,48px)}
+.pitch .pt-open .reviewCards {display:grid; grid-template-columns:1fr; gap:10px; justify-items:center; margin:0; padding:0; border:0}
+.pitch .pt-open .reviewCards > div {display:flex; gap:5px}
+.pitch .pt-open .mini {width:var(--pt-fit,clamp(23px,min(7.7vw,calc((var(--pt-height) - 170px) * .21)),60px))}
+.pitch .pt-open small {display:none}
+.pitch .pt-open .took .mini {outline:2px solid #ffd257; outline-offset:1px}
+#endb .pt-awards,.pt-tens {margin:10px auto}
+.previousTrick:has(.pt-tens) {max-height:90svh; overflow-y:auto}
+.previousTrick:has(.pt-tens) .reviewCards .mini {width:clamp(32px,8svh,55px)}
+@media(max-width:600px){
+  .pitch:not(.pt-flat) .pt-auction {top:auto; bottom:calc(var(--ch) + 58px); translate:-50% 0}
+  .pitch:not(.pt-flat) .pt-bids {margin-top:28px}
+  .pitch.pt-bidding:not(.pt-flat) :is(.pt-s1,.pt-s3) {top:calc(var(--pt-middle) - 31px)}
+  .pitch .pt-s2 .pt-pile {left:calc(100% + 8px); top:67%}
+  .pitch .pt-s1,.pitch .pt-s3 {min-width:19%}
+  .pitch .pt-seat .pt-call {max-width:23vw; white-space:normal}
+  .pitch .pt-winner {font-size:13px; max-width:21%}
+}
+.pitch.pt-flat .pt-open .mini {width:var(--pt-fit,clamp(20px,calc((var(--pt-height) - 132px)*.34),38px))}
+.pitch.pt-flat .pt-s2 {display:flex; align-items:center; gap:10px}
+.pitch.pt-flat .pt-s2 .pt-backs {margin:0}
+.pitch.pt-flat .pt-score {top:12px}
+.pitch.pt-flat .pt-banner:not(:empty) {font-size:14px}
+.pitch.pt-flat:not(.pt-pitch) .pt-banner {top:35px}
+.pitch.pt-flat .pt-auction strong {font-size:19px}
+.pitch.pt-flat .pt-bids {margin-top:7px}
+.pitch.pt-flat .pt-s1,.pitch.pt-flat .pt-s3 {min-width:15%}
+.pitch.pt-flat .pt-pile {top:calc(100% + 8px)}
+.pitch.pt-flat :is(.pt-s0,.pt-s2) .pt-pile {top:50%}
+.pitch.pt-flat .pt-pile .back {width:14px}
+.pitch.pt-flat .pt-open .reviewCards {gap:8px}
+.pitch.pt-flat .pt-open {row-gap:7px}
+.pitch.pt-flat + #scoreline[hidden] {display:none}
+.felt:has(> #board.pitch.pt-flat) > #last-move {width:40px; min-height:40px; padding:0; font-size:0; margin:0}
+.felt:has(> #board.pitch.pt-flat) > #last-move svg {margin:0; width:19px; height:19px}
+.pitch.pt-pitch .pt-goal {top:calc(.5 * var(--ch) + 18px)}
+.pitch.pt-flat .pt-s0 {bottom:calc(var(--ch) + 21px)}
+.pitch.pt-flat .pt-open {grid-template-columns:repeat(3,1fr)}
+#board.pitch.pt-flat.pt-ended {height:calc(var(--pt-height) - 6px); gap:5px}
+#board.pitch.pt-flat + #handReview {margin-block:0}
+.pitch.pt-ended:not(.pt-flat) .pt-open {padding-bottom:10px}
+
+.previousTrick:has(.pt-tens) .reviewCards > div {margin-top:10px}
+#endb:has(.pt-awards) .reviewCards:has(.by-seat) {row-gap:10px}

@@ -1,0 +1,111 @@
+.felt > #last-move[hidden]:has(+ #board.redpairs) { display:none; }
+#board.redpairs {
+  --cw:var(--unit,64px);
+  --ch:calc(var(--cw) * 1.454);
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  align-items:center;
+  gap:9px;
+  min-height:var(--room,450px);
+  height:auto;
+  width:100%;
+  padding:10px;
+  color:var(--color-paper);
+  font:600 clamp(15px,1.5vw,19px)/1.2 var(--font-body);
+  text-align:center;
+}
+#board.redpairs :is(.card,.rpFan,.rpDeck,.rpPile,.rpLane) { --ch:calc(var(--cw) * 1.454); }
+#board.redpairs .card { position:relative; flex:none; display:block; cursor:default; touch-action:manipulation; }
+#board.redpairs button.card {
+  padding:0;
+  min-width:0;
+  min-height:0;
+  background:none;
+  border:0;
+  box-shadow:none;
+  cursor:pointer;
+  font:inherit;
+}
+#board.redpairs button.card:focus-visible { z-index:5; outline:3px solid white; }
+#board.redpairs .card.rpChosen .face { box-shadow:0 0 0 3px #ffd257; }
+#board.redpairs .card[data-take] .face { box-shadow:0 0 0 3px #fff3c9; }
+#board.redpairs .card.rpHint .face, #board.redpairs .rpGoal { outline:3px solid var(--color-brass); outline-offset:1px; }
+#board.redpairs .card.rpHint { translate:0 -4px; }
+#board.redpairs .card.drawn .face::after { content:""; position:absolute; inset:0; background:#ffdf003e; }
+#board.redpairs .rpOthers {
+  display:flex;
+  gap:10px;
+  width:100%;
+  max-width:900px;
+  justify-content:center;
+}
+#board.redpairs .rpOthers section { flex:1; min-width:0; max-width:calc(var(--unit) * 5); }
+#board.redpairs .rpName, #board.redpairs .rpSelf, #board.redpairs .rpRow {
+  display:flex;
+  gap:9px;
+  align-items:center;
+  justify-content:center;
+}
+#board.redpairs .rpName { min-width:0; }
+#board.redpairs .rpName span:first-child { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+#board.redpairs .rpName span:last-child { flex:none; }
+#board.redpairs .rpName.on { color:#ffd257; }
+#board.redpairs .rpRow { margin-top:9px; height:calc(var(--unit) * 1.05); }
+#board.redpairs .rpFan { position:relative; height:var(--ch); width:100%; min-width:0; }
+#board.redpairs .rpFan > .card { position:absolute; }
+#board.redpairs .rpPile { --cw:calc(var(--unit) * .39); flex:none; }
+#board.redpairs .rpPile:not(:empty), #board.redpairs .rpDeck:not(:empty) {
+  border-radius:calc(var(--cw) * .065);
+  box-shadow:1px 2px #f1e2c6,2px 3px #382219,2px 4px #f1e2c6,3px 5px #0006;
+}
+#board.redpairs .rpCentre {
+  display:flex;
+  align-items:center;
+  width:100%;
+  max-width:calc(var(--unit) * 10);
+  gap:clamp(14px,3vw,34px);
+}
+#board.redpairs :is(.rpStock,.rpSea) { display:grid; justify-items:center; gap:10px; min-width:0; }
+#board.redpairs .rpStock { --cw:calc(var(--unit) * .83); flex:none; font-size:.94em; }
+#board.redpairs .rpDeck { width:var(--cw); height:var(--ch); }
+#board.redpairs .rpSea { flex:1; grid-template-columns:minmax(0,1fr); }
+#board.redpairs .rpLoose {
+  display:grid;
+  width:100%;
+  justify-content:center;
+  min-width:0;
+  grid-template-columns:repeat(calc(var(--perRow,4) - 1),var(--step,64px)) var(--cw);
+  row-gap:10px;
+  min-height:calc(var(--cw) * 1.454);
+}
+#board.redpairs .rpValues { font-size:.9em; }
+#board.redpairs .rpLane {
+  --cw:calc(var(--unit) * .84);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  position:relative;
+  width:100%;
+  max-width:900px;
+  min-height:var(--ch);
+}
+#board.redpairs .rpLane .card { position:absolute; left:var(--place); margin-left:calc(var(--cw) * -.5); }
+#board.redpairs .rpLane .card + span { font-size:.92em; }
+#board.redpairs .rpLane.rpMiddle .card + span { position:absolute; left:calc(50% + var(--cw) * .5 + 13px); max-width:calc(50% - var(--cw) * .5 - 13px); text-wrap:balance; }
+#board.redpairs .rpSelf { height:calc(var(--unit) * .57); max-width:100%; }
+#board.redpairs.rpEnd { justify-content:space-evenly; gap:11px; }
+#board.redpairs .rpSummary { font-size:1.3em; }
+#board.redpairs .rpWin strong, #board.redpairs .rpSummary { color:#ffd257; }
+#board.redpairs .rpResult { width:100%; font-size:.94em; }
+#board.redpairs .rpLine { display:flex; flex-wrap:wrap; gap:2px 12px; align-items:baseline; justify-content:center; }
+#board.redpairs .rpLine strong { font-size:1.12em; }
+#board.redpairs .rpLine span { white-space:normal; }
+#board.redpairs .rpResult .rpFan { margin-top:10px; }
+@media (min-width:900px) {
+  #board.redpairs .rpResult { display:grid; grid-template-columns:35% minmax(0,1fr); align-items:center; gap:12px; }
+  #board.redpairs .rpResult .rpLine { display:grid; gap:6px; justify-content:start; text-align:left; }
+  #board.redpairs .rpResult .rpFan { margin-top:0; }
+}
+#board.redpairs + #scoreline:empty { display:none; }
