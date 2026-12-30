@@ -1,0 +1,194 @@
+#board.marianna {
+  width:min(100%,1080px);
+  height:var(--room,460px);
+  margin:auto;
+  color:var(--color-paper);
+  font:600 clamp(14px,1.55vw,19px)/1.16 var(--font-body);
+  text-align:center;
+  container-type:inline-size;
+  --maH:var(--room,460px);
+  --cw:var(--laid);
+}
+:is(.marianna,#maResult) .card {
+  display:block;
+  position:relative;
+  flex:none;
+  height:calc(var(--cw)*var(--ratio));
+  pointer-events:none;
+}
+:is(#board.marianna,#maResult).national .face {
+  background-size:calc(100% * var(--cols)) 400%;
+  background-position:calc(var(--r)*100%/(var(--cols) - 1)) calc(var(--s)*100%/3);
+}
+ 
+:root[data-cards="holdem"] :is(#board.marianna,#maResult):not(.national) .card.up :is(.maAce,.maFour)::before,
+:root[data-cards="holdem"] :is(#board.marianna,#maResult):not(.national) .card.up :is(.maAce,.maFour)::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  width:var(--real);
+  height:100%;
+  background:inherit;
+  background-color:transparent;
+  clip-path:inset(3% 72% 78% 4%);
+  transform-origin:50% 21%;
+  transform:scaleY(var(--maScale,1.04));
+}
+:root[data-cards="holdem"] :is(#board.marianna,#maResult):not(.national) .card.up :is(.maAce,.maFour)::after {
+  clip-path:inset(78% 4% 3% 72%);
+  transform-origin:50% 79%;
+}
+.marianna .maFour,#maResult .maFour { --maScale:1.027; }
+.marianna :is(.maSeat,.maStock,.maScores,.maTrick,.maActions,.maEnd) { position:absolute; }
+.marianna .maSeat {
+  width:24%;
+  left:13%;
+  top:var(--centre);
+  translate:-50% -50%;
+  --cw:min(8.7cqw,calc(var(--maH)*.126/var(--ratio)));
+  display:flex;
+  flex-direction:column-reverse;
+  align-items:center;
+  gap:10px;
+}
+.marianna .maSeat.east { left:87%; }
+.marianna .maSeat.north {
+  width:35%;
+  left:50%;
+  top:10px;
+  translate:-50% 0;
+}
+.marianna .maSeat.south {
+  left:50%;
+  top:auto;
+  bottom:10px;
+  translate:-50% 0;
+  width:100%;
+  flex-direction:column;
+  gap:14px;
+  --cw:var(--ownWidth);
+}
+.marianna .maName { display:block; white-space:nowrap; max-width:100%; }
+#board.marianna .maName.on { color:#ffd257; }
+.marianna .maFan { display:flex; justify-content:center; min-height:calc(var(--cw)*var(--ratio)); }
+.marianna .shade { filter:brightness(.62); }
+.marianna .maSeat:not(.south) .maFan .card + .card { margin-left:calc(-.68*var(--cw)); }
+.marianna .maSeat:not(.south) .showing { --cw:min(6.8cqw,calc(var(--maH)*.126/var(--ratio))); }
+.marianna .maSeat:not(.south) .showing .card:not(.up) { --cw:min(4cqw,calc(var(--maH)*.09/var(--ratio))); align-self:center; }
+.marianna .maSeat:not(.south) .showing .card.maPair { margin-left:5px; }
+.marianna .maSeat.east .showing { margin-right:10px; }
+.marianna .maSeat.west .showing { margin-left:10px; }
+.marianna .maPile {
+  --cw:min(5.3cqw,calc(var(--maH)*.075/var(--ratio)));
+  position:absolute;
+  top:calc(100% + 10px);
+  left:50%;
+  width:var(--cw);
+  translate:-50% 0;
+}
+.marianna .maSeat.north .maPile { top:10%; left:2%; }
+.marianna .maSeat.south .maPile { top:-10px; left:10%; }
+.marianna .maPile .card { rotate:90deg; }
+.marianna :is(.maPile,.maStock) .back { box-shadow:1px 1px #fff,2px 2px #433b32,3px 3px #eee,4px 4px 3px #0006; }
+.marianna .maStock {
+  --cw:min(9cqw,calc(var(--maH)*.128/var(--ratio)));
+  width:30%;
+  top:10px;
+  left:1%;
+}
+.marianna .maStock > div { display:flex; justify-content:center; gap:9px; }
+.marianna .maStock > span { display:block; margin-top:11px; white-space:nowrap; }
+.marianna[data-players="2"]:not(.finished) .maStock {
+  top:var(--centre);
+  translate:0 -50%;
+  --cw:min(11cqw,calc(var(--maH)*.17/var(--ratio)));
+}
+.marianna .maScores {
+  top:10px;
+  right:2%;
+  width:min(27%,165px);
+  font-variant-numeric:tabular-nums;
+  text-align:left;
+}
+.marianna .maScores small { display:block; margin-bottom:5px; font-size:.9em; }
+.marianna .maScores > span { display:flex; justify-content:space-between; gap:5px; }
+.marianna .maScores span span { white-space:nowrap; min-width:0; }
+.marianna .maTrick { top:var(--centre); left:50%; --cw:var(--laid); }
+.marianna .maSlot {
+  position:absolute;
+  width:var(--cw);
+  height:calc(var(--cw)*var(--ratio));
+  translate:-50% -50%;
+  border-radius:calc(var(--cw)*.065);
+}
+.marianna .maSlot.north { top:calc(-.54*var(--cw)*var(--ratio)); }
+.marianna .maSlot.south { top:calc(.54*var(--cw)*var(--ratio)); }
+.marianna .maSlot.west { left:calc(-1.1*var(--cw)); }
+.marianna .maSlot.east { left:calc(1.1*var(--cw)); }
+.marianna .south .maFan { gap:5px; }
+#board.marianna [data-card] {
+  display:block;
+  width:var(--cw);
+  padding:0;
+  min-width:0;
+  min-height:0;
+  height:auto;
+  background:none;
+  box-shadow:none;
+  border:none;
+  opacity:1;
+  touch-action:manipulation;
+}
+.marianna .maNew .face { box-shadow:0 0 0 3px #fff1a4; }
+.marianna .maPair .face,.marianna .suggest,.marianna .hint,
+:is(.marianna,#maResult) .maBest .face { outline:3px solid #ffd257; }
+#board.marianna .suggest { translate:0 -7px; }
+.marianna .maSlot.hint { outline-style:dashed; outline-offset:-2px; }
+@media (hover:hover) {
+  .marianna [data-card]:enabled:hover .card { translate:0 -6px; }
+}
+.marianna .maActions {
+  left:50%;
+  bottom:calc(var(--ownWidth)*var(--ratio) + 27px);
+  display:flex;
+  gap:7px;
+}
+.marianna.canCall .south .maName { translate:max(-90px,-19cqw); max-width:22%; }
+.marianna.twoPairs .maActions { left:42%; }
+.marianna.twoPairs .south .maName { translate:max(-115px,-22cqw); max-width:19%; }
+.marianna :is(.maActions,.maEnd) :is(button,select) {
+  font-size:clamp(14px,1.45vw,18px);
+  min-height:36px;
+  height:36px;
+  padding:5px 9px;
+  white-space:nowrap;
+}
+.marianna .maEnd { bottom:calc(var(--ownWidth)*var(--ratio) + 13px); width:94%; left:3%; }
+.marianna .maEnd strong { display:block; white-space:nowrap; margin-bottom:8px; }
+.marianna.finished .maFan { --cw:min(6.4cqw,calc(var(--maH)*.105/var(--ratio))); }
+.marianna.finished .maSeat .maFan .card + .card { margin-left:calc(-.79*var(--cw)); }
+.marianna.finished .maSeat.south .maFan { --cw:min(14cqw,calc(var(--maH)*.17/var(--ratio))); gap:0; }
+.marianna.finished .maSeat.south .maName { margin-bottom:-5px; }
+.marianna.finished .maSeat.south .maFan .card + .card { margin-left:calc(-.68*var(--cw)); }
+#maResult { text-align:center; width:min(94%,480px); max-height:94dvh; overflow-wrap:anywhere; padding:16px; }
+#maResult h2 { font-size:20px; white-space:normal; text-align:center; }
+#maResult table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; margin:14px auto; }
+#maResult :is(th,td) { text-align:right; padding:5px 3px; }
+#maResult tr > :first-child { text-align:left; }
+#maResult .maReview { margin-top:18px; container-type:inline-size; }
+#maResult .maReview > div { --cw:min(75px,21cqw); display:flex; justify-content:center; gap:7px; margin-top:10px; }
+.marianna .maActions select { --edge:5px; }
+@container (max-width:355px) {
+  .marianna.twoPairs .maActions { left:auto; right:2%; }
+}
+@media (max-height:510px) and (min-width:570px) {
+  #board.marianna { font-size:14px; }
+  .marianna .maSeat.south { width:45%; }
+  #board.marianna .maSeat.south .maName { position:absolute; right:calc(50% + 2.5 * var(--ownWidth) + 24px); top:4px; translate:0; max-width:35%; }
+  #board.marianna .maActions { left:auto; right:2%; bottom:10px; }
+  .marianna .maSeat.south .maPile { left:calc(50% - 2.5 * var(--ownWidth) - 36px); top:29px; }
+  .marianna.finished .maSeat.south { left:70%; }
+  #board.marianna.finished .maSeat.south .maName { right:82%; top:12px; }
+  .marianna.finished .maEnd button { padding:5px; font-size:13px; }
+  .marianna.finished .maEnd { bottom:10px; left:1%; width:39%; }
+}

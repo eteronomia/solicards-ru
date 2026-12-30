@@ -1,0 +1,90 @@
+#board.kasino {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  color:var(--color-chalk);
+  font:600 16px/1.2 var(--font-body);
+  --ch:calc(var(--cw) * 1.454);
+}
+.kasino :is(.kRivals,.kBacks,.kHand,.kCards,.kArea,.kShelf,.kOptions,.kActions),
+.kResult .kCards { display:flex; align-items:center; justify-content:center; gap:10px; }
+.kasino .kRivals { justify-content:space-around; }
+.kasino .kSeat { flex:1; text-align:center; min-width:0; }
+.kasino .tag.kName { position:static; color:inherit; transform:none; display:inline-block; font:inherit; max-width:100%; vertical-align:top; line-height:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.kasino .kSeat.on { color:#ffd257; }
+.kasino .kBacks {
+  --cw:clamp(27px,4.6vw,51px);
+  --ch:calc(var(--cw) * 1.454);
+  height:var(--ch);
+  margin-top:9px;
+  gap:0;
+}
+.kasino .kBacks .card + .card { margin-left:calc(-.38 * var(--cw)); }
+#board.kasino .card, .kResult .card { position:relative; flex:none; cursor:default; }
+#board.kasino .card[role=button] { cursor:pointer; }
+.kasino .kArea { flex:1; min-height:0; }
+ 
+.kasino :is(.kArea,.kActions,.kHand,.kHand ~ *) { order:1; }
+.kasino .kCenter { display:grid; }
+.kasino .kCenter,.kasino .kCenter .kCards { gap:var(--space); }
+.kasino .kEmpty .kBacks { display:none; }
+.kasino .kShelf { height:46px; }
+.kasino .kOptions { gap:6px; flex:none; }
+.kasino .kShelf button,.kasino .kArea button {
+  font:600 14px/1.1 var(--font-body);
+  color:var(--color-chalk);
+  background:transparent;
+  padding:6px;
+  border:1px solid #fff8;
+  border-radius:6px;
+  min-height:34px;
+  white-space:nowrap;
+}
+.kasino .kArrow { width:30px; font-size:21px !important; padding:2px !important; }
+.kasino .kShelf button[aria-pressed=true] { border-color:var(--tone); color:var(--tone); box-shadow:inset 0 0 0 1px var(--tone); }
+.kasino .kActions { height:42px; }
+.kasino .kActions .kSeat { flex:0 1 auto; min-width:86px; max-width:32%; }
+#board.kasino .act { position:static; translate:none; min-width:76px; min-height:36px; padding:6px 12px; font-size:16px; }
+.kasino button:disabled { opacity:.62; }
+.kasino .kHand { margin-top:18px; height:calc(var(--ch) + 27px); }
+.kasino .kSlot { height:100%; text-align:center; }
+.kasino .kValue { display:block; margin-top:8px; line-height:18px; }
+#board.kasino .card:is(.suggest,.sel,.kChosen) .face { box-shadow:0 0 0 3px var(--tone,#ffd257),0 2px 6px #0005; }
+#board.kasino .card.mine:is(.suggest,.sel) .face { transform:translateY(-7px); }
+#board.kasino .act.suggest { outline:3px solid #ffd257; outline-offset:2px; }
+#board.kasino .act.may:disabled { color:var(--color-ink); }
+#board.kasino .card.sel { box-shadow:none; }
+.kasino .kGroup { max-width:100%; }
+.kasino .kMoving { transition:transform .24s ease; pointer-events:none; }
+.kasino .kFinish { display:flex; flex:1; align-items:center; justify-content:center; flex-direction:column; gap:18px; padding:8px; text-align:center; overflow:auto; }
+.kasino .kFinish .kCards { flex-wrap:wrap; gap:6px; --cw:clamp(42px,12vw,76px); --ch:calc(var(--cw)*1.454); }
+.kasino .kFinish .kSet { margin-left:8px; }
+.kasino .kSummaryCards { display:block; margin-top:5px; }
+.kasino .kOutcome { color:#ffd257; font-size:17px; }
+dialog.kResult { width:min(94vw,600px); padding:22px 14px; max-height:90svh; overflow:auto; }
+.kResult h2 { margin:0 40px 18px 0; font-size:18px; }
+.kResult .kClose { position:absolute; right:8px; top:8px; font-size:22px; padding:4px 10px; }
+.kResult table { text-align:right; width:100%; table-layout:auto; font-size:clamp(12px,3.3vw,15px); }
+.kResult th { text-align:left;  }
+.kResult td { overflow-wrap:normal; }
+.kResult .kTotal { font-weight:700; }
+.kResult .kCards { flex-wrap:wrap; justify-content:start; gap:4px; margin:6px 0; --cw:41px; --ch:60px; }
+@media(max-width:600px) {
+  #board.kasino { font-size:14px; }
+  .kasino .kRivals { gap:3px; padding-top:3px; }
+  .kasino .kShelf { height:42px; }
+  .kasino .kBacks { --cw:32px; }
+  .kasino .kFinish.kMany .kCards { --cw:33px; }
+  .kResult p { margin:10px 0; font-size:14px; }
+  .kResult h3 { margin:16px 0 10px; }
+}
+@media(max-height:500px) and (orientation:landscape) {
+  #board.kasino { font-size:14px; }
+  .kasino .kBacks { --cw:23px; }
+  .kasino.kFlat .kFinish { gap:10px; }
+  .kasino.kFlat .kFinish .kCards { --cw:48px; }
+  .kasino.kFlat .kShelf { height:36px; }
+  .kasino.kFlat .kBacks { margin-top:7px; }
+  .kasino .kHand { margin-top:12px; }
+}
+@media(prefers-reduced-motion:reduce) { .kasino .kMoving { transition:none; } }
