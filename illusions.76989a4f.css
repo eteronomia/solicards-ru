@@ -1,0 +1,48 @@
+.illusions .desk {max-width:1040px}
+.illusions .felt {padding:clamp(10px,2vw,24px);color:var(--color-paper,#fffdf6);touch-action:manipulation}
+#iv-link {display:grid;place-items:center;padding:0;min-width:44px}
+#iv-copy {text-align:center}
+#iv-copy input {max-width:100%;width:30em;font:inherit}
+.iv-stage {display:grid;align-items:center;gap:clamp(12px,3vw,32px);grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+.iv-paper {width:100%;aspect-ratio:16/11;background:#fffdf6;border-radius:var(--radius,10px)}
+.iv-paper svg,#iv-review svg {display:block;width:100%;height:auto;border-radius:inherit}
+.iv-play {text-align:center;min-width:0}
+#iv-q {font:600 clamp(19px,2vw,26px)/1.25 var(--font-body,sans-serif);color:inherit;margin:0 auto 12px;text-wrap:pretty}
+#iv-q bdi {display:block;font:500 16px/1.35 var(--font-body,sans-serif);margin-bottom:4px;direction:ltr}
+#iv-q {display:grid;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr)}
+#iv-q > span {grid-area:2/1;align-self:center}
+#iv-q .iv-watch,#iv-board[data-flow] #iv-q > span:first-of-type {visibility:hidden}
+#iv-board[data-flow] #iv-q .iv-watch {visibility:visible}
+#iv-board,.iv-stage {scroll-margin-block:clamp(0px,100svh - 530px,132px) 8px}
+#iv-link {flex:0 0 44px}
+.iv-buttons {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
+.iv-buttons button,.iv-controls button {min-width:68px;min-height:44px;max-width:100%;white-space:normal;line-height:1.2;padding:8px 13px}
+.iv-controls:has(button) {min-height:46px;margin-bottom:8px}
+ 
+.iv-buttons button:disabled {visibility:hidden}
+.iv-explain {margin:0 auto 12px;font-size:18px;line-height:1.35}
+.iv-explain span {display:block;font-weight:600;margin-bottom:4px}
+#iv-review:empty,.iv-list[hidden] {display:none}
+#iv-review,#iv-list {max-width:900px;margin:0 auto}
+#iv-review li,#iv-list li {max-width:none;padding-block:10px;border-bottom:1px solid var(--color-rule,#d6cdbd)}
+#iv-review p,.iv-list p {margin:4px 0;line-height:1.35}
+#iv-review svg,#iv-list svg {width:min(38%,200px);height:auto;float:inline-end;margin-inline-start:10px}
+#iv-list svg {width:min(31%,120px)}
+#iv-review .iv-buttons {margin-block-start:20px}
+.iv-list summary {cursor:pointer;padding:7px 0;min-height:40px}
+@media (max-width:760px) and (orientation:portrait) {
+  .iv-stage {grid-template-columns:minmax(0,1fr)}
+  .iv-paper {max-width:460px;margin:auto}
+  .iv-buttons button {padding:7px 10px;min-width:60px;font-size:16px}
+  #iv-review svg {float:none;width:min(100%,220px);margin:0 auto 10px}
+}
+@media (max-height:450px) and (orientation:landscape) {
+  .iv-stage {grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:10px}
+  .iv-paper {max-width:calc((100svh - 132px)*16/11);margin:auto}
+  #iv-q,.iv-explain {font-size:16px;margin-bottom:6px}
+  .iv-buttons button {min-width:54px;padding:5px 8px;font-size:16px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .illusions .desk button,.illusions .bar button,#iv-review button,
+  .illusions button:active:not(:disabled) {animation:none;transition:none;transform:none}
+}

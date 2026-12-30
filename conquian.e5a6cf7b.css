@@ -1,0 +1,114 @@
+#board.conquian {
+  --room:var(--cqRoom,470px);
+  --unit:clamp(39px,calc((var(--room) - 138px) / 5.2),92px);
+  --cw:var(--unit);
+  width:100%;
+  height:auto;
+  min-height:var(--room);
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:space-evenly;
+  padding:10px 8px;
+  gap:12px;
+  text-align:center;
+  color:var(--color-paper);
+  font:600 clamp(15px,1.7vw,20px)/1.2 var(--font-body);
+}
+#board.conquian.cqBusy { --unit:clamp(36px,calc((var(--room) - 150px) / 6),82px); }
+#board.conquian.cqBoth { --unit:clamp(34px,calc((var(--room) - 160px) / 7.1),72px); }
+#board.conquian .card .face {
+  background-size:1000% 400%;
+  background-position:calc(var(--r)*100%/9) calc(var(--s)*100%/3);
+}
+.conquian .cqRivals { width:min(100%,890px); display:flex; justify-content:space-around; gap:14px; }
+.conquian :is(.cqSeat,.cqMine) { display:flex; flex-direction:column; align-items:center; gap:10px; min-width:0; }
+.conquian .cqSeat { flex:1; container-type:inline-size; }
+.conquian .cqMine { width:100%; container-type:inline-size; }
+.conquian .cqName { max-width:100%; overflow-wrap:anywhere; }
+#board.conquian .cqName.on, .conquian .won .cqName { color:#ffd257; }
+.conquian .cqBacks { display:flex; --cw:min(24cqw,calc(var(--unit)*.8)); }
+.conquian .cqBacks .card + .card { margin-left:calc(-.57*var(--cw)); }
+.conquian[data-phase=end] .cqBacks { --cw:min(calc((100cqw - 8px)/var(--held)),calc(var(--unit)*.94)); }
+.conquian[data-phase=end] .cqBacks .card + .card { margin-left:0; }
+.conquian .cqBacks:empty, .conquian .baPiles:empty, .conquian .baHand:has(> div:empty) { display:none; }
+.conquian .cqGroups {
+  display:flex;
+  justify-content:center;
+  gap:10px;
+  --cw:min(calc((100cqw - 22px) / var(--count)),calc(var(--unit)*.95));
+}
+.conquian .cqSeat .cqGroups { --cw:min(calc((100cqw - 22px) * 1.45 / var(--count)),calc(var(--unit)*.86)); }
+.conquian .cqGroups > div { display:flex; }
+.conquian .cqSeat .cqGroups .card + .card { margin-left:calc(-.47*var(--cw)); }
+.conquian .cqGroups .card + .card { margin-left:1px; }
+.conquian .baHand { --cw:min(15cqw,calc(var(--unit)*1.28)); }
+.conquian .baHand > div { gap:clamp(3px,1vw,8px); }
+.conquian .baPiles { --cw:calc(var(--unit)*1.26); gap:clamp(24px,6vw,65px); }
+.conquian .baPiles button { gap:10px; font-size:inherit; }
+.conquian .baPiles button:enabled { cursor:pointer; }
+.conquian .baPiles .back { box-shadow:0 2px #faf6ea,0 3px #524e43,0 5px #faf6ea,0 6px 4px #0006; }
+.conquian .cqActions { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:9px; min-height:38px; text-wrap:balance; }
+.conquian .cqActions button {
+  min-height:38px;
+  padding:6px clamp(8px,1.4vw,16px);
+  font-size:inherit;
+  border:1px solid var(--color-paper);
+  background:var(--color-paper);
+  color:var(--color-ink);
+  overflow-wrap:anywhere;
+}
+.conquian .cqActions button.primary { color:var(--color-paper); background:var(--color-accent); }
+.conquian .cqActions button:hover { filter:brightness(.92); }
+.conquian .cqChosen, .conquian .cqLit { outline:3px solid #ffd257; outline-offset:2px; z-index:1; }
+.conquian .cqLit:empty { min-width:var(--cw); min-height:42px; }
+.conquian .card.drawn i { outline:3px solid #fff26c; outline-offset:-3px; }
+.conquian[data-phase=end] .cqActions { font-size:1.35em; }
+
+.felt:has(> .conquian) #scoreline:empty { display:none; }
+@media (max-width:600px) {
+  #board.conquian { gap:10px; padding-inline:5px; }
+  .conquian .cqActions button { font-size:15px; }
+  .conquian .cqBacks { --cw:min(23cqw,calc(var(--unit)*.94)); }
+  .conquian .cqGroups { gap:8px; }
+}
+@media (orientation:landscape) and (max-height:500px) {
+  #board.conquian {
+    --unit:clamp(32px,9svh,43px);
+    min-height:230px;
+    display:grid;
+    grid-template-columns:30% 1fr;
+    grid-template-areas:"piles rivals" "actions mine";
+    align-content:space-evenly;
+  }
+  .conquian .cqRivals { grid-area:rivals; }
+  .conquian .baPiles { grid-area:piles; gap:12px; }
+  .conquian .cqActions { grid-area:actions; }
+  .conquian .cqMine { grid-area:mine; }
+}
+
+@media (min-width:761px) and (min-height:501px) {
+  #board.conquian {
+    min-height:var(--cqRoom,470px);
+    --unit:clamp(36px,calc((var(--cqRoom,470px) - 155px) / 4.5),92px);
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 32% minmax(0,1fr);
+    grid-template-areas:"left piles right" "actions actions actions" "mine mine mine";
+    align-content:space-evenly;
+    align-items:center;
+    justify-items:center;
+    padding:12px;
+  }
+  #board.conquian.cqBusy { --unit:clamp(30px,calc((var(--cqRoom,470px) - 190px) / 6.1),82px); }
+  .conquian .cqRivals { display:contents; }
+  .conquian .cqSeat { width:100%; grid-area:left; }
+  .conquian .cqSeat:last-child { grid-area:right; }
+  .conquian .cqSeat:only-child { grid-column:1 / 3; width:60%; justify-self:start; }
+  .conquian:has(.cqSeat:only-child) .baPiles { grid-column:2 / 4; width:78%; justify-self:end; }
+  .conquian .baPiles { grid-area:piles; gap:clamp(18px,3vw,48px); }
+  .conquian .cqActions { grid-area:actions; }
+  .conquian .cqMine { grid-area:mine; }
+  .conquian .cqRivals .cqSeat .cqGroups { --cw:min(calc((100cqw - 30px) / var(--count)),calc(var(--unit)*.9)); }
+  .conquian .cqSeat .cqGroups .card + .card { margin-left:1px; }
+}

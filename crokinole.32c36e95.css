@@ -1,0 +1,64 @@
+.crokinole-page .felt { padding:12px; }
+.crokinole-page :is(.bar [hidden],#last-move[hidden],#day[hidden]), .crokinole[data-daily="yes"] .ck-seat, .ck-sheet { display:none; }
+#board.crokinole {
+  display:grid; align-items:center; grid-template-columns:minmax(0,1fr) min(56%,clamp(400px,100svh - 244px,690px)) minmax(0,1fr);
+  color:var(--color-paper); text-align:center; gap:14px; line-height:1.32;
+}
+.crokinole #daily-line { grid-column:1/-1; }
+#ck-wood {
+  display:block; width:100%; aspect-ratio:1; touch-action:none; background:url(/img/crokinole-board.svg) center/100% no-repeat;
+  border-radius:50%; box-shadow:0 6px 12px #10070377; cursor:default; user-select:none;
+}
+#ck-wood > g { pointer-events:none; }
+:root:not([data-keys]) #ck-wood:focus { outline:none; }
+.crokinole[data-turn="me"] #ck-wood { cursor:crosshair; }
+.crokinole[data-turn="me"] #ck-wood:active { cursor:grabbing; }
+.ck-scores,.ck-notes { width:100%; max-width:245px; justify-self:center; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.ck-scores { display:flex; flex-direction:column; gap:12px; }
+#ck-round { font:700 24px/1.3 var(--font-display); order:-1; }
+.ck-seat { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:2px 6px; border-bottom:1px solid #fff3; padding:6px; }
+.ck-seat span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; text-align:left; }
+#ck-print { white-space:normal; line-height:1.25; padding-block:10px; }  
+.ck-seat small { grid-column:1/-1; font-size:15px; }
+.ck-seat b { font-size:1.25em; }
+.ck-seat i { width:20px; height:20px; background:#b92818; border:3px double #ffc683; border-radius:50%; box-shadow:0 2px 2px #16090377; }
+.ck-seat [data-colour="1"] { background:#211b16; border-color:#af9978; }
+.ck-active { color:#ffe19f; font-weight:700; }
+.ck-notes { text-wrap:balance; white-space:pre-line; }
+#ck-next { margin-top:10px; }
+.crokinole-page #endb tfoot { border-top:1px solid; font-weight:700; }
+.crokinole-page.with-friend #board.crokinole { grid-template-columns:minmax(0,1fr) min(55%,clamp(350px,100svh - 285px,665px)) minmax(0,1fr); }
+@media (max-width:1000px) {
+  .ck-scores,.ck-notes { font-size:16px; }
+  .ck-seat { padding:4px 0; }
+}
+@media (max-width:760px) and (orientation:portrait), (max-width:610px) {
+  .crokinole-page .felt { padding:5px; }
+  #board.crokinole,.crokinole-page.with-friend #board.crokinole { grid-template-columns:minmax(0,1fr); gap:3px; margin:auto; max-width:560px; }
+  #ck-wood { max-width:clamp(270px,100svh - 323px,560px); margin:auto; }
+  .crokinole-page.embed #ck-wood { max-width:clamp(260px,100svh - 183px,560px); }
+  .ck-scores { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:8px; max-width:none; }
+  #ck-round { font-size:16px; order:0; }
+  .crokinole[data-daily="yes"] #ck-round { grid-column:1/-1; }
+  .ck-seat { gap:0 4px; padding:0 3px; border:0; font-size:clamp(14px,4vw,16px); }
+  .ck-seat i { width:16px; height:16px; }
+  .ck-seat small { font-size:13px; }
+  .ck-notes { display:flex; justify-content:center; align-items:center; gap:6px; max-width:none; font-size:15px; min-height:3.96em; }
+  #ck-next { margin:0; flex:none; }
+}
+@media (orientation:landscape) and (max-height:500px) and (min-width:611px) {
+  #board.crokinole,.crokinole-page.with-friend #board.crokinole { grid-template-columns:minmax(0,1fr) min(52%,100svh - 96px) minmax(0,1fr); }
+   
+  body:not(.embed) #board.crokinole:not(.finished) { padding-bottom:9svh; }
+  .crokinole-page.embed #board.crokinole { grid-template-columns:minmax(0,1fr) min(52%,100svh - 140px) minmax(0,1fr); }
+  #board.crokinole.finished { grid-template-columns:minmax(0,1fr) min(52%,100svh - 92px) minmax(0,1fr); }
+}
+@media print {
+  body.crokinole-page > :not(main),body.crokinole-page main > :not(.ck-sheet) { display:none !important; }
+  .crokinole-page main,.ck-sheet { display:block !important; margin:0; padding:0; width:auto; color:#111; font:11pt/1.3 serif; }
+  .crokinole-page main { padding:9mm; }
+  .ck-sheet h2 { font-size:18pt; }
+  .ck-sheet li { margin-bottom:5pt; }
+  .ck-sheet table { width:100%; border-collapse:collapse; font-size:10pt; }
+  .ck-sheet :is(td,th) { border:1px solid; padding:4pt; height:21pt; }
+}

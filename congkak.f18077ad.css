@@ -1,0 +1,75 @@
+#board.congkak {
+  width:100%;
+  max-width:min(980px,(100svh - 474px)*2.8);
+  margin:auto;
+  padding:0;
+  color:var(--color-paper);
+  text-align:center;
+  font-variant-numeric:tabular-nums;
+  font-size:clamp(16px,1.55vw,20px)
+}
+.congkak .cg-seat,.cg-actions,.cg-round,.cg-note {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  min-height:35px;
+  line-height:1.28
+}
+.congkak .cg-seat { justify-content:space-between; padding-inline:2% }
+.congkak .cg-seat:nth-child(4) { flex-direction:row-reverse }
+.cg-seat b { font:700 1.24em var(--font-display) }
+.cg-seat.current strong,.cg-note,.cg-seat b { color:#ffdf91 }
+.cg-seat.current strong::before { content:"› " }
+.cg-round { font-size:.9em }
+.cg-note { font-weight:600 }
+.cg-tray { position:relative; margin:1.55em 0 }
+.cg-tray svg { display:block; width:100% }
+.cg-tray .playable .edge { stroke:#ffe2a1; stroke-width:4 }
+.cg-tray .selected .edge { stroke:#fff; stroke-width:8 }
+.cg-tray .marked .edge { stroke:#fff0a5; stroke-width:8; stroke-dasharray:12 4 }
+.cg-tray .received .edge { stroke:#ffda56; stroke-dasharray:none }
+.cg-tray .burnt ellipse:not(.edge) { fill:#362e28 }
+.cg-tray .burnt .edge { stroke:#1c130e; stroke-width:6 }
+.cg-tray [data-i] {
+  position:absolute;
+  width:10.55%;
+  height:calc(50% + 1.55em);
+  translate:-50% 0;
+  display:flex;
+  justify-content:center;
+  align-items:start;
+  padding:0;
+  border:none;
+  color:var(--color-paper);
+  font:700 1em/1.1 var(--font-body);
+  background:none;
+  box-shadow:none;
+  opacity:1;
+  border-radius:var(--radius)
+}
+.cg-tray .far { bottom:50% }
+.cg-tray .near { top:50%; align-items:end }
+.cg-tray .bowl { display:none }
+.cg-tray button:enabled:is(:hover,:focus-visible) { color:#ffdf91; background:#ffdf911f; outline:2px solid #fff3bf; outline-offset:-2px }
+.cg-tray button:disabled { cursor:default }
+.cg-tray .burnt > path { stroke:#e9cca2; stroke-width:8; stroke-linecap:round }
+.cg-actions button { padding:6px 12px; font-size:1rem }
+.cg-actions { min-height:46px }
+@media (prefers-reduced-motion:no-preference) {
+  .congkak[data-phase=drop] .selected use:last-child { animation:cg-drop .14s ease-out; transform-box:fill-box; transform-origin:center }
+  @keyframes cg-drop { from { scale:1.55; translate:0 -10px } }
+}
+@media (max-width:760px) {
+  #board.congkak { max-width:none; font-size:15px }
+  .cg-note,.cg-round { min-height:44px; padding-inline:7px }
+  .cg-tray { margin-block:1.65em }
+  .cg-seat > span:nth-child(2) { font-size:14px }
+  .cg-actions button { font-size:15px }
+}
+@media (max-height:520px) and (orientation:landscape) {
+  #board.congkak { max-width:min(100%,(100svh - 220px)*2.8); font-size:14px }
+  .congkak .cg-seat,.cg-note,.cg-round { min-height:22px }
+  .cg-actions { min-height:34px }
+  .cg-actions button { padding:3px 9px; font-size:14px }
+}

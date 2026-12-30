@@ -1,0 +1,35 @@
+.game-stats { width:100%; margin-block:1.25rem 2rem; border-collapse:collapse; line-height:1.35; }
+.game-stats caption { text-align:start; color:var(--color-ink-2); padding-bottom:.5em; }
+.game-stats :is(th,td) { text-align:start; padding:0; vertical-align:top; }
+.game-stats th:first-child { width:26%; padding-inline-end:1em; }
+.game-stats thead th { border-bottom:3px double var(--color-rule); }
+.game-stats button { font:inherit; border:0; background:none; padding:0; color:var(--color-accent); min-height:44px; cursor:pointer; }
+.game-stats button::after { content:' ↕'; }
+.game-stats [aria-sort=ascending] button::after { content:' ↑'; }
+.game-stats [aria-sort=descending] button::after { content:' ↓'; }
+.game-stats tbody tr { border-bottom:1px solid var(--color-rule); }
+.game-stats tbody :is(th,td) { padding-block:.8em; }
+.game-stats strong { color:var(--color-accent); font-variant-numeric:tabular-nums; }
+.game-stats summary { display:flex; align-items:baseline; gap:.75em; justify-content:space-between; cursor:pointer; }
+.game-stats summary > span:first-child { text-wrap:pretty; }
+.game-stats summary::-webkit-details-marker { display:none; }
+.game-stats summary > span + span { font-size:.9em; color:var(--color-accent); white-space:nowrap; text-decoration:underline; text-underline-offset:.18em; }
+.game-stats summary:hover > span + span { text-decoration-thickness:2px; }
+.game-stats summary:focus-visible { outline:2px solid var(--color-accent); outline-offset:3px; }
+.game-stats details:not([open]) .show-less, .game-stats details[open] .show-more { display:none; }
+.game-stats details > div { margin-block-start:.65em; }
+.game-stats ~ section { scroll-margin-block:1.5rem; border-top:1px solid var(--color-rule); margin-top:1.5rem; }
+.game-stats ~ section:target h3 { text-decoration:underline; text-underline-offset:.2em; }
+.count-ranges { margin-block:.5em 1em; }
+.count-ranges > div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.2em 1em; padding-block:.5em; border-bottom:1px solid var(--color-rule); }
+.count-ranges b { white-space:nowrap; font-variant-numeric:tabular-nums; }
+@media (max-width:640px) {
+  .game-stats { font-size:16px; }
+  .game-stats tr { display:grid; }
+  .game-stats th:first-child { width:auto; padding:0; }
+  .game-stats thead tr { grid-template-columns:auto auto; justify-content:space-between; border-bottom:3px double var(--color-rule); }
+  .game-stats thead th { border:0; }
+  .game-stats tbody tr { padding-block:.8em; }
+  .game-stats tbody :is(th,td) { padding:0; }
+  .game-stats tbody th { margin-bottom:.3em; font-size:1.1em; }
+}

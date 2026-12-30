@@ -1,0 +1,83 @@
+#board.oware {
+  --ow-gold:#ffdf91; --ow-ink:#301306; --ow-ivory:#fff6ce; --ow-alert:#ffbc95;
+  max-width:min(820px,max(400px,(100svh - 414px)*1.95));
+  margin:auto; text-align:center; color:var(--color-paper); font-variant-numeric:tabular-nums
+}
+.ow-seat { position:relative; display:grid; grid-template-columns:1fr clamp(54px,7vw,80px) 1fr; gap:12px; align-items:center; font-size:clamp(16px,1.8vw,22px); margin-block:5px }
+.ow-seat small { position:absolute; right:6%; font-size:1.55em }
+.ow-seat:first-child small { left:6%; right:auto }
+.ow-seat span { text-align:right }
+.ow-seat strong { text-align:left; font:700 1.44em var(--font-display) }
+.ow-current { color:var(--ow-gold); font-weight:700 }
+.ow-current span::before { content:"› " }
+.ow-board { position:relative }
+.ow-board.ow-rotate,.ow-rotate button>* { rotate:180deg }
+.oware svg { display:block; width:100% }
+.ow-board button {
+  position:absolute; display:flex; justify-content:center; align-items:start;
+  width:15.8%; height:49%; translate:-50% 0; padding:0; border:0; background:none;
+  box-shadow:none; color:var(--ow-ink); opacity:1; font:700 clamp(14px,2.1vw,25px)/1 var(--font-body)
+}
+.ow-board .ow-far { top:0; padding-top:1.55% }
+.ow-board .ow-near { bottom:0; align-items:end; padding-bottom:1.6% }
+.ow-board button:enabled:is(:hover,:focus-visible) { outline:2px solid var(--ow-ivory); outline-offset:-2px; color:var(--ow-ink); background:none }
+.ow-board button:disabled { cursor:default }
+.ow-board small { font-size:.88em; margin-inline-start:.26em }
+.ow-rotate button { flex-direction:row-reverse }
+.ow-rotate small { margin-inline:0 .26em }
+.ow-board small:empty { margin:0 }
+.ow-board small.ow-pass { width:1em; height:.76em; align-self:auto; border:solid 2px currentColor; border-bottom:0; border-radius:1em 1em 0 0; font-size:.82em; color:transparent; border-color:var(--ow-ink); position:relative }
+.ow-board small.ow-pass::after { content:""; position:absolute; top:88%; left:100%; translate:-38% -45%; border:solid .28em transparent; border-top-color:var(--ow-ink) }
+.ow-live .ow-edge { stroke:var(--ow-gold); stroke-width:5 }
+.ow-mark .ow-edge,.ow-path .ow-edge { stroke:var(--ow-ivory); stroke-width:6; stroke-dasharray:12 4 }
+.ow-selected .ow-edge { stroke:white; stroke-width:7 }
+.ow-stop .ow-edge { stroke:white; stroke-width:9; stroke-dasharray:none }
+.ow-board :is(.move-paper,.emptied) .ow-edge { stroke:var(--move-paper); stroke-width:11; stroke-dasharray:none }
+.ow-board .move-paper > circle:first-child { stroke:var(--move-edge); stroke-width:17 }
+.ow-board .departed .ow-edge { stroke-dasharray:20 7 }
+.ow-board .emptied .ow-edge { stroke-dasharray:5 6 }
+.ow-blocked .ow-edge { stroke:var(--ow-ink); stroke-width:5; stroke-dasharray:5 4 }
+.ow-action { display:flex; gap:10px; align-items:center; justify-content:center; min-height:58px; font-size:clamp(16px,1.7vw,20px); font-weight:600; color:var(--ow-gold); line-height:1.2 }
+.ow-action button { font:600 15px var(--font-body); padding:6px 12px; white-space:nowrap }
+.oware[data-cancelled=true] .ow-action { color:var(--ow-alert) }
+.oware.finished .ow-action,.oware + #scoreline,#ow-paper { display:none }
+#oware-print { white-space:normal }
+#endb p { max-width:32ch; margin:0 auto 12px; line-height:1.35 }
+#endb table { margin:auto }
+@media (max-width:640px) {
+  #board.oware { max-width:none }
+  .ow-seat { margin-block:10px }
+  .ow-action { min-height:64px; gap:6px; font-size:15px }
+  .ow-action button { font-size:14px; padding:6px 8px }
+  .ow-board .ow-far { padding-top:1.25% }
+  .ow-board .ow-near { padding-bottom:1.25% }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  #board.oware { max-width:min(100%,(100svh - 118px)*2.65); padding:0; display:grid; grid-template-columns:1fr 68% 1fr; align-items:center }
+  .ow-seat { display:flex; flex-direction:column; gap:3px; font-size:14px; margin:0 }
+  .ow-seat i { width:52px }
+  .ow-seat small { position:static; line-height:1 }
+  .ow-action { grid-column:1/-1; min-height:40px; font-size:14px }
+  .ow-board button { font-size:15px }
+  .with-friend #board.oware { max-width:min(100%,(100svh - 178px)*2.65) }
+  .felt:has(> .oware) > :is(#friend-status,#friend-actions) { position:static; width:100%; margin:0; flex-direction:row }
+  .oware + .boardFinish { margin-block:0 }
+}
+@media print {
+  @page { margin:12mm; size:auto }
+  html,body,main { margin:0!important; padding:0!important; background:white!important; color:black!important; width:auto!important; height:auto!important; overflow:visible!important }
+  body > :not(main),main > :not(#ow-paper) { display:none!important }
+  #ow-paper { display:block; font:11pt/1.26 var(--font-body); color:black; max-width:182mm; margin:auto }
+  #ow-paper h2 { font:700 21pt var(--font-display); color:inherit; margin:0 }
+  #ow-paper p,#ow-paper ol { margin:1.6mm 0 }
+  #ow-paper ol { padding-left:6mm }
+  #ow-paper li { margin-bottom:1.2mm }
+  #ow-paper strong { display:block; text-align:center }
+  #ow-paper .ow-six { display:grid; grid-template-columns:repeat(6,1fr); gap:2mm; padding:1mm 4mm; margin:1mm 0; border:1pt solid; border-radius:6mm }
+  #ow-paper i { display:flex; justify-content:center; border:1pt solid; height:23mm; border-radius:50%; gap:1mm }
+  #ow-paper i b { border:1pt solid; border-radius:50%; width:2.5mm; height:2.5mm; margin-top:3mm }
+  #ow-paper .ow-total,#ow-paper aside { display:flex; justify-content:center; align-items:center; gap:5mm; margin:1.5mm 0 }
+  #ow-paper .ow-total i { width:23mm; height:12mm; border:double 3pt }
+  #ow-paper aside { border-block:1pt solid }
+  #ow-paper aside div { flex:none; font:bold 13pt var(--font-body); white-space:nowrap }
+}

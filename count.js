@@ -22,6 +22,7 @@
       view.source = !from ? 'direct' : known.find(h => from === h || from.endsWith('.' + h)) || 'other';
     }
     if (!send(view)) return;
+    if (typeof Soli !== 'undefined') Soli.count = mark => send({page, ...mark});
 
      
     const marks = [['stayed', 30000, Infinity], ['lasted', 270000, 90000]];
