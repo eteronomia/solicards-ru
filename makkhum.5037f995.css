@@ -1,0 +1,88 @@
+#board.makkhum {
+  --mk-gold:#ffdf91;
+  --mk-pale:#fff4c4;
+  --mk-wood:#301509;
+  --mk-blue:#b0ecff;
+  color:var(--color-paper);
+  max-width:920px;
+  max-width:min(920px,(100svh - 400px)*2.8);
+  margin:auto;
+  font-size:clamp(16px,1.55vw,20px);
+  text-align:center;
+  font-variant-numeric:tabular-nums;
+}
+.mk-round,.mk-action,.mk-seat { display:flex; align-items:center; justify-content:center; min-height:2.35em; line-height:1.55 }
+.mk-seat { justify-content:space-between; padding:0 3% }
+.mk-seat:nth-child(4) { flex-direction:row-reverse }
+.mk-seat.current strong,.mk-seat b,.mk-action { color:var(--mk-gold) }
+.mk-seat.current strong::before { content:"› " }
+.mk-seat strong { font-weight:500 }
+.mk-seat.current strong,.mk-seat b { font-weight:700 }
+.mk-seat b { font-size:1.15em }
+.mk-action { min-height:3em; font-weight:600 }
+.mk-action button { margin-left:12px; font-size:16px }
+.mk-tray { position:relative }
+.mk-tray svg { display:block; width:100% }
+.mk-tray [data-i] {
+  position:absolute; width:10.5%; height:49%; transform:translateX(-50%);
+  display:flex; justify-content:center; align-items:flex-start;
+  min-height:0; padding:0; border:0; color:var(--mk-wood); opacity:1;
+  background:transparent; box-shadow:none; border-radius:var(--radius);
+  font:700 clamp(15px,2.7vw,25px)/1.4 var(--font-body);
+}
+.mk-tray .far { top:0; padding-top:1.35% }
+.mk-tray .near { bottom:0; align-items:flex-end; padding-bottom:1.35% }
+.mk-tray .bowl { top:1%; height:98%; padding-top:4.7% }
+.mk-tray .bowl:last-child { align-items:flex-end; padding-bottom:4.7% }
+.mk-tray button:disabled { cursor:default }
+.mk-tray button:enabled:hover,.mk-tray button:focus-visible { outline:2px solid var(--mk-pale); outline-offset:-2px }
+.mk-tray button:enabled:active { transform:translate(-50%,1px) }
+.mk-tray .playable .edge { stroke:var(--mk-gold); stroke-width:4 }
+.mk-tray .closed .edge { fill:var(--mk-wood); stroke:var(--mk-gold); stroke-dasharray:8 9; stroke-width:3 }
+.mk-tray .move-paper .edge,.mk-tray .emptied .edge { stroke:var(--move-paper); stroke-width:9 }
+.mk-tray .departed .edge { stroke-dasharray:20 7 }
+.mk-tray .emptied .edge { stroke-dasharray:5 6 }
+.mk-tray .selected .edge,.mk-tray .marked .edge { stroke:var(--color-paper); stroke-width:8 }
+.mk-tray .hand0 .edge,.mk-tray .hint .edge { stroke:var(--mk-gold); stroke-width:10 }
+.mk-tray .hand1 .edge { stroke:var(--mk-blue); stroke-width:10 }
+.mk-tray .hand1.hand0 .edge { stroke-dasharray:12 5 }
+.mk-tray .suggest { outline:3px solid var(--mk-gold); outline-offset:-3px }
+.makkhum.finished .mk-action { display:none }
+.makkhum + .boardFinish { margin-block:8px }
+#endb table { margin:8px auto }
+#endb p { margin:0 auto 10px }
+@media (prefers-reduced-motion:no-preference) {
+  .makkhum[data-phase=drop] .selected use:last-child { animation:mk-drop .16s ease-out }
+  @keyframes mk-drop { from { opacity:.35; translate:0 -10px } }
+}
+.felt > #last-move { position:absolute; top:12px; right:12px; z-index:1; margin:0 }
+@media (max-width:760px) {
+  .felt > #last-move { font-size:0; width:40px; padding:0; right:7px; top:6px }
+  .felt > #last-move svg { margin:0 }
+}
+@media (max-width:640px) and (orientation:portrait) {
+  #board.makkhum { max-width:none; padding-block:8px }
+  .mk-tray { margin-block:27px }
+  .mk-tray [data-i] { height:calc(49% + 27px); padding:0; color:var(--color-paper); font-size:17px }
+  .mk-tray .far,.mk-tray .bowl:last-child { top:-27px; align-items:flex-start }
+  .mk-tray .near,.mk-tray .bowl:not(:last-child) { top:auto; bottom:-27px; align-items:flex-end }
+  .mk-seat { padding-inline:2%; min-height:3.2em; font-size:15px }
+  .mk-action { min-height:3.5em }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  #board.makkhum { max-width:100%; display:grid; grid-template-columns:1fr minmax(0,2.8fr) 1fr; align-items:center; font-size:15px }
+  .mk-round { grid-column:1; grid-row:1/4; padding:8px }
+  .mk-tray,.mk-seat { grid-column:2 }
+  .mk-action { grid-column:3; grid-row:1/4; flex-direction:column; padding:8px }
+  .mk-action button { margin:8px 0 0 }
+  .felt { padding-block:8px }
+  .felt > #last-move { top:auto; bottom:10px; left:12px; right:auto }
+  .mk-seat,.mk-round { min-height:28px }
+  .mk-action { min-height:42px }
+  .mk-tray [data-i] { font-size:15px }
+  .makkhum + .boardFinish { margin:0 }
+}
+@media screen and (scripting:enabled) and (max-width:760px) and (orientation:portrait) {
+  main.told .felt:has(> #board.makkhum:empty) { --opening-height:0 }
+  #board.duel.makkhum:empty:not(.sized) { height:calc(35.37vw + 250px) }
+}
