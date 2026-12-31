@@ -1,0 +1,60 @@
+.kingpt .tag { transition: none; font-variant-numeric: tabular-nums; }
+.kingpt .tag.kpLong { white-space:normal; overflow-wrap:anywhere; text-align:center; line-height:1.08; }
+.kingpt .kpTitle,.kingpt .kpActions,.kingpt .kpTarget {
+  position:absolute; translate:-50% -50%; text-align:center;
+}
+.kingpt .kpTitle {
+  font:700 15px/1.3 var(--font-body); white-space:pre-line;
+  width:96%; color:var(--color-paper); pointer-events:none;
+}
+.kingpt.kpWide .kpTitle { font-size:16px; }
+.kingpt .kpActions { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; z-index:450; }
+.kingpt .kpActions[hidden] { display:none; }
+.kingpt .kpActions button,.kingpt .kpOpen,.kingpt .kpNext {
+  min-height:40px; padding:6px 10px; font-size:15px; line-height:1.15;
+}
+.kingpt .kpOpen,.kingpt .kpNext { position:absolute; translate:0 -50%; z-index:500; }
+.kingpt .kpOpen { left:8px; }
+.kingpt .kpNext { right:8px; }
+.kingpt .kpActions[data-phase=bid] button { min-width:48px; }
+.kingpt .card.mine.no .face { filter:brightness(.76); }
+.kingpt .card.mine.suggest { translate:0 -8px; }
+#board.kingpt .card.suggest .face,.kingpt button.suggest,.kingpt .kpTarget.hint,.kingpt .winningCard .face {
+  box-shadow:0 0 0 3px #ffd257;
+}
+.kingpt .kpTarget { border-radius:var(--radius); pointer-events:none; }
+.kingpt .card:not(.mine),.kingpt.finished .card { pointer-events:none; }
+.kpSheet { width:min(620px,96vw); max-height:94vh; padding:0 14px 12px; }
+.kpSheet .kpHead { position:sticky; top:0; display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; background:var(--color-paper); }
+.kpSheet h2 { margin:0; font-size:22px; }
+.kpSheet table { line-height:1.16; width:100%; table-layout:fixed; border-collapse:collapse; text-align:center; font-variant-numeric:tabular-nums; font-size:16px; }
+.kpSheet th,.kpSheet td { padding:4px 1px; border-bottom:1px solid var(--color-rule); overflow-wrap:anywhere; }
+.kpSheet th:first-child { width:33%; text-align:left; }
+.kpSheet small { font-size:.86em; display:block; font-weight:400; }
+.kpSheet .kpTotal { font-weight:700; background:var(--color-rule); }
+.kpSheet .kpCurrent th { color:var(--color-red); }
+.kpSheet p { font-size:14px; margin:10px 0 0; }
+@media (max-width:480px) {
+  .kpSheet { padding-inline:7px; }
+  .kpSheet table { font-size:14px; }
+  .kpSheet th:first-child { width:29%; }
+  .kpSheet thead th { font-size:12px; padding-inline:0; }
+  .kpSheet thead th:nth-child(3) { width:19%; }
+  .kpSheet thead th:nth-child(2) { width:17%; }
+  .kpSheet .kpHead button { font-size:14px; }
+  .kpSheet h2 { font-size:18px; }
+  .kingpt .kpNext { width:85px; padding:3px; font-size:14px; white-space:normal; }
+  .kingpt .kpTitle { font-size:14px; }
+}
+.kingpt:not(.kpWide) .kpActions[data-phase=bid] button { padding:4px 8px; min-width:46px; }
+.kingpt:not(.kpWide) .kpActions[data-phase=name] button { min-width:74px; }
+.kingpt .kpActions[data-phase=answer] button { white-space:normal; }
+
+ 
+@media (min-width:761px) and (min-height:501px) {
+  #last-move.kpLast { margin-left:0; }
+}
+@media (max-width:760px) and (orientation:portrait) {
+  main.told .felt:has(> #board.kingpt:empty) { --opening-height:clamp(439px,100svh - 202px,805px); }
+  #board.duel.kingpt:empty:not(.sized) { height:auto; }
+}

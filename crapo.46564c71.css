@@ -1,0 +1,65 @@
+#board.crapo { color:var(--color-chalk); }
+#board.crapo .heap {
+  position:absolute; width:var(--cw); height:var(--ch); padding:0; margin:0;
+  background:none; box-shadow:none; border:none; overflow:visible; min-height:0;
+  border-radius:calc(var(--cw)*.065); touch-action:none; opacity:1; transform:none;
+}
+.crapo .heap > span { pointer-events:none; }
+.crapo .heapName {
+  position:absolute; transform:translate(-50%,-50%); white-space:nowrap;
+  font:500 clamp(12px,1.3vw,16px)/1 var(--font-body);
+}
+.crapo .heap .tip { z-index:1; }
+.crapo .heap.moving { z-index:900; pointer-events:none; }
+.crapo .heap.picked .tip, .crapo .origin .tip { transform:translateY(-4px); }
+#board.crapo .heap:is(.picked,.proposal,.suggest,.choice) :is(.slot,.tip) {
+  outline:3px solid #ffd257; outline-offset:1px;
+}
+#board.crapo .goal :is(.tip,.slot) { box-shadow:0 0 12px 4px #ffd257; }
+#board.crapo #actions {
+  position:absolute; inset:0 0 auto; display:flex; align-items:center;
+  justify-content:center; gap:9px; height:36px; margin:0; white-space:nowrap;
+}
+.crapo #message { font-size:clamp(13px,1.55vw,18px); margin:0; color:inherit; }
+.crapo #message:empty, .crapo + #scoreline { display:none; }
+.crapo #actions button { padding:0 12px; min-height:32px; font-size:15px; }
+.crapo #actions .suggest { outline:3px solid #ffd257; }
+@media (max-width:660px) {
+  #board.crapo .tag { font-size:13px; }
+  .crapo #actions button { padding:0 8px; font-size:14px; }
+  #board.crapo #actions { gap:6px; }
+}
+@media (max-width:660px) {
+  #board.crapo.duel:empty:not(.sized) { height:min(calc(100svh - 217px),calc(151vw + 123px)); }
+}
+.crapo .slot--f::after {
+  content:"A"; display:grid; height:100%; place-items:center;
+  font:700 calc(var(--cw)*.46)/1 var(--font-display); color:var(--color-slot);
+}
+ 
+.crapoFelt { position:relative; }
+.crapoFelt > #last-move {
+  position:absolute !important; inset:12px 14px auto auto !important;
+  margin:0 !important; z-index:12;
+}
+@media (max-width:760px) {
+  .crapoFelt > #last-move {
+    inset:6px 8px auto auto !important; width:34px !important; min-height:32px !important;
+    padding:0 !important; font-size:0 !important;
+  }
+  .crapoFelt > #last-move svg { width:18px; height:18px; margin:0; vertical-align:middle; }
+}
+#board.crapo.jumbo .fold .face b, #board.crapo.jumbo .fold .face u {
+  width:var(--strip); left:0; right:auto; text-align:center;
+  font-size:calc(var(--strip) * .78);
+}
+#board.crapo.jumbo .fold .face u { top:calc(6% + var(--strip)); }
+#board.crapo.jumbo .fold .face em { display:none; }
+#board.crapo.jumbo .fold.leftward .face b, #board.crapo.jumbo .fold.leftward .face u {
+  left:auto; right:0;
+}
+@media (max-width:660px) {
+  .felt:has(> #board.crapo:empty) { min-height:0 !important; }
+}
+
+#board.crapo .card.shown { cursor:default; }
