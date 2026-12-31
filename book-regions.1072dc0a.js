@@ -1,0 +1,1 @@
+for(const t of document.querySelectorAll("[data-fold-regions]")){const e=JSON.parse(t.dataset.foldRegions)[globalThis.soliCountry];if(!e)continue;const[o,l,n]=e;t.href=o;t.firstElementChild.textContent=l;t.lastChild.textContent=" "+n}
