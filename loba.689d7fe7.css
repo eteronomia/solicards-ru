@@ -1,0 +1,98 @@
+.felt:has(> #board.loba:empty) { --opening-height: max(532px,100svh - 185px); }
+#board.duel.rummy.loba {
+  --lo-gold: #ffd257;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: auto minmax(min-content,1fr) auto 34px var(--rack) 44px !important;
+  min-height: var(--lo-height) !important;
+  height: auto !important;
+  padding: 10px 8px 7px;
+  font-size: clamp(13px,1.5vw,17px);
+  text-align: center;
+}
+#board.loba #seats { gap: 6px; flex-wrap: nowrap; padding: 0; align-items: flex-start; }
+.loba .lo-seat { display: flex; flex-direction: column; align-items: center; gap: 9px; min-width: 0; font-weight: 600; }
+.loba #seats .lo-seat { flex: 1; }
+.loba .lo-name { display: flex; max-width: 100%; gap: 5px; white-space: pre; line-height: 1.2; }
+.loba .lo-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.loba .lo-seat.on { color: var(--lo-gold); }
+.loba .shade .held { filter: brightness(.63); }
+#board.loba .held { height: var(--ch); max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+#board.loba #seats .held.open {
+  display: grid; grid-template-columns: repeat(var(--across),var(--fan)); height: auto;
+  min-height: var(--ch); row-gap: 6px; padding-right: calc(var(--cw) - var(--fan));
+}
+#board.loba #seats .held.open .card + .card { margin-left: 0; }
+#board.loba.finished #seats .lo-games {
+  height: auto; min-height: calc(var(--ch) + 12px); flex-wrap: wrap; row-gap: 7px;
+}
+#board.loba.finished #seats .lo-games button { max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+@media (max-width: 460px) {
+  #board.loba.finished #seats .lo-games { --lip: 15px !important; padding-inline: 1px; }
+}
+.loba .lo-info { display: flex; align-items: center; justify-content: center; gap: 14px; line-height: 1.1; font-weight: 600; }
+.loba .lo-info > span { flex: none; max-width: 70%; }
+.loba .lo-piles { display: flex; gap: 14px; align-items: center; justify-content: center; min-width: 0; }
+.loba :is(.lo-piles,.lo-games) button {
+  position: relative; display: flex; align-items: center; padding: 0; font-size: inherit; background: transparent;
+  color: inherit; border: 0; min-height: 0; box-shadow: none; opacity: 1; border-radius: 4px;
+}
+#board.loba .lo-piles button { flex-direction: column; gap: 13px; min-width: max(64px,var(--cw)); }
+#board.loba #pile { touch-action: pan-x pan-y; max-width: calc(100% - 100px); }
+#board.loba .lo-piles button:enabled .card:last-child { outline: 2px solid var(--color-brass); outline-offset: -1px; }
+#board.loba .lo-piles button:disabled { cursor: default; }
+.loba :is(.lo-pile,.lo-games),#board.loba #hand {
+  display: flex; min-width: 0; align-items: center; justify-content: safe center; overflow-x: auto;
+  overflow-y: hidden; padding-inline: 5px; scrollbar-width: thin; overscroll-behavior-x: contain;
+}
+.loba .lo-pile { height: var(--ch); max-width: 100%; min-width: var(--cw); }
+.loba .lo-pile:empty { outline: 1px dashed currentColor; outline-offset: -2px; opacity: .5; border-radius: 4px; }
+.loba .lo-games { gap: 13px; width: 100%; height: calc(var(--ch) + 12px); padding-block: 6px; }
+.loba .lo-games button, #board.loba #hand button { flex: none; touch-action: pan-x pan-y; }
+.loba :is(.lo-pile,.lo-games) .card + .card { margin-left: calc(var(--lip) - var(--cw)); }
+.loba .lo-games button.lit, #board.loba .lo-games button.suggest { outline: 3px solid var(--lo-gold); outline-offset: 1px; }
+#board.loba #hand { flex-direction: column; gap: 0; padding-block: 0; align-items: center; }
+#board.loba #hand > .lo-row { display: flex; flex: none; padding-block: 15px 5px; }
+#board.loba #hand button[aria-pressed=true] { top: -11px; }
+#board.loba #hand button[aria-pressed=true] .face { box-shadow: 0 0 0 3px var(--lo-gold); }
+#board.loba #actions { gap: clamp(5px,1.7vw,12px); }
+#board.loba #actions button { padding-inline: 4px; font-size: clamp(13px,1.8vw,16px); min-width: 0; width: min(23%,112px); }
+#board.loba #actions button:disabled { border-color: var(--color-paper); background: transparent; color: var(--color-paper); opacity: .62; }
+#board.loba.finished #actions :is(#loScore,#again) { display: block; width: auto; padding-inline: 14px; }
+#board.loba :is(#stock,#pile,#hand button).suggest { outline: none; }
+#board.loba :is(#stock,#pile,#hand button).suggest .card { outline: 3px solid var(--lo-gold); outline-offset: -2px; }
+#board.loba #hand button.suggest:not([aria-pressed=true]) .card { translate: 0 -10px; }
+#board.loba #actions button.suggest { background: var(--lo-gold); border-color: var(--lo-gold); color: var(--color-ink); opacity: 1; }
+#board.loba :is(#stock,#pile).suggest > span:first-child { translate: 0 -6px; }
+.loba-sheet { width: min(94vw,480px); max-height: 86svh; overflow: auto; text-align: center;
+  border: 0; border-radius: var(--radius); padding: 16px;
+  color: var(--color-ink); background: var(--color-paper); font: 16px/1.35 var(--font-body); }
+.loba-sheet h2,.loba-sheet h3 { margin: 12px auto; font-size: 19px; }
+.loba-sheet p { margin: 10px auto; }
+.loba-sheet h2:focus { outline: none; }
+.loba-sheet::backdrop { background: rgb(0 0 0 / .4); }
+#board.duel.rummy.loba.lo-flat {
+  grid-template-columns: 31% minmax(0,1fr);
+  grid-template-rows: auto 32px var(--rack) 44px !important;
+}
+.loba.lo-flat #seats { grid-column: span 2; }
+.loba.lo-flat .lo-piles { grid-area: 2 / 1 / 4 / 2; }
+.loba.lo-flat > .lo-games { grid-area: 4 / 1; }
+.loba.lo-flat :is(.lo-info,#hand,#actions) { grid-column: 2; }
+#board.loba.lo-flat + #scoreline:empty { display: none; }
+
+#board.loba #seats .tag { font: inherit; color: inherit; line-height: 1.2; }
+#board.loba .lo-piles button.lit { outline: none; }
+#board.loba .lo-piles button:focus-visible { outline: 2px solid currentColor; }
+#board.loba .lo-piles { padding-block: 4px; }
+#board.loba .lo-games { scroll-snap-type: x proximity; }
+#board.loba .lo-games button { scroll-snap-align: center; }
+@media (min-width: 1001px) {
+  #board.loba .lo-piles button { flex-direction: row; }
+  #board.loba .lo-piles #stock { flex-direction: row-reverse; }
+  #board.loba .lo-piles { gap: 24px; }
+  #board.duel.rummy.loba { padding-block: 0 4px; }
+}
+@media (max-width: 400px) {
+  #board.loba .lo-name { gap: 2px; }
+  #board.loba .lo-info { gap: 9px; }
+}

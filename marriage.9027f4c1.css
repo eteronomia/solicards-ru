@@ -1,0 +1,187 @@
+#board.rummy.marriage {
+  --cw:clamp(52px,7.35svh,85px);
+  --ch:calc(var(--cw) * 1.454);
+  --gold:#ffd257;
+  --m-row:clamp(112px,16svh,148px);
+  --m-layout:var(--m-row) minmax(calc(var(--ch) + 32px),1fr) auto auto auto 44px;
+  grid-template:var(--m-layout) / minmax(0,1fr);
+  height:auto;
+  min-height:clamp(480px,calc(100svh - 224px),775px);
+  gap:4px;
+  padding:7px 4px;
+  line-height:1.28;
+  font-size:clamp(15px,1.35vw,19px);
+}
+main.told .felt { --opening-height:auto; }
+#board.duel.marriage:empty:not(.sized) { height:auto; }
+.marriage ~ #scoreline:empty { display:none; }
+#board.marriage #seats {
+  gap:5px;
+  align-self:start;
+  align-items:flex-start;
+  width:100%;
+}
+.marriage .mSeat {
+  display:flex;
+  flex:1 1 0;
+  max-width:215px;
+  min-width:0;
+  flex-direction:column;
+  align-items:center;
+  gap:5px;
+}
+.mWho, #mTurn {
+  display:flex;
+  align-items:baseline;
+  gap:.35em;
+  max-width:100%;
+  padding:0 3px 3px;
+  font-weight:600;
+}
+.mWho strong, #mTurn strong {
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  min-width:0;
+}
+.marriage .on strong, .marriage #mTurn .on { color:var(--gold); }
+
+.marriage .held, .marriage .mFaceRow { display:flex; justify-content:center; }
+.marriage .mFaceRow { flex-wrap:wrap; row-gap:1px; }
+.marriage .mFaceRow .card { margin-right:1px; }
+.marriage .mFaceRow .card:last-child { margin-right:0; }
+.marriage .mEnd .mFaceRow { width:100%; min-width:0; flex-wrap:nowrap; }
+.marriage .mEnd .mFaceRow .card { margin-right:0; }
+.marriage .mEnd .mFaceRow .card + .card { margin-left:calc(var(--fan) - var(--cw)); }
+#board.marriage #piles {
+  position:relative;
+  --cw:inherit;
+  --ch:inherit;
+  align-self:center;
+  gap:calc(var(--cw) * .59);
+  padding:0 0 32px;
+}
+#board.marriage #piles small { white-space:nowrap; top:calc(100% + 9px); font-size:.88rem; }
+#mTip { position:absolute; left:calc(50% + var(--cw) * 1.88); }
+.mFelt { position:relative; }
+@media (min-width:761px) and (min-height:441px) {
+  .mFelt > #last-move { position:absolute !important; inset:auto 14px 12px auto !important; margin:0 !important; z-index:12; }
+  .mEnd .mSeat { flex-direction:row; }
+  .mEnd .mWho { flex:0 0 16%; justify-content:flex-start; }
+  .marriage .mEnd .mFaceRow { flex:1; }
+  #board.marriage #seats.mEnd { gap:4px; }
+  #board.rummy.marriage { gap:2px; }
+}
+#board.marriage #mTurn { justify-content:center; gap:1em; margin:0 auto; padding:0 6px; }
+#board.marriage #message {
+  min-height:1.5em;
+  padding:0 5px 5px;
+  font:600 1em/1.35 var(--font-body);
+}
+#board.marriage #hand { display:block; position:relative; width:100%; padding:0; }
+#board.marriage #hand button { position:absolute; }
+#board.marriage #hand button[aria-pressed=true] .card { translate:0 -9px; }
+#board.marriage #hand button:focus-visible { z-index:1; }
+#board.marriage .suggest { outline:3px solid var(--gold); outline-offset:1px; }
+#board.marriage #hand .suggest { outline:none; }
+#board.marriage #hand .hint { translate:0 -9px; outline:3px solid var(--gold); outline-offset:-2px; }
+#board.marriage #hand.suggest { outline-offset:-1px; border-radius:var(--radius); }
+.mLine { height:3px; position:absolute; background:var(--color-paper); pointer-events:none; }
+.mLine.mLaid { background:var(--gold); }
+.marriage #hand .mOpen .card { cursor:default; }
+#board.marriage #actions { gap:8px; }
+#board.marriage #actions button { white-space:nowrap; min-width:0; }
+#board.marriage #actions .mPlain { background:#0002; color:inherit; border:1px solid #fff9; }
+#board.marriage #actions .mPlain:hover { background:#0004; }
+#board.marriage #actions .mPlain:active { background:#0006; }
+#board.marriage.mDone { grid-template-rows:auto auto auto auto auto !important; }
+#board.marriage.mDone #mTurn { margin-top:7px; }
+#board.marriage.finished #actions > #mView { display:block; }
+.marriage.mDone #piles { display:none; }
+#board.marriage #seats.mEnd { flex-flow:column nowrap; align-items:center; gap:9px; padding:0; }
+.mEnd .mSeat { max-width:none; width:100%; flex:none; }
+#board.marriage #mTable {
+  --cw:clamp(41px,11vw,62px);
+  --ch:calc(var(--cw) * 1.454);
+  color:var(--color-ink);
+  text-align:center;
+  max-height:86svh;
+  width:min(94vw,600px);
+  padding:16px;
+  border:none;
+  border-radius:var(--radius);
+  background:var(--color-paper);
+}
+#mTable > div { display:flex; flex-wrap:wrap; justify-content:center; gap:9px; }
+#mTable h3 { margin:18px auto 9px; }
+#mTable header {
+  position:sticky;
+  top:-16px;
+  z-index:1;
+  background:var(--color-paper);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:10px 0;
+  margin:-10px 0 8px;
+}
+#mTable h2 { margin:0; }
+#mTable .mStrip { display:flex; gap:1px; }
+#mTable .mMaal .mStrip { margin:0 auto 9px; justify-content:center; }
+#mClose { min-height:40px; padding:6px 12px; }
+.mScores { margin:4px auto; width:100%; table-layout:fixed; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+.mScores caption { margin:5px; font-weight:600; }
+.mScores td, .mScores th { text-align:center; padding:6px 2px; border-bottom:1px solid #8886; overflow-wrap:anywhere; }
+.mScores th:first-child { width:27%; text-align:left; }
+.mScores tr:last-child { font-weight:700; }
+@media (max-width:760px) {
+  #board.rummy.marriage {
+    --cw:clamp(43px,min(15vw,8svh),65px);
+    --m-row:104px;
+    min-height:clamp(496px,calc(100svh - 160px),685px);
+    font-size:14px;
+    gap:2px;
+  }
+  .mWho { font-size:13px; }
+  #board.marriage #piles small { font-size:13px; }
+  #board.marriage #actions { gap:5px; }
+  #board.marriage #actions button { font-size:14px; padding:6px 9px; }
+  .mScores { font-size:14px; }
+  #board.marriage #actions:has(> :nth-child(3)) { padding-right:32px; }
+  #board.marriage #actions:has(> :nth-child(3)) button { padding-inline:6px; }
+  #board.marriage #seats.mEnd { gap:6px; }
+}
+@media (max-height:440px) and (min-width:580px) {
+  #board.rummy.marriage:not(.mDone) {
+    --cw:43px;
+    min-height:clamp(252px,calc(100svh - 97px),310px);
+    grid-template:1fr 1fr auto 42px / 39% 31% minmax(0,1fr);
+    gap:1px;
+    font-size:14px;
+  }
+  #board.rummy.marriage.mDone {
+    min-height:0;
+    font-size:14px;
+    grid-template:auto auto auto 44px / 1fr 2fr !important;
+    gap:2px;
+  }
+  #board.marriage.mDone #seats { grid-column:1/-1; gap:4px; }
+  .mEnd .mSeat { flex-direction:row; }
+  .mEnd .mWho { flex:0 0 18%; justify-content:flex-start; }
+  .marriage .mEnd .mFaceRow { flex:1; }
+  #board.marriage.mDone #message { align-self:center; padding:7px 0 0; }
+  .marriage.mDone :is(#hand,#actions) { grid-column:1/-1; }
+  .marriage:not(.mDone) #seats { grid-area:1/1/3/2; }
+  .marriage:not(.mDone) #piles { grid-area:1/2/3/3; }
+  #board.marriage:not(.mDone) #mTip { left:calc(50% + 80px); }
+  #board.marriage:not(.mDone) #piles { gap:25px; padding:0 0 27px; }
+  #board.marriage:not(.mDone) #piles small { font-size:12px; }
+  #board.marriage:not(.mDone) #mTurn { padding-left:22px; }
+  .marriage:not(.mDone) #mTurn { grid-area:1/3; align-self:end; }
+  .marriage:not(.mDone) #message { grid-area:2/3; align-self:start; }
+  .marriage:not(.mDone) #hand { grid-area:3/1/4/-1; }
+  .marriage:not(.mDone) #actions { grid-area:4/1/5/-1; }
+}
+@media (min-width:580px) and (max-width:760px) and (max-height:440px) {
+  #board.rummy.marriage:not(.mDone) { grid-template-columns:34% 37% minmax(0,1fr); }
+}

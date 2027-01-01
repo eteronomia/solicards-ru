@@ -1,0 +1,40 @@
+.deberts .tag { overflow:hidden; text-overflow:ellipsis; }
+.deberts .dbLine, .deberts .dbAsk, .deberts .dbGoal {
+  position:absolute;
+  translate:-50% -50%;
+}
+.deberts .dbLine {
+  font:600 15px/1.2 var(--font-body);
+  white-space:pre;
+  text-align:center;
+  color:var(--color-paper);
+}
+.deberts .dbAsk {
+  z-index:620;
+  display:flex;
+  gap:8px;
+  width:max-content;
+}
+.deberts .dbAsk button {
+  min-width:44px;
+  min-height:40px;
+  font:700 17px/1 var(--font-body);
+  padding:6px 12px;
+  border-radius:var(--radius);
+  background:var(--color-accent);
+  color:var(--color-paper);
+}
+.deberts .dbAsk .dbPass { background:var(--color-paper); color:var(--color-ink); }
+.deberts .dbAsk button:hover { filter:brightness(1.09); }
+.deberts .dbGoal { pointer-events:none; border-radius:calc(var(--cw) * .065); }
+.deberts .dbGoal.hint, .deberts .dbAsk button.hint { outline:3px solid var(--color-brass); outline-offset:2px; }
+#board.deberts .card.mine.hint i { translate:0 -6px; box-shadow:0 0 0 3px var(--color-brass); }
+.deberts .winningCard.up .face { box-shadow:0 0 0 3px var(--color-brass); }
+@media (max-width:600px) {
+  .deberts .dbLine { font-size:14px; }
+  body:has(.deberts) #end :is(th,td) { min-width:0; padding:5px; font-size:14px; }
+}
+@media screen and (scripting:enabled) and (max-width:760px) and (orientation:portrait) {
+  main.told .felt:has(> #board.deberts:empty) { --opening-height:clamp(429px,100svh - 202px,794px); }
+  #board.duel.deberts:empty:not(.sized) { height:auto; }
+}

@@ -1,0 +1,31 @@
+#board.estimation .tag { text-align:center; font-size:clamp(14px,1.5vw,17px); line-height:1.26; }
+#board.estimation .tag strong { display:block; min-height:1.26em; font-variant-numeric:tabular-nums; }
+#board.estimation .tag:first-of-type strong { display:inline; margin-inline-start:8px; }
+#board.estimation .contract, #board.estimation .estimateKey {
+  position:absolute; right:auto; left:50%; translate:-50% -50%; padding:0; z-index:620;
+  text-align:center; white-space:nowrap; color:var(--color-paper);
+  font:700 clamp(15px,1.5vw,18px)/1.2 var(--font-body);
+}
+#board.estimation .estimateKey { font-size:clamp(13px,1.4vw,16px); font-weight:500; }
+#board.estimation .auction {
+  position:absolute; top:var(--auctionY,50%); left:50%; translate:-50% -50%;
+  z-index:700; display:grid; gap:7px; width:min(80%,372px);
+}
+.estimation .auction p { margin:0; text-align:center; font:700 clamp(16px,1.65vw,19px)/1.26 var(--font-body); color:var(--color-paper); }
+.estimation .auction div { display:flex; gap:4px; justify-content:center; align-items:center; }
+.estimation .auction button { min-width:0; flex:1; padding:0 2px; font-size:17px; }
+.estimation .auction strong { flex:1; color:var(--color-paper); font-size:21px; text-align:center; }
+.estimation .auction button[data-suit]:not([data-suit="-1"]) { font-size:24px; }
+.estimation .auction button:is([data-suit="1"],[data-suit="3"]) { color:var(--color-accent); }
+.estimation .auction .barred { text-decoration:line-through; }
+.estimation .auction .hint { outline:3px solid var(--color-brass); }
+#board.estimation .card.mine.hint { translate:0 -7px; }
+#board.estimation .trickPlace { position:absolute; box-sizing:border-box; border:3px solid var(--color-brass); border-radius:6px; pointer-events:none; }
+#board.estimation.lowAuction .auction { gap:4px; }
+#board.estimation.lowAuction .auction button { height:34px; min-height:34px; }
+#end .estimateResult :is(th,td) { min-width:0; padding:5px; font-size:15px; }
+#board.estimation .card.mine.hint .face { animation:none; box-shadow:0 0 0 3px var(--color-brass); }
+@media screen and (scripting:enabled) and (max-width:760px) and (orientation:portrait) {
+  main.told .felt:has(> #board.estimation:empty) { --opening-height:clamp(464px,100svh - 194px,854px); }
+  #board.duel.estimation:empty:not(.sized) { height:auto; }
+}

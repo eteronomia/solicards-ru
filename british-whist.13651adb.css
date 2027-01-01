@@ -1,0 +1,10 @@
+.bwActions { position: absolute; translate: -50% -50%; display: flex; gap: 8px; z-index: 620; }
+.bwActions .act { position: static; translate: none; }
+.bwActions .bwSuit { background: var(--color-paper); color: var(--color-ink); min-width: 48px; padding: 4px; font-size: 26px; }
+.bwActions .bwSuit:nth-child(even) { color: var(--color-red); }
+.bwActions .bwSuit:hover { background: var(--color-paper-2); }
+.bwGoal { position: absolute; translate: -50% -50%; width: var(--cw); height: var(--ch); border: 3px solid var(--color-brass); border-radius: calc(var(--cw) * .065); pointer-events: none; }
+.bwActions .suggest { outline: 4px solid var(--color-brass); }
+#board:is(.knockoutwhist,.germanwhist) .suggest .face { translate: 0 -7px; box-shadow: 0 0 0 3px var(--color-brass); }
+#board .bwHigh .face { box-shadow: 0 0 0 3px var(--color-brass); }
+.duel:is(.knockoutwhist,.germanwhist) .tag { transition: none; }

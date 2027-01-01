@@ -1,0 +1,17 @@
+.snapszer .tag { transition:none; font-variant-numeric:tabular-nums; }
+.snapszer .szTitle,.snapszer .szChoices,.snapszer .szTarget { position:absolute; translate:-50% -50%; text-align:center; }
+.snapszer .szTitle { white-space:nowrap; font:600 15px/1.2 var(--font-body); color:var(--color-paper); }
+.snapszer .szChoices { display:flex; align-items:center; justify-content:space-between; width:calc(100% - 16px); pointer-events:none; z-index:510; }
+.snapszer .szChoices:not(.szCall) button:only-child { margin-left:auto; }
+.snapszer .szChoices.szCall { justify-content:center; flex-wrap:wrap; gap:7px; }
+.snapszer .szChoices[hidden] { display:none; }
+.snapszer .szChoices button { pointer-events:auto; min-height:40px; padding:6px 10px; font-size:15px; line-height:1.1; }
+.snapszer .szTarget { pointer-events:none; border-radius:var(--radius); }
+.snapszer .card.mine.suggest { translate:0 -8px; }
+#board.snapszer .card:is(.suggest,.hint) .face,.snapszer button.suggest,.snapszer .szTarget.hint,.snapszer .szBest .face { box-shadow:0 0 0 3px var(--color-brass); }
+.snapszer .szChoices .primary { background:var(--color-accent); border-color:var(--color-accent); color:var(--color-paper); }
+.snapszer .szChoices .primary:hover { background:var(--color-accent-2); }
+.snapszer .card:not(.mine),.snapszer.finished .card { pointer-events:none; }
+@media (min-width:761px) and (min-height:501px) {
+  #last-move.szLast { margin-left:0; }
+}

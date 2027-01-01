@@ -1,0 +1,84 @@
+#board.cuarenta {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  color:var(--color-chalk);
+  font:600 clamp(14px,2.1vw,17px)/1.2 var(--font-body);
+  --gold:#ffd257;
+  --small-card:clamp(27px,4.6vw,50px);
+}
+.cuarenta :is(.cOthers,.cBacks,.cRow,.cHand,.cField,.cStatus,.cPile,.cNotice) {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+}
+.cuarenta .cSeat { flex:1; min-width:0; text-align:center; }
+.cuarenta .tag.cName {
+  display:block;
+  position:static;
+  transform:none;
+  color:inherit;
+  font:inherit;
+  line-height:21px;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  overflow:hidden;
+}
+.cuarenta .cSeat.on,.cuarenta .cWinner { color:var(--gold); }
+.cuarenta .cBacks {
+  height:var(--ch);
+  margin:9px 0;
+  gap:0;
+  --cw:var(--small-card);
+  --ch:calc(var(--cw)*1.454);
+}
+.cuarenta .cBacks .card + .card { margin-left:calc(-.42 * var(--cw)); }
+.cuarenta .cPile {
+  --cw:19px;
+  --ch:28px;
+  height:var(--ch);
+  min-width:42px;
+  font-size:14px;
+}
+#board.cuarenta .card { position:relative; flex:none; cursor:default; }
+#board.cuarenta .card[role=button] { cursor:pointer; }
+.cuarenta .cNotice { min-height:30px; text-align:center; flex-wrap:wrap; padding:7px; gap:4px 16px; }
+.cuarenta .cField { position:relative; flex:1; flex-direction:column; min-height:0; }
+.cuarenta .cStatus { min-height:42px; gap:18px; }
+.cuarenta .cStatus .cSeat { display:flex; align-items:center; gap:10px; flex:0 1 auto; }
+.cuarenta .cHand { height:var(--ch); margin:15px 0 9px; }
+.cuarenta .cHand.cEmpty { display:none; }
+.cuarenta .cGoal { position:absolute; inset:6px; border:2px dashed var(--gold); border-radius:var(--radius); pointer-events:none; }
+#board.cuarenta .card:is(.suggest,.sel,.cPick) .face { box-shadow:0 0 0 3px var(--gold),0 2px 6px var(--color-shade); }
+#board.cuarenta .card.mine:is(.suggest,.sel) .face { transform:translateY(-7px); }
+#board.cuarenta .card.sel { box-shadow:none; }
+.cuarenta .cMoving { transition:transform .24s ease; pointer-events:none; }
+#board.cuarenta .act { position:static; translate:none; min-height:38px; padding:6px 12px; font-size:16px; }
+.cuarenta.finished .cBacks .card + .card { margin-left:calc(-.35 * var(--cw)); }
+#board.cuarenta.cFlat { --small-card:clamp(21px,3.2vw,28px); }
+.cuarenta.cFlat .cOthers { font-size:clamp(13px,1.9vw,16px); }
+.cuarenta.cFlat .cOthers .cName { min-width:0; }
+.cuarenta.cFlat .cOthers .cSeat { display:flex; align-items:center; justify-content:center; gap:8px; }
+.cuarenta.cFlat .cOthers .cBacks { margin:0; min-width:calc(3.35 * var(--cw)); }
+.cuarenta.cFlat .cOthers .cPile { min-width:38px; }
+.cuarenta.cFlat .cHand { margin:9px 0 6px; }
+.cuarenta.cFlat .cStatus { min-height:32px; }
+.cuarenta.cFlat .cNotice { min-height:24px; padding:3px; }
+@media(max-width:600px) {
+  .cuarenta .cStatus { gap:12px; }
+  .cuarenta .cNotice { font-size:14px; }
+}
+@media(prefers-reduced-motion:reduce) { .cuarenta .cMoving { transition:none; } }
+dialog.cReview { width:min(94vw,600px); padding:22px 14px; max-height:90svh; overflow:auto; }
+.cReview h2 { margin:0 40px 18px 0; font-size:18px; }
+.cReview .cClose { position:absolute; right:8px; top:8px; font-size:22px; padding:4px 10px; }
+.cReview .cReviewCards {
+  display:flex;
+  flex-wrap:wrap;
+  gap:5px;
+  margin:10px 0;
+  --cw:41px;
+  --ch:60px;
+}
+.cReview .card { position:relative; flex:none; cursor:default; }

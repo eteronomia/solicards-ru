@@ -1,0 +1,106 @@
+#board.patolli {
+  --field:min(61vw, max(390px,100svh - 196px), 780px);
+  --paper:#fff6dd; --gold:#ffd34d; --edge:#482318; --light:#ffe796;
+  --ptRed:#db3824; --ptBlue:#218ad5; --ptYellow:#ffce32; --ptGreen:#35b479;
+  display:grid; grid-template-columns:var(--field) minmax(0,296px); gap:clamp(20px,4vw,70px);
+  justify-content:center; align-items:center; margin:auto; padding:0;
+  color:var(--paper); font:500 16px/1.26 var(--font-body); text-align:center;
+}
+.patolli button { font:inherit; min-width:0; min-height:0; height:auto; margin:0; padding:0; border:0; background:none; box-shadow:none; color:inherit; touch-action:manipulation }
+.patolli button:disabled { opacity:1; filter:none; cursor:default }
+.patolli button:focus-visible { outline:3px solid white; outline-offset:3px }
+.ptMat { position:relative; width:100%; aspect-ratio:1; container-type:inline-size; touch-action:manipulation; user-select:none }
+.ptCross { width:100%; height:100%; display:block; filter:drop-shadow(0 .6cqw .65cqw #0008) }
+.pt0 { --stone:var(--ptRed) }
+.pt1 { --stone:var(--ptBlue) }
+.pt2 { --stone:var(--ptYellow) }
+.pt3 { --stone:var(--ptGreen) }
+.ptStone { display:block; position:relative; width:100%; aspect-ratio:1; border-radius:50%; background:var(--stone); box-shadow:inset 0 0 0 1px #351609, inset 0 2px 0 1px #fff7, inset 0 -3px 0 1px #0004, 0 2px 2px #0007 }
+.ptStone::after { content:""; position:absolute; inset:24%; border-radius:50%; border:1px solid #fff9 }
+.ptGate,.ptTrack :is(.ptFrom,.ptStep,.ptLast,.ptMan,.ptRing) { position:absolute; translate:-50% -50%; width:8.1cqw; aspect-ratio:1 }
+.ptGate { width:4.7cqw; border-radius:50%; box-shadow:inset 0 0 0 .98cqw var(--stone),0 0 0 .27cqw var(--edge) }
+.ptTrack :is(.ptFrom,.ptStep,.ptLast) { rotate:45deg; background:#fff08a80; pointer-events:none }
+.ptTrack .ptFrom { background:none; box-shadow:0 0 0 .4cqw var(--light), inset 0 0 0 .5cqw var(--edge) }
+.ptTrack .ptLast { background:#ffdf62aa; box-shadow:0 0 0 .65cqw var(--light), inset 0 0 0 .55cqw var(--edge) }
+.ptTrack .ptMan,.ptTrack .ptRing { display:grid; place-items:center; border-radius:50% }
+.ptTrack .ptMan { width:6.25cqw }
+.ptTrack .ptMan.go { box-shadow:0 0 0 .55cqw var(--gold),0 0 0 .85cqw var(--edge) }
+.ptWalk { z-index:8 }
+.ptTrack .ptRing { width:7.3cqw; z-index:3; border:.85cqw solid var(--gold); box-shadow:0 0 0 .38cqw var(--edge), inset 0 0 0 .32cqw var(--edge) }
+.ptTrack .ptRing:is(:hover,.suggest) { background:#ffeb75a8; border-color:white; box-shadow:0 0 0 .67cqw var(--edge),inset 0 0 0 .65cqw var(--gold) }
+.ptMat .go:is(:hover,.suggest) { scale:1.12; z-index:4; box-shadow:0 0 0 .55cqw var(--edge),0 0 0 1.24cqw var(--gold),0 0 0 1.58cqw white }
+.ptMat .go.suggest { margin-top:-3px }
+.ptSeat { position:absolute; display:grid; justify-items:center; gap:max(1cqw,5px); font-size:clamp(13px,3.8cqw,20px); line-height:1.15; white-space:nowrap; font-variant-numeric:lining-nums }
+.ptSeat.place0,.ptSeat.place2 {
+  left:50%; translate:-50% 0; grid-template-columns:auto auto; column-gap:3cqw;
+  row-gap:max(7px,1.5cqw); font-size:clamp(12px,3.8cqw,20px)
+}
+.ptSeat:is(.place0,.place2) .ptWait { grid-column:1 / -1; grid-row:2 }
+.ptSeat:is(.place0,.place2) .ptWait .ptStone+.ptStone { margin-left:-.8cqw }
+.ptSeat.place0 .ptWait { grid-row:1 }
+.ptSeat.place0 { bottom:2% }
+.ptSeat.place2 { top:2% }
+.ptSeat.place1,.ptSeat.place3 { top:50%; translate:0 -50% }
+.ptSeat.place1 { left:2.6% }
+.ptSeat.place3 { right:2.6% }
+.ptSeat strong,.ptScore,.ptCount { display:flex; gap:.45em; align-items:center }
+.ptSeat strong { font-weight:700; font-size:1.06em }
+.ptSeat strong .ptStone { width:.95em }
+.ptSeat.active strong { color:var(--gold) }
+.ptSeat:not(.active) .ptWait { filter:brightness(.76) }
+.ptSeat .ptWait { display:flex; gap:.35cqw; justify-content:center; align-items:center; height:8cqw; min-width:12cqw; padding:0 1.2cqw; border-radius:var(--radius) }
+.ptWait .ptStone { width:6.5cqw }
+.ptSeat button.ptWait { background:var(--gold); box-shadow:0 0 0 2px var(--edge) }
+.ptScore { gap:.7em }
+.ptCount { gap:.28em }
+.ptBean { display:inline-block; width:40px; aspect-ratio:1.3; background:url(/img/patolli-beans.png) 50% 50%/300% auto no-repeat; filter:drop-shadow(0 1px 1px #0007) }
+.ptBean.dot { background-position:0 50% }
+.ptBean.cacao { background-position:100% 50%; width:1.6em; filter:drop-shadow(0 0 1px #ffefce) }
+.ptSeat:is(.place1,.place3) .ptScore { flex-direction:column; gap:.25em }
+.ptSeat:is(.place1,.place3) .ptWait .ptStone { width:5.7cqw }
+.ptSeat:is(.place1,.place3) .ptWait .ptStone+.ptStone { margin-left:-1.85cqw }
+.ptPanel,.ptHand { display:grid; gap:18px; justify-items:center }
+.ptHand { width:100%; align-items:center }
+.patolli .ptDice { display:flex; gap:4px; align-items:center; min-height:44px }
+.ptDice i:nth-child(odd) { rotate:-25deg }
+.ptDice i:nth-child(even) { rotate:28deg }
+.ptDice b { width:1.25em; font:700 32px/1 var(--font-display); font-variant-numeric:lining-nums }
+.patolli #roll { min-width:110px; min-height:44px; padding:6px 16px; border-radius:var(--radius); color:var(--edge); background:var(--gold); box-shadow:0 3px 0 var(--edge); font-size:18px; font-weight:700 }
+.patolli #roll:hover:enabled { background:var(--paper) }
+.patolli #roll:disabled { opacity:.48 }
+.ptNote { display:grid; align-content:start; min-height:4.5em; gap:3px; text-wrap:balance }
+.ptNote strong { font:600 21px/1.2 var(--font-display) }
+.ptNote span { font-size:1em }
+.patolli.finished .ptNote,.patolli.finished #roll { display:none }
+.ptPanel > .boardFinish:not([hidden]) { margin:0; flex-flow:column; gap:10px }
+.felt:has(> #board.patolli) > #last-move { position:absolute; top:12px; inset-inline:auto 16px; margin:0 }
+@media (orientation:portrait), (max-width:620px) {
+  #board.patolli { display:flex; flex-direction:column; gap:10px; font-size:15px }
+  .ptMat { width:min(100%,640px,max(300px,100svh - 286px)) }
+  .ptPanel { width:100%; gap:9px }
+  .ptHand { display:flex; justify-content:center; gap:14px }
+  .ptDice .ptBean { width:clamp(25px,9vw,42px) }
+  .patolli .ptDice { gap:2px }
+  .ptDice b { font-size:26px }
+  .patolli #roll { min-width:80px; padding:6px 12px }
+  .ptNote { min-height:3.85em }
+  .ptNote strong { font-size:19px }
+  .ptPanel > .boardFinish:not([hidden]) { flex-flow:row; gap:8px }
+  .felt:has(> #board.patolli) > #last-move { position:static; margin:8px auto 0 }
+}
+@media (orientation:landscape) and (max-height:500px) and (min-width:500px) {
+  #board.patolli { display:grid; --field:min(55vw,100svh - 68px); grid-template-columns:var(--field) minmax(0,250px); gap:14px; font-size:14px }
+  .ptMat { width:100% }
+  .ptPanel,.ptHand { display:grid; gap:10px }
+  .ptDice .ptBean { width:min(6vw,36px) }
+  .ptNote strong { font-size:18px }
+  .ptSeat { font-size:clamp(11px,3.95cqw,14px) }
+}
+@container (max-width:340px) {
+  .ptSeat:is(.place0,.place2) { column-gap:2.3cqw; font-size:3.72cqw }
+  .ptScore { gap:.45em }
+  .ptSeat strong { gap:.35em }
+}
+.ptExample { display:flex; align-items:center; width:100%; gap:1%; justify-content:center }
+.ptExample .ptBean { width:16%; flex:none }
+.ptExample svg { width:76%; height:auto }

@@ -1,0 +1,93 @@
+.cy-desk {max-width:980px}
+.cy-bar #opt {height:46px}
+#cy, #cy-settings, #cy-result {
+  --cy-line:#463a31; --cy-stone:#e1cfac; --cy-gold:#ffd257; --cy-ivory:#fff7e2;
+  --cy-ink:#16382d; --cy-red:#ac301c; --cy-shade:#10241580; --cy-green:#176449;
+}
+#cy {padding:10px 8px 12px;color:var(--cy-ivory);text-align:center}
+#cy #last-move[hidden] {display:none}
+#cy #board {width:100%;margin:auto;display:grid;justify-items:center;gap:8px;font-size:17px}
+#cy-players,#cy-players>*,#cy-info,#cy-taken {display:flex;align-items:center;justify-content:center;gap:20px}
+#cy-players>* {gap:8px;white-space:nowrap;color:inherit;font:inherit;font-weight:bold}
+#cy-players button {border:0;box-shadow:none;background:none;cursor:pointer;padding:0;min-height:0;height:auto}
+#cy-players button:hover {text-decoration:underline}
+#cy-players .on {color:var(--cy-gold)}
+.cy-piece {display:block;width:24px;height:24px;object-fit:contain;filter:drop-shadow(0 1px 1px var(--cy-shade))}
+#cy-players :not(.on) .cy-piece,#cy-grid .cy-dim img {filter:brightness(.8) drop-shadow(0 1px 1px var(--cy-shade))}
+#cy-grid {
+  width:min(100%,max(286px,100svh - 270px),580px);aspect-ratio:1;position:relative;
+  border-radius:6px;background:var(--cy-stone);border:3px solid var(--cy-line);
+  box-shadow:inset 0 0 0 2px var(--cy-ivory),0 4px 5px var(--cy-shade);
+}
+#cy-grid>svg {width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
+#cy-grid g {fill:none;stroke:var(--cy-line);stroke-width:2;stroke-linecap:round}
+#cy-grid .cy-trace {fill:none;stroke:var(--cy-red);stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
+#cy-grid button {
+  position:absolute;translate:-50% -50%;width:15%;aspect-ratio:1;display:grid;place-items:center;
+  height:auto;min-width:0;min-height:0;padding:0;border:0;border-radius:50%;background:none;
+  box-shadow:none;opacity:1;transform:none;cursor:pointer;outline-offset:1px;
+}
+#cy-grid button:disabled {cursor:default}
+#cy-grid button:empty:after {content:"";width:20%;aspect-ratio:1;background:var(--cy-line);border-radius:50%}
+#cy-grid button:enabled:hover,#cy-grid button:focus-visible {background:var(--cy-ivory)}
+#cy-grid button.cy-from:empty:after {width:36%;background:var(--cy-ivory);border:3px solid var(--cy-red)}
+#cy-grid button.cy-last {background:var(--cy-ivory);box-shadow:0 0 0 2px var(--cy-red)}
+#cy-grid button.sel,#cy-grid button.hint,#cy-grid button.suggest,#cy-stop.hint {
+  background:var(--cy-ivory);box-shadow:0 0 0 3px var(--cy-gold),0 0 0 5px var(--cy-line);
+}
+#cy-grid button.cy-target:after {width:46%;background:var(--cy-green);border:3px solid var(--cy-ivory)}
+#cy-grid button .cy-piece {width:100%;height:100%;position:absolute;pointer-events:none}
+#cy-grid button .cy-piece[src*="maiz"] {width:82%;height:82%}
+#cy-grid .suggest .cy-piece {translate:0 -8%}
+#cy-info {min-height:42px;gap:12px;line-height:24px}
+#cy-status,#cy-players {min-height:24px;line-height:24px}
+#cy-status:empty,#cy-players[hidden] {display:none}
+#cy-status {font-weight:bold;color:var(--cy-gold)}
+#cy-taken {gap:3px;white-space:nowrap}
+#cy-taken b {margin-inline:3px}
+#cy-info button,#cy-settings button,#cy-result button {
+  min-height:42px;padding:8px 12px;border:0;border-radius:var(--radius,7px);font:inherit;font-weight:bold;
+  cursor:pointer;background:var(--cy-ivory);color:var(--cy-ink);box-shadow:0 2px 0 var(--cy-shade);
+}
+#cy-settings,#cy-result {padding:20px;border:0;border-radius:9px;text-align:center;max-height:85svh;width:min(94vw,390px)}
+#cy-settings form {display:grid;gap:12px}
+#cy-settings h2,#cy-result h2 {font-size:20px}
+#cy-settings button:hover,#cy-result button:hover,#cy-info button:hover {background:var(--cy-gold)}
+.cy-lesson {display:block;width:min(100%,164px);height:auto;margin:auto}
+@media(max-width:760px) {
+  .cy-bar .bar-actions {gap:4px}
+  .cy-bar .bar-actions :is(button,#opt) {padding-inline:6px;font-size:14px}
+  .cy-bar .bar-actions #opt {--edge:4px;flex:1 1 0;width:0;min-width:68px}
+  #cy #board {font-size:14px}
+  #cy-players {gap:12px}
+  #cy-players>* {gap:5px}
+  .cy-piece {width:21px;height:21px}
+  #cy-info {gap:8px}
+  #cy-taken {gap:1px}
+  #cy-info button {padding-inline:7px}
+  #cy-status,#cy-players {min-height:22px;line-height:22px}
+  #cy-taken .cy-piece {width:16px;height:18px}
+  #cy-grid {width:min(100%,max(248px,100svh - 297px))}
+}
+@media(max-width:359px) {
+  #cy-taken .cy-piece {width:12px}
+  .bar.cy-bar h1 {font-size:16px}
+  #cy-players {gap:7px}
+  #cy #board {font-size:13px}
+}
+@media(min-width:560px) and (max-height:520px) {
+  .cy-desk {padding-block:0}
+  #cy {padding:8px}
+  #cy #board {grid-template-columns:minmax(0,1fr) 236px;grid-template-rows:1fr 1fr;max-width:680px;align-items:center;font-size:15px}
+  #cy-grid {grid-area:1/1/3/2;width:min(100%,max(160px,100svh - 158px))}
+  #cy-players,#cy-status {grid-area:1/2;align-self:end}
+  #cy-players,#cy-info {flex-direction:column;gap:8px}
+  #cy-info {grid-area:2/2;align-self:start}
+}
+
+@media(min-width:560px) and (max-width:760px) and (max-height:520px) {
+  #cy-grid {width:min(100%,max(156px,100svh - 213px))}
+}
+@media(min-width:761px) and (max-height:500px) and (pointer:coarse) {
+  #cy-grid {width:min(100%,max(180px,100svh - 133px))}
+}

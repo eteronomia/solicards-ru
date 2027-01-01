@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-580 -580 1160 1160">
+  <defs>
+    <g id="arm" stroke="#432415" stroke-width="6" stroke-linejoin="round">
+      <path d="M-100 100V600a100 100 0 0 0 200 0V100Z" fill="#edc47a"/>
+      <path d="M-100 600a100 100 0 0 0 200 0Z" fill="#f3a342"/>
+      <path d="M-100 500H100V600H-100Z" fill="#ffdf9a"/>
+      <path d="M-100 500L0 550L-100 600ZM100 500L0 550L100 600Z" fill="#482318" stroke="none"/>
+      <path d="M0 100V700M-100 200H100M-100 300H100M-100 400H100" fill="none"/>
+      <path d="M29 240L50 261L71 240M-29 360L-50 339L-71 360" fill="none" stroke="#99501e" stroke-width="10" stroke-linecap="round"/>
+      <path d="M90 110V600a90 90 0 0 1-180 0V110" fill="none" stroke="#ffe8aa" stroke-width="4"/>
+      <path d="M0 0H100V100H0Z" fill="#ffdfa1"/>
+      <circle cx="50" cy="50" r="25" fill="none" stroke="#754320" stroke-width="8"/>
+    </g>
+  </defs>
+  <g transform="rotate(45)">
+    <use href="#arm"/><use href="#arm" transform="rotate(90)"/>
+    <use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(270)"/>
+  </g>
+</svg>

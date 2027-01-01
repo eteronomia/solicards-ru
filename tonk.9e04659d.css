@@ -1,0 +1,34 @@
+#board.rummy.tonk {
+  grid-template:repeat(6,max-content) / minmax(0,1fr);
+  align-content: space-evenly;
+  align-items: center;
+  text-align: center;
+  padding: 9px;
+  line-height: 1.2;
+}
+.tonk #seats { display:grid; gap:12px; grid-column:1/-1; }
+.tonk [data-seat] { display:grid; min-width:0; justify-items:center; gap:9px; }
+.tonk .tkName { display:flex; gap:5px; max-width:100%; white-space:nowrap; }
+.tonk .tkName b, .tonk td:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tonk .on .tkName { color:#ffd257; }
+#board.rummy.tonk #melds { align-items:center; flex-wrap:nowrap; justify-content:safe center; margin:0; gap:9px; height:var(--row); }
+#board.rummy.tonk #piles { --cw:inherit; --ch:inherit; padding:0; gap:clamp(34px,6vw,80px); }
+.tonk #piles > div { width:max(var(--cw),6.5em); display:grid; justify-items:center; gap:11px; }
+.tonk #piles #pile:empty, .tonk #piles #stock:empty { outline:1px dashed currentColor; }
+#board.tonk #message { font-size:1.08em; min-height:2em; }
+.tonk #actions { gap:8px; height:40px; }
+.tonk #actions button { padding:4px clamp(6px,1vw,12px); font-size:1em; }
+.tonk #hand { min-height:calc(var(--ch) + 28px); padding-top:23px; }
+#board.tonk .suggest { outline:3px solid #ffd257; outline-offset:2px; }
+#board.tonk #hand button[aria-pressed=true] { top:-14px; }
+#board.tonk #hand button.suggest { outline:none; }
+#board.tonk #hand button.suggest .card { translate:0 -10px; outline:3px solid #ffd257; outline-offset:-1px; }
+.tonk table { margin:auto; border-spacing:9px 1px; font-size:inherit; text-align:right; color:inherit; }
+.tonk td:first-child { text-align:left; max-width:22vw; }
+.tonk .tkEnd { min-height:calc(var(--ch) + 11px + 1.2em); display:flex; align-items:center; justify-content:center; gap:12px; }
+.tonk .tkEnd table { margin:0; }
+#board.tonk.flat { grid-template-columns:42% minmax(0,1fr); grid-template-rows:repeat(4,max-content); column-gap:10px; }
+.tonk.flat #melds { grid-column:1; grid-row:2; }
+.tonk.flat :is(#piles,.tkEnd) { grid-column:1; grid-row:3/5; }
+.tonk.flat :is(#actions,#hand,#message) { grid-column:2; }
+.tonk.flat td:first-child { max-width:12vw; }

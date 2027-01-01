@@ -1,0 +1,71 @@
+.guti-bar #opt {height:46px}
+.guti-desk {max-width:980px}
+#guti {padding:10px;color:#fff8df;text-align:center}
+#guti #board {min-height:0;display:grid;justify-items:center;align-items:center;gap:8px;font-size:17px}
+#guti-players,#guti-players strong,#guti-info {display:flex;align-items:center;justify-content:center;gap:142px}
+#guti-players strong {position:relative;gap:5px;min-width:136px;padding-bottom:13px;white-space:nowrap;color:#fff5da}
+#guti-players strong.on {color:#ffd257}
+#guti-players span {font-variant-numeric:tabular-nums}
+#guti-players svg {width:26px;height:26px}
+#guti-players strong:not(.on)>svg {filter:brightness(.8)}
+#guti-players small {display:flex;position:absolute;bottom:0}
+#guti-players small svg {width:10px;height:10px;margin-inline:-1px}
+#guti-grid {
+  position:relative;aspect-ratio:212/372;width:min(100%,max(194px,(100svh - 267px)*.56989),385px);
+  background:#eac18a url(/img/felt.svg);background-blend-mode:soft-light;border-radius:8px;
+  box-shadow:inset 0 0 0 2px #754520,inset 0 0 0 4px #ffdc9b,0 3px 4px #10241580;
+}
+#guti-grid>svg {width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
+.guti-trace {fill:none;stroke:#fff1b1;stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
+#guti-grid button {
+  position:absolute;translate:-50% -50%;width:18.86%;aspect-ratio:1;display:grid;place-items:center;
+  height:auto;min-width:0;min-height:0;padding:0;border:0;border-radius:50%;background:none;
+  box-shadow:none;opacity:1;transform:none;cursor:pointer;outline-offset:0;
+}
+#guti-grid button:disabled {cursor:default}
+#guti-grid button:empty:after {content:"";width:20%;aspect-ratio:1;background:#693912;border-radius:50%}
+#guti-grid button:enabled:hover,#guti-grid button:focus-visible {background:#fff3c199}
+#guti-grid button.guti-visited:after {width:31%;background:#ffefb6;border:2px solid #88451a}
+#guti-grid button.guti-last {background:#ffe5a0}
+#guti-grid button.guti-selected,#guti-grid button.suggest {background:#ffda46;box-shadow:inset 0 0 0 2px #794010}
+#guti-grid button.guti-mark:after {width:41%;background:#104f41;border:3px solid #fff4ce}
+#guti-grid button.suggest:after {background:#ffdd37;border-color:#613718}
+#guti-grid button svg {position:relative;width:100%;height:auto;pointer-events:none;filter:drop-shadow(0 1px 1px #110c0473)}
+#guti-grid button.suggest svg {translate:0 -6%}
+#guti-players {grid-area:1/1;min-height:42px}
+#guti-info {grid-area:1/1;max-width:116px;z-index:1}
+#guti-info button,#guti-settings button,#guti-result button {
+  min-height:40px;padding:7px 12px;border:0;border-radius:var(--radius,7px);font:inherit;font-weight:bold;
+  cursor:pointer;background:#fff7e2;color:#16382d;box-shadow:0 2px 0 #ad9974;
+}
+#guti-info button.suggest,#guti-settings [value=apply] {background:#ffda50}
+#guti-settings,#guti-result {padding:20px;border:0;border-radius:9px;text-align:center;max-height:85svh;width:min(94vw,420px)}
+#guti-settings label {display:grid;justify-content:center;gap:12px;margin-bottom:16px}
+#guti-settings select {height:44px;font:inherit;width:100%}
+#guti-result h2 {font-size:20px}
+.guti-lesson {display:block;width:min(100%,280px);height:auto;margin:auto}
+@media(max-width:760px) {
+  .guti-bar .bar-actions {gap:4px}
+  .guti-bar .bar-actions #new {padding-inline:6px;white-space:nowrap;font-size:14px}
+  #guti #board {font-size:15px}
+  #guti-players {gap:96px}
+  #guti-info {max-width:92px}
+  #guti #guti-info button {padding:4px 6px;font-size:14px}
+  #guti-players strong {gap:3px;min-width:105px}
+  #guti-players small svg {margin-inline:-2px}
+  #guti-players strong>svg {width:22px;height:22px}
+}
+@media(min-width:650px),(min-width:520px) and (max-height:520px) {
+  #guti-grid {aspect-ratio:372/212;width:min(100%,max(370px,(100svh - 235px)*1.7547),850px)}
+  #guti-grid button {width:10.74%}
+}
+@media(min-width:520px) and (max-height:520px) {
+  .guti-desk {padding-block:0}
+  #guti #board {grid-template-columns:minmax(0,1fr) 165px;grid-template-rows:1fr 1fr;gap:6px;font-size:14px}
+  #guti-grid {grid-row:1/3;width:min(100%,max(286px,(100svh - 159px)*1.7547))}
+  #guti-players {grid-area:1/2;flex-direction:column;align-self:end;gap:4px}
+  #guti-info {grid-area:2/2;flex-direction:column;align-self:start;gap:6px}
+}
+@media(min-width:520px) and (max-width:760px) and (max-height:520px) {
+  #guti-grid {width:min(100%,max(280px,(100svh - 210px)*1.7547))}
+}

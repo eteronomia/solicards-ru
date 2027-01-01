@@ -1,0 +1,102 @@
+#board.duel.rummy.hula {
+  display:grid;
+  height:var(--room);
+  grid-template-areas:"seats" "piles" "groups" "message" "actions" "hand";
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:var(--rows);
+  --rows:auto auto minmax(0,1fr) 52px 44px calc(var(--ch) + 26px);
+  text-align:center;
+  font-size:clamp(14px,1.4vw,18px);
+  line-height:1.3;
+}
+#board.duel.rummy.hula.wide {
+  grid-template-areas:"seats seats" "piles message" "piles actions" "groups hand";
+  grid-template-columns:45% minmax(0,1fr);
+  --rows:auto 60px 48px minmax(0,1fr);
+}
+#board.duel.rummy.hula #seats {
+  grid-area:seats;
+  display:grid;
+  grid-auto-flow:column;
+  grid-auto-columns:minmax(0,1fr);
+  gap:8px;
+  padding:9px 10px;
+}
+.hula #seats [data-seat] { display:grid; justify-items:center; min-width:0; gap:8px; }
+.hula [data-seat] > div:last-child { white-space:nowrap; width:100%; }
+.hula bdi { display:inline-block; vertical-align:bottom; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:6em; }
+.hula #seats bdi { max-width:min(6em,calc(100% - 3em)); }
+.hula [data-seat].on { color:#ffd257; font-weight:700; }
+#board.duel.rummy.hula #piles {
+  grid-area:piles;
+  align-items:center;
+  align-self:center;
+  padding:6px 0;
+  gap:max(42px,calc(var(--cw) * .75));
+}
+.hula #piles > div { display:grid; justify-items:center; gap:9px; }
+#board.duel.rummy.hula #piles small,#board.duel.rummy.hula #melds small {
+  position:static;
+  translate:none;
+  font-size:.94em;
+  white-space:nowrap;
+  line-height:1.25;
+}
+.hula #piles bdi { max-width:calc(var(--cw) + 25px); }
+#board.duel.rummy.hula #melds {
+  grid-area:groups;
+  flex-wrap:nowrap;
+  justify-content:safe center;
+  align-items:safe center;
+  gap:8px 10px;
+  margin:0;
+  padding:6px 8px;
+}
+.hula #melds > div { display:grid; justify-items:center; gap:8px; }
+.hula #melds bdi { max-width:54px; }
+.hula #melds.two-rows bdi { max-width:44px; }
+.hula #message { grid-area:message; gap:5px; font-size:inherit; font-weight:400; }
+.hula #cue { font-weight:700; }
+.hula #actions { grid-area:actions; gap:8px; }
+.hula #actions button { padding:5px clamp(8px,2.1vw,18px); white-space:nowrap; }
+#board.duel.rummy.hula #hand { grid-area:hand; padding-bottom:7px; }
+#board.duel.rummy.hula #hand button[aria-pressed=true] { top:-12px; }
+#board.duel.rummy.hula .suggest,#board.duel.rummy.hula .hint { outline:3px solid #ffd257; outline-offset:2px; }
+#board.duel.rummy.hula #hand .suggest { outline:none; }
+#board.duel.rummy.hula #hand .suggest .card { outline:3px solid #ffd257; outline-offset:-1px; }
+.hula-score { margin:auto; border-spacing:10px 4px; text-align:right; color:inherit; font-size:inherit; }
+.hula-score th:first-child { text-align:left; overflow-wrap:anywhere; max-width:24vw; }
+
+#board.hula + #scoreline[hidden] { display:none; }
+#board.duel.rummy.hula #melds > div { flex:none; }
+#board.hula #message bdi { max-width:4em; }
+#board.hula.wide #seats { padding-block:6px; }
+#board.hula.wide #hand { align-items:center; padding-top:14px; }
+#board.duel.rummy.hula.broad {
+  grid-template-areas:"seats seats" "piles groups" "message message" "actions actions" "hand hand";
+  grid-template-columns:30% minmax(0,1fr);
+  --rows:auto minmax(0,1fr) 56px 44px calc(var(--ch) + 26px);
+}
+#board.duel.rummy.hula.finished[data-turn] { height:var(--room) !important; grid-template-rows:var(--rows); }
+#board.hula .held.split { display:grid; height:auto; gap:4px 0; }
+#board.hula .held.split .card { margin:0; }
+#board.hula.finished #seats > div { align-content:end; }
+#board.hula.finished #message { padding-inline:8px; overflow-wrap:anywhere; }
+
+#board.duel.rummy.hula #melds.two-rows {
+  flex-wrap:wrap;
+  align-content:safe center;
+  font-size:14px;
+}
+#board.hula #melds.two-rows > div { gap:7px; }
+body:not(.embed) .felt.hula-phone:has(> #board.hula) > #last-move {
+  position:absolute;
+  z-index:5;
+  inset:var(--eye) auto auto 10px;
+  margin:0;
+  width:40px;
+  height:40px;
+  padding:0;
+  font-size:0;
+}
+body:not(.embed) .felt.hula-phone:has(> #board.hula) > #last-move svg { margin:0; width:19px; height:19px; }

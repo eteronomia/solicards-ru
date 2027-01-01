@@ -1,0 +1,38 @@
+#board.jokeri .jokerCall { position:absolute; translate:-50% 0; font-size:14px; line-height:17px; font-weight:700; color:white; white-space:nowrap; }
+#board.jokeri .trickPlace.hint { position:absolute; pointer-events:none; box-sizing:border-box; border:3px solid var(--color-brass); border-radius:6px; transform:scale(var(--joker-scale)); }
+#board.jokeri.table4 .pick { left:50%; transform:none; translate:-50% -50%; border:none; box-shadow:none; background:none; color:white; max-width:calc(100% - 88px); padding:0; gap:9px; }
+#board.jokeri .pick .nums { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; }
+#board.jokeri .pick.bids .nums { max-width:232px; }
+#board.jokeri .pick .nums button { min-width:38px; min-height:40px; padding:4px 8px; }
+#board.jokeri .pick.declare .nums { display:grid; grid-template-columns:auto repeat(4,38px); align-items:center; gap:5px; }
+#board.jokeri .pick.declare .nums span { font-size:14px; font-weight:700; text-align:right; padding-right:4px; }
+#board.jokeri .pick.declare .nums button { font-size:23px; padding:3px; }
+#board.jokeri .pick .nums button.r { color:#b02027; }
+#board.jokeri .pick.reply .nums { flex-direction:column; gap:4px; }
+#board.jokeri .pick.reply .nums button { font-size:15px; padding:3px 6px; min-height:34px; }
+#board.jokeri .pick.reply p { display:none; }
+#board.jokeri .pick.suits button:last-child { font-size:16px; }
+
+#board.jokeri .tag { font-size:14px; }
+#board.jokeri.table4:has(.pick) > .tag:first-of-type { visibility:visible !important; }
+@media (min-width:761px) {
+  #board.jokeri:not(.short-table) .contract { left:calc(50% + 74px); right:auto; translate:0; }
+  #board.jokeri.short-table .contract { right:56px; }
+}
+#board.jokeri .pick button:disabled { opacity:.5; text-decoration:line-through; }
+#board.jokeri .contract { font-size:15px; }
+#end .jokerScore :is(td,th) { min-width:0; padding:6px; white-space:normal; }
+@media (max-width:480px) {
+  #board.jokeri .tag { font-size:13px; }
+  #board.jokeri:lang(ka) .tag { font-size:12px; }
+  #board.jokeri .pick.declare .nums span { font-size:13px; }
+  #board.jokeri .jokerCall { font-size:12px; }
+  #end .jokerScore :is(td,th) { padding:5px 3px; font-size:14px; }
+}
+@media screen and (scripting:enabled) and (max-width:760px) and (orientation:portrait) {
+  main.told .felt:has(> #board.jokeri:empty) { --opening-height:min(100svh - 190px, 85.5vw + 228px); }
+  #board.duel.jokeri:empty:not(.sized) { height:auto; }
+}
+ 
+body:not(.embed) .felt > #board.jokeri.short-table ~ .score { margin-inline:24px 184px; }
+#board.jokeri.short-table ~ .score .tally { display:none; }
