@@ -1,0 +1,34 @@
+#board.pocha .tag, #board.pocha .contract {
+  position:absolute; margin:0; padding:0; right:auto; translate:-50% -50%; transform:none;
+  font:700 clamp(14px,1.5vw,17px)/1.15 var(--font-body); text-align:center;
+}
+#board.pocha .contract { left:50%; font-size:15px; }
+#board.pocha .tag { visibility:visible; font-variant-numeric:tabular-nums; }
+#board.pocha .tag b { margin-inline-start:.55em; }
+#board.pocha .pick.bids {
+  translate:-50% -50%; transform:none; padding:0; margin:0; width:min(94%,430px);
+  max-width:none; gap:7px; border:none; background:none; box-shadow:none;
+}
+#board.pocha .pick.bids p { margin:0; color:var(--color-paper); font-size:16px; }
+#board.pocha .pick.bids .nums { justify-content:center; width:100%; gap:4px; }
+#board.pocha .pick.bids .nums button { padding:0; min-width:0; width:min(48px,calc((100% - 24px) / 7)); min-height:40px; }
+#board.pocha .trickPlace.hint { position:absolute; pointer-events:none; box-sizing:border-box; border:3px solid var(--color-brass); border-radius:6px; }
+#board.pocha .mine.hint .face { translate:0 -7px; box-shadow:0 0 0 3px var(--color-brass); }
+@media (max-width:600px) {
+  #board.pocha .tag { min-height:2.3em; }
+  #board.pocha .tag b { display:block; margin:0; }
+  #board.pocha .contract { font-size:14px; }
+}
+#board.table4.pocha > .tag:first-of-type { visibility:visible !important; }
+#board.pocha.pochaLow .pick.bids { width:min(52%,370px); }
+#board.pocha.pochaLow .pick.bids .nums button { min-height:36px; }
+#board.pocha.pochaLow .contract { font-size:14px; }
+#board.pocha .pick.bids button:disabled { opacity:.63; }
+@media screen and (scripting:enabled) and (max-width:760px) and (orientation:portrait) {
+  main.told .felt:has(> #board.pocha:empty) { --opening-height:clamp(478px,100svh - 207px,840px); }
+  #board.pocha.duel:empty:not(.sized) { height:clamp(418px,100svh - 267px,780px); }
+}
+ 
+@media (max-width:760px) {
+  body:not(.embed) .bar #new { height:46px; }
+}
