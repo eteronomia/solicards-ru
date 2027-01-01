@@ -1,0 +1,63 @@
+#board.duel.cangkulan {
+  display:grid; min-height:0; height:var(--room,460px); text-align:center;
+  grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) 44px auto;
+  font:600 clamp(14px,1.35vw,19px)/1.25 var(--font-body);
+  font-variant-numeric:tabular-nums; color:var(--color-chalk);
+}
+.cangkulan :is(#seats,.ck-hand,#actions,#hand,#pile,.ck-side) {
+  display:flex; align-items:center; justify-content:center;
+}
+.cangkulan #seats { padding:8px 4px 0; }
+.ck-seat { flex:1; min-width:0; white-space:nowrap; }
+.ck-seat.on { color:#ffd257; }
+.ck-seat bdi { display:inline-block; max-width:calc(100% - 45px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
+.ck-hand { height:var(--ch); margin-bottom:9px; }
+.ck-hand.shade { filter:brightness(.65); }
+.ck-hand > i { flex:none; width:var(--cw); height:var(--ch); border-radius:3px; box-shadow:0 0 0 1px var(--color-shade),0 2px 3px var(--color-shade); }
+.ck-hand > .back:not(:last-child) { margin-right:calc(var(--step) - var(--cw)); }
+.cangkulan #seats.ck-open { display:grid; grid-template-columns:repeat(var(--seats),minmax(0,1fr)); }
+.cangkulan .ck-open .ck-seat { display:contents; }
+.cangkulan .ck-open .ck-hand:empty { display:none; }
+.cangkulan .ck-open .ck-hand:not(:empty) { display:grid; grid-row:1; grid-column:1 / -1; height:auto; align-items:start; }
+.cangkulan .ck-open .ck-seat > div:last-child { grid-row:2; }
+.ck-seat .ck-won { display:inline-block; position:relative; vertical-align:middle; width:12px; height:17px; flex:none; margin-left:8px; border-radius:2px; box-shadow:0 0 0 1px #fff,2px 2px #eee; }
+.cangkulan #pile { gap:clamp(12px,4vw,48px); }
+.ck-stock { display:grid; justify-items:center; gap:11px; }
+.ck-stock small { white-space:nowrap; }
+.ck-trick { position:relative; width:calc(3.4 * var(--cw)); height:calc(2 * var(--ch) + 8px); }
+.ck-side { position:absolute; width:var(--cw); height:var(--ch); }
+.ck-1,.ck-3 { top:calc(25% + 2px); }
+.ck-1 { left:0; }
+.ck-3 { right:0; }
+.ck-0,.ck-2 { left:calc(1.2 * var(--cw)); }
+.ck-0 { bottom:0; }
+.ck-2 { top:0; }
+#board.cangkulan :is(.card,.slot) { display:block; position:relative; flex:none; pointer-events:none; width:var(--cw); height:var(--ch); }
+#board.cangkulan :is(#stock,#hand button) {
+  position:relative; display:block; width:var(--cw); height:var(--ch); min-height:0; min-width:0;
+  padding:0; border:0; background:none; box-shadow:none; border-radius:calc(var(--cw)*.065);
+  opacity:1; transition:none; touch-action:pan-x pan-y; transform:none;
+}
+#board.cangkulan #stock .back { box-shadow:0 2px var(--color-card),0 3px var(--color-shade),0 4px var(--color-card),0 6px 6px var(--color-shade); }
+.cangkulan #actions { gap:14px; padding:0 9px; }
+.cangkulan #actions .ck-seat { flex:none; max-width:38%; display:flex; align-items:center; gap:5px; }
+.cangkulan #actions bdi { max-width:7em; min-width:0; }
+.cangkulan #actions [role=status] { min-width:0; overflow-wrap:anywhere; }
+.cangkulan #actions [role=status]:empty { display:none; }
+.cangkulan #actions button { min-height:38px; margin:3px; padding:5px 16px; }
+.ck-scroll { padding:17px 9px 8px; }
+#board.cangkulan #hand { display:grid; align-items:start; width:max-content; margin-inline:auto; gap:0; padding:0; }
+#board.cangkulan #hand button { width:100%; height:100%; }
+#board.cangkulan #hand button:last-child { width:var(--cw); }
+.cangkulan[data-turn=me] #hand button:disabled .face { filter:brightness(.72); }
+.cangkulan #hand .drawn .card { translate:0 -7px; }
+.cangkulan #hand .suggest .card { translate:0 -13px; }
+.cangkulan :is(.suggest,.ck-best) .face,.cangkulan .hint { box-shadow:0 0 0 3px var(--color-focus); }
+.cangkulan #actions .suggest { outline:3px solid var(--color-focus); }
+@media (max-height:480px) and (orientation:landscape) {
+  #board.duel.cangkulan { grid-template-columns:42% 58%; grid-template-rows:auto 1fr auto; }
+  .cangkulan #pile { grid-area:1/1/4/2; gap:14px; }
+  .cangkulan #seats { grid-area:1/2; }
+  .cangkulan #actions { grid-area:2/2; }
+  .cangkulan .ck-scroll { grid-area:3/2; }
+}

@@ -1,0 +1,58 @@
+.ts-bar #opt { height:46px }
+.ts-bar :is(#undo,#hint) { display:inline-flex; align-items:center; justify-content:center; gap:7px }
+.ts-bar :is(#undo,#hint) svg { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:2 }
+@media(max-width:760px) {
+  .ts-bar #opt { height:40px; min-height:40px; flex:1 1 88px }
+  .ts-bar :is(#undo,#hint,#new) { min-height:40px; white-space:nowrap }
+  .ts-bar :is(#undo,#hint) svg { display:none }
+}
+.tsume-shogi {
+  --ts-gold:#ffcf56;
+  --ts-ink:#542d11;
+  --sg-size:min(54vw,clamp(370px,100svh - 265px,625px));
+  font-variant-numeric:tabular-nums;
+}
+.tsume-shogi .sg-wood { position:relative; padding:4.7% 4.7% 2.3% 2.3% }
+.ts-files,.ts-ranks {
+  position:absolute; display:grid; place-items:center;
+  color:var(--ts-ink); font-size:clamp(11px,3.2cqi,17px); line-height:1;
+}
+.ts-files { top:0; left:2.3%; right:4.7%; height:4.7%; grid-template-columns:repeat(9,1fr) }
+.ts-ranks { top:4.7%; right:0; bottom:2.3%; width:4.7%; grid-template-rows:repeat(9,1fr) }
+.ts-info { display:flex; flex-direction:column; gap:5px; font-size:16px; padding-top:6px; line-height:1.45 }
+.ts-info strong { min-height:1.45em; font-size:21px }
+.ts-rest { margin-top:1.1em }
+.tsume-shogi .sg-line { display:block; min-height:1.45em; margin:15px 0 0 }
+.tsume-shogi #sg-controls { margin-top:6px }
+.tsume-shogi #sg-controls button { min-width:90px }
+.tsume-shogi .sg-hand>div { min-height:75px; flex-wrap:nowrap }
+.tsume-shogi .sg-hand button { max-width:50px }
+.tsume-shogi .sg-hand .ts-count { margin-inline:7px; font-weight:700; white-space:nowrap }
+.tsume-shogi .sg-table .suggest svg { translate:0 -8%; z-index:4 }
+.tsume-shogi .sg-table .hint { outline-color:var(--ts-gold); box-shadow:inset 0 0 0 4px var(--ts-ink) }
+#sg-promote button.hint { outline:4px solid var(--color-brass); outline-offset:-4px }
+.tsume-shogi[data-turn="end"] .sg-line { color:var(--ts-gold) }
+@media(max-width:760px) and (orientation:portrait), (max-width:620px) {
+  body:not(.embed) .shogi.tsume-shogi,.embed .shogi.tsume-shogi { --sg-size:min(100%,clamp(270px,100svh - 305px,510px)) }
+  .tsume-shogi .sg-table { gap:10px }
+  .ts-info { padding:0; flex-direction:row; justify-content:space-between; align-items:center; font-size:14px }
+  .ts-info strong { font-size:16px }
+  .ts-rest { display:none }
+  .tsume-shogi .sg-hand { margin-top:3px }
+  .tsume-shogi .sg-hand>div { min-height:40px }
+  .tsume-shogi .sg-line { margin-top:7px }
+  .tsume-shogi #sg-controls button { min-width:0; flex:0 1 100px }
+}
+@media(min-width:621px) and (max-height:500px) {
+  .shogi.tsume-shogi { --sg-size:min(49vw,100svh - 92px); grid-template-rows:1fr 1fr }
+  .ts-info { grid-area:1/1; font-size:14px }
+  .ts-rest { margin-top:4px }
+  .tsume-shogi #sg-controls {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+    width:min(100%,200px); gap:8px; justify-self:center;
+  }
+  .tsume-shogi #sg-controls :is(#ts-retry,#ts-answer) { grid-column:span 2; justify-self:center }
+  .tsume-shogi #sg-controls :is(#ts-back,#ts-forward) { min-width:0; width:100% }
+  .tsume-shogi .sg-hand>div { min-height:72px }
+  .tsume-shogi .sg-line { margin:0; font-size:15px }
+}

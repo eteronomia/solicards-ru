@@ -1,0 +1,68 @@
+.tf-desk {max-width:1000px}
+#board.twentyfour {
+  --gold:#ffe098;
+  --cw:min(20vw,clamp(84px,16svh,148px));
+  --ch:calc(var(--cw) * 1.454);
+  --gap:clamp(12px,2.4svh,22px);
+  --sign-height:clamp(44px,7svh,56px);
+  display:grid;
+  justify-items:center;
+  align-items:center;
+  grid-template-areas:"status" "hand" "signs" "work" "give";
+  gap:var(--gap);
+  padding:4px 4px 10px;
+  color:var(--color-paper);
+  font:500 18px/1.35 var(--font-body);
+  font-variant-numeric:tabular-nums;
+  text-align:center;
+}
+#tf-status {grid-area:status;font-size:1.2em;color:var(--gold)}
+#tf-hand,#tf-signs {display:flex;align-items:center;justify-content:center;gap:clamp(11px,3vw,24px)}
+#tf-hand {grid-area:hand;display:grid;grid-template-columns:repeat(4,var(--cw));width:100%;height:var(--ch)}
+#tf-signs {grid-area:signs}
+#tf-give,#tf-equation {grid-area:give}
+#tf-equation {font-weight:700;color:var(--gold);line-height:44px;white-space:nowrap}
+#board.twentyfour [hidden] {display:none!important}
+#tf-hand .tf-value:only-child {grid-column:1 / -1!important;justify-self:center}
+#tf-work {grid-area:work;display:grid;align-content:center;height:4.2em;font-size:1.18em;white-space:nowrap}
+#tf-work div:only-child:not(:empty) {font-size:.92em}
+#tf-work div:last-child:not(:only-child) {color:var(--gold);font-weight:700}
+.twentyfour button {
+  min-height:44px;padding:7px 16px;border:0;border-radius:var(--radius);
+  font:inherit;font-weight:700;cursor:pointer;background:#fff7e2;color:#16382d;box-shadow:0 3px 0 #ad9974;
+}
+#tf-hand button {position:relative;width:var(--cw);height:var(--ch);border-radius:calc(var(--cw) * .065);padding:0;min-width:0}
+#tf-hand button:not(.tf-value) {background:none;box-shadow:none}
+#tf-hand button:disabled {opacity:1;cursor:default}
+#tf-hand .card {pointer-events:none}
+#tf-hand .tf-value {height:var(--cw);font-size:min(36px,calc(var(--cw) * 1.35 / var(--digits)));border-radius:var(--radius)}
+#tf-signs button {width:clamp(52px,15vw,72px);height:var(--sign-height);padding:0;font:700 29px/1 var(--font-body)}
+#tf-signs button:disabled {opacity:1;cursor:default}
+#tf-signs.tf-over {visibility:hidden}
+#tf-hand :is(.chosen,.suggest) {translate:0 -7px}
+#tf-hand :is(.chosen,.suggest,.hint),#tf-signs .suggest,.tf-bar #undo.suggest {outline:3px solid #ffce58;outline-offset:2px}
+#tf-signs :is(.suggest,[aria-pressed=true]) {background:var(--gold)}
+#tf-settings {text-align:center}
+#tf-settings .opt {align-items:center;justify-content:space-between;margin-bottom:16px}
+#tf-pack {height:44px}
+@media(max-width:760px) {
+  #board.twentyfour {font-size:clamp(15px,4.2vw,18px);--cw:min(19.8vw,82px);padding-block:10px 12px;--gap:clamp(18px,3.8svh,30px)}
+}
+@media(min-height:501px),(max-width:559px) {
+  #board.finished #tf-work {
+    translate:0 calc((var(--gap) + var(--sign-height)) / -2);
+  }
+}
+@media(max-height:500px) and (min-width:560px) {
+  #tf-equation {grid-area:signs}
+  #board.twentyfour {
+    --cw:min(12vw,20svh,82px);--gap:12px;
+    grid-template-areas:"hand status" "hand work" "signs give";
+    grid-template-columns:1fr minmax(230px,38%);
+    padding:16px 4px 7px;font-size:15px;
+  }
+  #tf-hand,#tf-signs {gap:12px}
+  #tf-signs button {width:52px}
+  #tf-work {font-size:clamp(14px,2.1vw,17px)}
+  #tf-work div:only-child {font-size:14px;white-space:normal}
+}

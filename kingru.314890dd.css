@@ -1,0 +1,57 @@
+.kingru .tag { transition: none; font-variant-numeric: tabular-nums; }
+.kingru .tag.krLong { white-space:normal; overflow-wrap:anywhere; text-align:center; line-height:1.08; }
+.kingru .krTitle,.kingru .krActions,.kingru .krTarget {
+  position:absolute; translate:-50% -50%; text-align:center;
+}
+.kingru .krTitle {
+  font:700 15px/1.3 var(--font-body); white-space:nowrap;
+  width:calc(100% - 18px); color:var(--color-paper); pointer-events:none;
+}
+.kingru.krWide .krTitle { font-size:16px; }
+.kingru .krActions { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; z-index:450; }
+.kingru .krActions[hidden] { display:none; }
+.kingru .krActions button,.kingru .krOpen,.kingru .krNext {
+  min-height:40px; padding:6px 10px; font-size:15px; line-height:1.15;
+}
+.kingru .krOpen,.kingru .krNext { position:absolute; translate:0 -50%; z-index:500; }
+.kingru .krOpen { left:8px; }
+.kingru .krNext { right:8px; }
+.kingru .card.mine.no .face { filter:brightness(.76); }
+.kingru .card.mine.suggest { translate:0 -8px; }
+#board.kingru .card.suggest .face,.kingru button.suggest,.kingru .krTarget.hint,.kingru .winningCard .face {
+  box-shadow:0 0 0 3px #ffd257;
+}
+.kingru .krTarget { border-radius:var(--radius); pointer-events:none; }
+.kingru .card:not(.mine),.kingru.finished .card { pointer-events:none; }
+.krSheet { width:min(620px,96vw); max-height:94vh; padding:0 14px 12px; }
+.krSheet .krHead { position:sticky; top:0; display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; background:var(--color-paper); }
+.krSheet h2 { margin:0; font-size:22px; }
+.krSheet table { line-height:1.16; width:100%; table-layout:fixed; border-collapse:collapse; text-align:center; font-variant-numeric:tabular-nums; font-size:16px; }
+.krSheet th,.krSheet td { padding:4px 1px; border-bottom:1px solid var(--color-rule); overflow-wrap:anywhere; }
+.krSheet th:first-child { width:33%; text-align:left; }
+.krSheet small { font-size:.86em; display:block; font-weight:400; }
+.krSheet .krTotal { font-weight:700; background:var(--color-rule); }
+.krSheet .krCurrent th { color:var(--color-red); }
+@media (max-width:480px) {
+  .krSheet { padding-inline:7px; }
+  .krSheet table { font-size:14px; }
+  .krSheet th:first-child { width:29%; }
+  .krSheet thead th { font-size:12px; padding-inline:0; }
+  .krSheet thead th:nth-child(2) { width:13%; }
+  .krSheet thead th:nth-child(4) { width:22%; }
+  .krSheet .krHead button { font-size:14px; white-space:normal; }
+  .krSheet h2 { font-size:18px; }
+  .kingru .krNext { width:85px; padding:3px; font-size:14px; white-space:normal; }
+  .kingru .krTitle { font-size:14px; }
+}
+
+ 
+@media (min-width:761px) and (min-height:501px) {
+  #last-move.krLast { margin-left:0; }
+}
+@media (max-width:760px) and (orientation:portrait) {
+  main.told .felt:has(> #board.kingru:empty) { --opening-height:clamp(439px,100svh - 210px,805px); }
+  #board.duel.kingru:empty:not(.sized) { height:auto; }
+}
+#board.kingru [hidden] { display:none; }
+.kingru .krActions button { min-width:68px; }
