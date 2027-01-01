@@ -1,0 +1,90 @@
+#board.seep {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  color:var(--color-chalk);
+  font:600 16px/1.2 var(--font-body);
+  direction:ltr;
+  padding:9px 0;
+  box-sizing:border-box;
+}
+.seep :is(.spRivals,.spName,.spBacks,.spHand,.spStack,.spLine,.spArea,.spActions,.spTools,.spFinish),
+.spReview .spLine {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+}
+.seep .spRivals { display:grid; }
+.seep .spSeat { flex:1; text-align:center; min-width:0; }
+.seep .spSeat.on { color:#ffd257; }
+.seep .spName { height:24px; }
+.seep .spName .tag {
+  position:static;
+  color:inherit;
+  transform:none;
+  font:inherit;
+  line-height:22px;
+  max-width:100%;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.seep .spBacks { height:var(--ch); margin-top:9px; gap:0; }
+.seep .spStack { gap:0; }
+.seep :is(.spBacks,.spStack) .card + .card { margin-left:calc(var(--step) - var(--cw)); }
+#board.seep .card,.spReview .card { position:relative; flex:none; cursor:default; }
+#board.seep .card.spWon { --cw:16px; --ch:23px; }
+#board.seep .card[role=button],.seep .spCaption { cursor:pointer; }
+.seep .spTarget { box-sizing:border-box; width:var(--cw); height:var(--ch); border:3px dashed #ffd257; border-radius:5px; cursor:pointer; }
+.seep .spArea { flex:1; min-height:0; }
+.seep .spCentre { display:grid; gap:9px; }
+.seep .spCentre .spLine { align-items:start; }
+.seep .spPile { text-align:center; }
+.seep .spCaption { display:inline-block; white-space:nowrap; margin-top:8px; line-height:21px; font-size:15px; }
+.seep .spActions { height:46px; }
+.seep .spActions .spSeat { flex:0 1 auto; min-width:54px; max-width:30%; }
+.seep .spTools { white-space:nowrap; }
+#board.seep .act {
+  position:static;
+  translate:none;
+  min-width:38px;
+  min-height:37px;
+  padding:6px 12px;
+  font-size:16px;
+}
+#board.seep .act:is(.spArrow,.spBid) { padding:5px; }
+#board.seep .spArrow { font-size:22px; line-height:1; }
+.seep .spHand { flex-direction:column; gap:15px; margin-top:15px; }
+.seep .spHand .spLine { gap:6px; }
+#board.seep .card.no { opacity:.64; }
+#board.seep .card.spPossible .face { box-shadow:0 0 0 3px #8ce2ff; }
+#board.seep .card:is(.suggest,.sel) .face { box-shadow:0 0 0 3px #ffd257,0 2px 6px #0005; }
+#board.seep .card.mine:is(.suggest,.sel) .face { transform:translateY(-7px); }
+#board.seep .act.suggest { outline:3px solid #ffd257; outline-offset:2px; }
+#board.seep .card.sel { box-shadow:none; }
+.seep .spMoving { transition:transform .23s ease; pointer-events:none; }
+.seep .spFinish { flex:1; flex-direction:column; gap:16px; text-align:center; }
+.seep .spOutcome { color:#ffd257; font-size:18px; }
+dialog.spReview { width:min(94vw,600px); padding:22px 14px; max-height:90svh; overflow:auto; }
+.spReview h2 { margin:0 42px 18px; font-size:18px; }
+.spReview .spClose { position:absolute; right:8px; top:8px; font-size:22px; padding:4px 10px; }
+.spReview table { text-align:end; width:100%; table-layout:auto; }
+.spReview th { text-align:start; }
+.spReview .spLine { flex-wrap:wrap; justify-content:start; gap:5px; margin:9px 0; --cw:43px; --ch:63px; }
+@media(max-width:600px),(max-height:500px) {
+  #board.seep { font-size:14px; }
+  .seep .spRivals { gap:4px; }
+  .seep .spActions,.seep .spTools { gap:7px; }
+  #board.seep .act { font-size:15px; padding-inline:8px; }
+  .spReview p { margin:10px 0; font-size:14px; }
+  .spReview h3 { margin:16px 0 10px; }
+}
+@media(max-height:500px) and (orientation:landscape) {
+  .seep .spFinish { gap:9px; }
+  .seep .spRivals .spSeat { display:flex; align-items:center; gap:9px; justify-content:center; }
+  .seep .spRivals .spName { flex:none; }
+  .seep .spBacks { margin-top:0; width:min(190px,60%); }
+  .seep .spHand { margin-top:11px; }
+}
+@media(prefers-reduced-motion:reduce) { .seep .spMoving { transition:none; } }
