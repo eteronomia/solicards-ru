@@ -1,0 +1,20 @@
+.ugolki .players .active { color: #ffd257; }
+.ugolki .squares button.suggest .stone { outline: 3px solid #ffdc53; outline-offset: 1px; }
+.ugolki .message { min-height: 1.25em; }
+.ugolki + .score { font-size: clamp(13px,3.8vw,16px); }
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 500px) and (pointer: coarse) {
+  body:not(.embed) #board.ugolki + .score {
+    top: auto;
+    bottom: 52px;
+    padding-inline: 12px;
+    text-wrap: balance;
+  }
+  .ugolki .players { margin-bottom: 10px; font-size: 14px; gap: 5px; }
+  .ugolki .players span { gap: 4px; }
+  .ugolki .players b { font-size: 14px; }
+  .ugolki .players .stone { width: 15px; }
+  .ugolki .message { margin-top: 10px; font-size: 16px; }
+}
+@media screen and (scripting: enabled) and (max-width: 760px) and (orientation: portrait) {
+  main.told .felt:has(> #board.ugolki:empty) { --opening-height: calc(min(100vw - 28px,560px) + 124px); }
+}

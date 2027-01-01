@@ -1,0 +1,185 @@
+#board.ciapano {
+  --cw:var(--laid);
+  color:var(--color-paper);
+  font:600 clamp(14px,1.35vw,18px)/1.15 var(--font-body);
+  position:relative;
+  text-align:center;
+}
+#board.ciapano .card {
+  position:relative;
+  display:block;
+  flex:none;
+  height:calc(var(--cw)*var(--ratio));
+  margin:0;
+  min-height:0;
+  min-width:0;
+  padding:0;
+  border:0;
+  background:none;
+  box-shadow:none;
+  opacity:1;
+}
+#board.ciapano .card i { pointer-events:none; }
+#board.ciapano button.card { touch-action:manipulation; }
+#board.ciapano button.card:disabled { cursor:default; }
+#board.ciapano .tag {
+  position:static;
+  display:block;
+  transform:none;
+  transition:none;
+  max-width:100%;
+  line-height:18px;
+  min-height:18px;
+}
+.ciapano .ciSeat,.ciapano .ciOwn,.ciapano .ciFan,.ciapano #hand {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.ciapano .ciSeat,.ciapano .ciOwn {
+  --cw:var(--fan);
+  position:absolute;
+  flex-direction:column;
+  gap:9px;
+  width:40%;
+  left:50%;
+  translate:-50% 0;
+  top:4px;
+}
+.ciapano .ciSeat { flex-direction:column-reverse; }
+.ciapano .upperLeft { left:26%; }
+.ciapano .upperRight { left:74%; }
+.ciapano .ciFan { min-height:calc(var(--cw)*var(--ratio)); }
+#board.ciapano .ciFan .card + .card { margin-left:calc(-.70*var(--cw)); }
+.ciapano .ciSeat:is(.left,.right) {
+  flex-direction:column;
+  top:var(--sideTop);
+  height:var(--sideHeight);
+  justify-content:flex-start;
+  translate:none;
+  width:24%;
+  left:4px;
+  padding-bottom:calc(var(--heap)*var(--ratio) + 10px);
+}
+.ciapano .ciSeat.right { left:auto; right:4px; }
+.ciapano :is(.left,.right) .ciFan { flex-direction:column; }
+#board.ciapano :is(.left,.right) .ciFan .card + .card {
+  margin-left:0;
+  margin-top:calc(var(--step) - var(--cw)*var(--ratio));
+}
+.ciapano .ciPile {
+  position:absolute;
+  width:var(--heap);
+  --cw:var(--heap);
+  height:calc(var(--heap)*var(--ratio));
+  top:5px;
+  left:2%;
+}
+.ciapano .upperRight .ciPile { left:auto; right:2%; }
+.ciapano :is(.left,.right) .ciPile { top:auto; bottom:0; left:50%; translate:-50% 0; }
+.ciapano .ciPile .back,.ciapano .ciStock .back { box-shadow:1px 1px #fff,2px 2px #433b32,3px 3px #eee,4px 4px 3px #0006; }
+.ciapano .ciOwn { --cw:var(--ownWidth); width:100%; top:auto; bottom:43px; gap:10px; }
+.ciapano .ciOwn .ciPile { left:25%; top:calc(10px - var(--heap)*var(--ratio)*.5); }
+.ciapano #hand {
+  flex-wrap:wrap;
+  align-content:flex-end;
+  gap:10px 4px;
+  height:var(--ownHeight);
+  width:100%;
+}
+.ciapano .ciLine { position:absolute; bottom:7px; left:50%; translate:-50% 0; white-space:nowrap; }
+.ciapano .ciTrick { position:absolute; top:var(--mid); width:100%; left:0; }
+.ciapano :is(.ciSlot,.ciAside,.ciDraw,.ciStock) {
+  position:absolute;
+  left:50%;
+  top:0;
+  translate:-50% -50%;
+  width:var(--cw);
+  height:calc(var(--cw)*var(--ratio));
+}
+.ciapano .ciSlot.bottom { top:calc(var(--cw)*var(--ratio)*.55); }
+.ciapano :is(.top,.nw,.ne) { top:calc(var(--cw)*var(--ratio)*-.55); }
+.ciapano .nw { left:calc(50% - .55*var(--cw)); }
+.ciapano .ne { left:calc(50% + .55*var(--cw)); }
+.ciapano .west { left:calc(50% - var(--apart,1.13)*var(--cw)); }
+.ciapano .east { left:calc(50% + var(--apart,1.13)*var(--cw)); }
+.ciapano[data-count="5"] { --apart:1.67; }
+.ciapano .ciAside { --cw:calc(.75*var(--laid)); top:calc(-.66*var(--laid)*var(--ratio)); }
+.ciapano .ciStock { left:19%; }
+.ciapano .ciDraw { left:81%; }
+.ciapano :is(.ciStock,.ciDraw) > span:last-child {
+  position:absolute;
+  width:max-content;
+  max-width:30vw;
+  top:calc(100% + 10px);
+  left:50%;
+  translate:-50% 0;
+}
+.ciapano .ciGoal { display:block; height:100%; border:3px dashed #ffd257; border-radius:var(--radius); }
+#board.ciapano .card.suggest { translate:0 -5px; }
+#board.ciapano .card:is(.suggest,.taker) .face { box-shadow:0 0 0 3px #ffd257; }
+#board.ciapano .card.drawn:not(.suggest) .face { box-shadow:0 0 0 3px var(--color-paper); }
+body .felt > #last-move:has(+ #board.ciapano) {
+  position:absolute;
+  z-index:5;
+  margin:0;
+  inset:auto 12px 5px auto;
+}
+.ciapano .ciEnd {
+  height:100%;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-evenly;
+  gap:6px;
+}
+.ciapano .ciEnd strong { font:700 clamp(17px,2vw,24px)/1.1 var(--font-display); }
+.ciapano .ciRow { display:flex; align-items:center; justify-content:center; gap:10px; }
+.ciapano .ciRow > div:first-child { width:min(28%,163px); overflow-wrap:anywhere; text-align:left; }
+.ciapano .ciCards { --cw:var(--show); display:flex; flex-wrap:wrap; gap:2px; width:var(--lineWidth); }
+.ciapano .ciSetAside { translate:3px 0; }
+.ciapano .ciActions { display:flex; gap:8px; justify-content:center; }
+.ciapano .ciActions button { min-height:40px; padding:6px 9px; font-size:16px; }
+#ciScore { text-align:center; width:min(94%,510px); overflow-wrap:anywhere; padding:16px; }
+#ciScore table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+#ciScore :is(th,td) { text-align:right; padding:5px 3px; }
+#ciScore tbody th { text-align:left; }
+#ciScore p { margin:10px auto; }
+#ciScore .done { display:block; margin:12px auto; }
+#ciScore .reviewCards { margin-block:14px; }
+.ciapano.stacked #hand { max-width:calc((var(--ownWidth) + 4px)*var(--across,5)); }
+.ciapano.stacked[data-count="3"] { --across:7; }
+.ciapano.stacked[data-count="5"] { --across:4; }
+.ciapano.stacked .ciSeat:is(.left,.right) { width:21%; }
+.ciapano.stacked .ciSeat:not(.left,.right) .ciPile { left:-6%; }
+.ciapano.stacked .ciSeat.upperRight .ciPile { left:auto; right:-6%; }
+
+.ciapano.low .ciOwn { bottom:4px; }
+.ciapano.low .ciLine {
+  left:2%;
+  translate:0;
+  bottom:calc(var(--ownHeight) + 15px);
+  font-size:13px;
+}
+.ciapano.low[data-phase="discard"] .ciLine { left:50%; translate:-50% 0; top:10px; bottom:auto; }
+body .felt > #last-move:has(+ #board.ciapano.low) { width:40px; min-height:36px; font-size:0; padding:0; }
+body .felt > #last-move:has(+ #board.ciapano.low) svg { margin:0; }
+.ciapano.low .ciSeat:is(.left,.right) { width:17%; }
+.ciapano.low .ciSeat.upperLeft .ciPile { left:16%; }
+.ciapano.low .ciSeat.upperRight .ciPile { right:16%; }
+.ciapano.low .ciSeat:not(.left,.right) { flex-direction:row; }
+.ciapano.low .ciSeat.upperLeft { left:30%; }
+.ciapano.low .ciSeat.upperRight { left:70%; }
+.ciapano.low .ciOwn .ciPile { left:35%; }
+
+.ciapano.low .ciEnd { gap:3px; font-size:13px; line-height:1.04; }
+.ciapano.low .ciRow br:first-child { display:none; }
+.ciapano.low .ciRow > div:first-child { text-align:right; }
+.ciapano.low .ciActions button { min-height:36px; }
+ 
+@media screen and (scripting:enabled) and (max-width:760px) and (orientation:portrait) {
+  main.told .felt:has(> #board.ciapano:empty) { --opening-height:0; }
+  #board.duel.ciapano:empty:not(.sized) { height:clamp(378px,100svh - 222px,860px); }
+}
+@media screen and (scripting:enabled) and (max-width:760px) and (orientation:portrait) and (max-height:700px) {
+  #board.duel.ciapano:empty:not(.sized) { height:clamp(378px,100svh - 205px,860px); }
+}

@@ -1,0 +1,60 @@
+ 
+ 
+#board:is(.schwimmen,.thirtyone,.eenendertigen) { min-height: 0; overflow: visible; }
+:is(.schwimmen,.thirtyone,.eenendertigen) .card { touch-action: manipulation; cursor: default; }
+:is(.schwimmen,.thirtyone,.eenendertigen) .card.mine { cursor: pointer; }
+:is(.schwimmen,.thirtyone,.eenendertigen).ready .card { transition: transform .5s cubic-bezier(.3,.1,.2,1); }
+:is(.schwimmen,.thirtyone,.eenendertigen).ready .card i { transition: transform .4s cubic-bezier(.3,.1,.2,1), box-shadow .2s; }
+ 
+#board:is(.schwimmen,.thirtyone,.eenendertigen) .card[aria-pressed="true"]:not(:focus-visible) { outline: 0; box-shadow: none; }
+
+:is(.schwimmen,.thirtyone,.eenendertigen) .tag:not([hidden]) { display: flex; flex-direction: column; align-items: center; width: max-content; line-height: 1.2; }
+:is(.schwimmen,.thirtyone,.eenendertigen) .tag.one:not([hidden]) { flex-direction: row; align-items: baseline; gap: 9px; }
+:is(.schwimmen,.thirtyone,.eenendertigen) .tag > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+:is(.schwimmen,.thirtyone,.eenendertigen) .tag small { font-size: 14px; font-weight: 400; }
+:is(.schwimmen,.thirtyone,.eenendertigen) .tag.lost { color: #ffdf91; }
+:is(.schwimmen,.thirtyone,.eenendertigen) .tag.gone { opacity: .75; }
+.triWord { position: absolute; z-index: 620; transform: translate(-50%, -50%); width: max-content; color: var(--color-paper); font: 700 16px/1.15 var(--font-body); white-space: nowrap; pointer-events: none; }
+.triWord.lost { color: #ffdf91; }
+.triAsk { position: absolute; z-index: 620; left: 6px; right: 6px; margin: 0; color: var(--color-paper); font: 700 20px/1.2 var(--font-display); text-align: center; text-wrap: balance; pointer-events: none; }
+.triKeys { position: absolute; z-index: 700; left: 0; right: 0; display: flex; justify-content: center; gap: 10px; pointer-events: none; }
+.triKeys button { min-height: 44px; padding: 0 16px; font-size: 16px; pointer-events: auto; }
+.triKeys .hint { outline: 3px solid var(--color-brass); outline-offset: 2px; }
+ 
+.triLog { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:is(.schwimmen,.thirtyone,.eenendertigen) ~ #scoreline { font-variant-numeric: tabular-nums; }
+#endb tr.lost :is(th,td) { color: #ffdf91; }
+#endb td small { font-size: 14px; }
+
+@media (max-width: 760px) {
+  .triAsk { font-size: 18px; }
+  .triWord { font-size: 15px; }
+  .triKeys { gap: 8px; }
+  .triKeys button { padding: 0 11px; }
+  :is(.schwimmen,.thirtyone,.eenendertigen) .tag small { font-size: 13px; }
+}
+ 
+ 
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 500px) and (pointer: coarse) {
+  .triAsk { font-size: 16px; }
+  .triKeys { flex-direction: column; align-items: center; gap: 6px; }
+  .triKeys button { min-height: 40px; }
+  .felt:has(> #board:is(.schwimmen,.thirtyone,.eenendertigen)) { position: relative; }
+  #board:is(.schwimmen,.thirtyone,.eenendertigen) + #handReview { position: absolute; top: var(--at,50%); left: 4px; right: 4px; translate: 0 -50%; display: grid; grid-template-columns: var(--beside,30%) 1fr var(--beside,30%); justify-items: center; gap: 6px 0; margin: 0; pointer-events: none; }
+  #board:is(.schwimmen,.thirtyone,.eenendertigen) + #handReview p { grid-area: 1 / 1 / span 2; align-self: center; padding: 0; }
+  #board:is(.schwimmen,.thirtyone,.eenendertigen) + #handReview button { grid-column: 3; min-height: 40px; pointer-events: auto; }
+}
+@media (prefers-reduced-motion: reduce) { :is(.schwimmen,.thirtyone,.eenendertigen).ready .card, :is(.schwimmen,.thirtyone,.eenendertigen).ready .card i { transition: none; } }
+
+#board.eenendertigen .triAsk .on { color: #ffd257; }
+#board.eenendertigen .tag { transition: none; }
+#board.eenendertigen .triAsk { font-size: 16px; }
+#board.eenendertigen .triWord { font-size: 14px; }
+#board.eenendertigen .card.deep { display: none; }
+@media screen and (scripting:enabled) and (max-width:760px) and (orientation:portrait) {
+  #board.duel.eenendertigen:empty:not(.sized) { height:auto; }
+  main.told .felt:has(> #board.eenendertigen:empty) { --opening-height:clamp(404px,100svh - 198px,674px); }
+  @media (min-height:800px) {
+    main.told .felt:has(> #board.eenendertigen:empty) { --opening-height:min(100svh - 215px,674px); }
+  }
+}

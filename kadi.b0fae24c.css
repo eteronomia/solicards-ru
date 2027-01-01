@@ -1,0 +1,41 @@
+ 
+.shed .card { transform-origin: 0 0; }
+.shed.ready .card { transition: transform .32s var(--ease-out); }
+.shed .seat { font-size: 16px; }
+.shed .seat b { font-weight: 700; }
+.shed .note { color: #ffdf91; font-weight: 700; }
+.shed .count { font-size: 14px; }
+.shed .trump.inForce { font-size: 28px; font-weight: 700; }
+.shed .trump.inForce.asks { font-size: 20px; }
+.shed .calledSuit b.red { color: #ff9c8f; }
+ 
+.shed .way { position: absolute; z-index: 55; width: 26px; height: 20px; margin: -10px 0 0 -13px; background: var(--color-chalk); clip-path: polygon(0 34%, 54% 34%, 54% 0, 100% 50%, 54% 100%, 54% 66%, 0 66%); opacity: .42; pointer-events: none; transition: rotate .45s var(--ease-out), opacity .2s, scale .2s; }
+.shed .way[data-at=up] { rotate: -90deg; } .shed .way[data-at=up].back { rotate: 90deg; }
+.shed .way[data-at=down] { rotate: 90deg; } .shed .way[data-at=down].back { rotate: 270deg; }
+.shed .way.back { rotate: 180deg; }
+.shed .way.on { background: #ffd257; opacity: 1; scale: 1.25; }
+.shed.turned .way { background: #ffd257; opacity: 1; scale: 1.4; }
+.shed.flat :is(.seat, .note) { transform: translate(0, -50%); }
+.shed ~ .score { row-gap: 0; line-height: 20px; }
+.shed + #handReview.onTable ~ .score { padding-top: 4px; }
+.shed .act { max-width: var(--action-width, 150px); min-width: 0; padding-inline: 8px; }
+.shed .seat, .shed .note { line-height: 1; }
+.shed .note { font-size: 13px; }
+.shed .hint.up.mine .face { transform: translateY(-7px); }
+.shed .hint .face, .shed .hint:not(.up) .back, .shed .slot.hint, .shed .act.hint { box-shadow: 0 0 0 3px #ffd257; }
+.shed ~ .score .on { color: #ffd257; }
+.shed .trump[hidden], .shed .way[hidden], .shed .slot[hidden] { display: none; }
+.shed .pick { transform: translate(-50%, 0); }
+.shed ~ .score .standing { white-space: nowrap; }
+@media (max-width: 600px) {
+  .shed ~ .score { column-gap: 9px; font-size: 14px; }
+  .shed .tag.note { font-size: 12px; }
+}
+.kadi .announce { background: #ffd257; color: var(--color-ink); border-color: var(--color-ink); }
+.kadi .announce:hover { background: #ffdf91; }
+.kadi .announce[aria-pressed=true] { background: var(--color-paper); }
+.kadi .announce[aria-pressed=true]::before { content: '✓ '; }
+.kadi .announce.hint { outline: 3px solid #ffd257; outline-offset: 3px; }
+@media (max-width: 600px) {
+  .kadi .act { font-size: 15px; min-height: 38px; padding: 3px 6px; }
+}

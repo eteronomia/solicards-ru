@@ -1,0 +1,74 @@
+.ulti .card { transform-origin: top left; }
+.ulti .card.up:not(.mine) { cursor: auto; }
+.ulti .tag { font-size: clamp(14px,1.4vw,16px); transition: none; }
+.ulti .ul-call, .ulti .pick {
+  position: absolute;
+  left: 50%;
+  color: var(--color-paper);
+  font: 700 clamp(16px,1.45vw,19px)/1.15 var(--font-body);
+  width: min(96%,540px);
+  text-align: center;
+  text-wrap: balance;
+}
+.ulti .ul-call { translate: -50%; }
+#board.ulti .pick {
+  translate: -50% -50%;
+  transform: none;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  gap: 7px;
+  align-items: center;
+}
+#board.ulti .pick[hidden] { display: none; }
+#board.ulti .pick p { margin: 0 0 4px; font-size: clamp(18px,2vw,24px); }
+.ulti .pick button, .ulti .pick select {
+  font: 700 clamp(15px,1.45vw,17px)/1.12 var(--font-body);
+  padding: 6px 12px;
+  min-height: 41px;
+  border-radius: var(--radius);
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+}
+#board.ulti .pick button:disabled { opacity: .68; cursor: default; }
+#board.ulti .pick button.ul-submit:enabled { color: var(--color-paper); background: var(--color-accent); }
+.ulti .pick button.chosen, .ulti .pick button.hint { outline: 3px solid var(--color-brass); }
+#board.ulti .card.sel .face, #board.ulti .card.hint .face, .ulti .closing .face {
+  box-shadow: 0 0 0 3px var(--color-brass);
+  animation: none;
+}
+#board.ulti .card.sel .face, #board.ulti .card.hint .face { transform: translateY(-6px); }
+.ulti .ul-goal.suggest { position: absolute; border: 3px solid var(--color-brass); border-radius: var(--radius); }
+#board.ulti .pick .ul-bid { width: min(100%,360px); justify-content: space-between; gap: 6px; text-align: left; }
+.ulti .ul-pages { display: flex; justify-content: center; gap: 8px; width: 100%; }
+#board.ulti .ul-pages button { font: 700 24px/1 var(--font-body); width: 46px; }
+.ulti .ul-pages select { height: 41px; padding-inline-end: 30px; }
+.ulti ~ .score { gap: 4px 14px; }
+.ul-end#end #endb > p { font: 600 clamp(17px,2vw,22px)/1.2 var(--font-body); }
+.ul-end#end table { margin-block: 16px; }
+.ul-end#end th { overflow-wrap: anywhere; }
+@media (max-width:760px), (max-height:500px) {
+  #board.ulti .pick { gap: 6px; }
+  #board.ulti .pick :is(button,select) { padding: 4px 9px; min-height: 38px; font-size: 15px; }
+  #board.ulti .ul-pages select { height: 38px; padding-inline-end: 28px; }
+  #board.ulti:is([data-phase=double],[data-phase=reply]) .pick button { padding-inline: 5px; font-size: 14px; }
+  .ulti ~ .score { gap: 3px 8px; font-size: 14px; }
+  .ul-end#end th, .ul-end#end td { padding: 7px 4px; min-width: 46px; font-size: 15px; }
+}
+
+#board.ulti .ul-duo .ul-bid { width: calc(50% - 4px); font-size: 14px; padding-inline: 7px; }
+@media (max-width:680px), (max-height:500px) {
+  .ulti .ul-call { font-size: 14px; }
+}
+
+ 
+#board.ulti .ul-double {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0,1fr) var(--trick-gap) minmax(0,1fr);
+  column-gap: 0;
+}
+#board.ulti .ul-double button { max-width: 100%; }
+#board.ulti .ul-double button:nth-child(odd) { grid-column: 1; justify-self: end; }
+#board.ulti .ul-double button:nth-child(even) { grid-column: 3; justify-self: start; }
