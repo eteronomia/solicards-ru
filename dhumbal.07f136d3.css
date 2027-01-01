@@ -1,0 +1,32 @@
+#board.dhumbal, #board.duel.dhumbal:empty:not(.sized) { height:clamp(360px,100svh - 212px,650px); min-height:0; overflow:visible; }
+.felt:has(> #board.dhumbal) { --opening-height:0; }
+.dhumbal .card { touch-action:manipulation; cursor:default; }
+.dhumbal .card.deep { display:none; }
+.dhumbal .card.mine { cursor:pointer; }
+.dhumbal .tag { overflow:hidden; text-overflow:ellipsis; font-size:clamp(15px,2vw,18px); line-height:1.45; }
+.dhumbal .dhMove { position:absolute; margin:0; width:max-content; translate:-50% -50%; text-align:center; font:700 18px/1.35 var(--font-body); color:var(--color-paper); }
+.dhumbal button { position:absolute; z-index:650; translate:-50% -50%; min-height:44px; min-width:90px; padding:0 12px; font-size:17px; }
+#board.dhumbal button:disabled { background:var(--color-paper); color:var(--color-ink); opacity:.74; cursor:default; }
+#board.dhumbal .dhShow:enabled { color:var(--color-ink); background:var(--color-brass); }
+.dhumbal button.hint { outline:3px solid var(--color-brass); outline-offset:3px; }
+#board.dhumbal .card[aria-pressed="true"]:not(:focus-visible) { outline:0; box-shadow:none; }
+@media (prefers-reduced-motion:no-preference) {
+  .dhumbal.ready .card { transition:transform .4s var(--ease-out); }
+  .dhumbal.ready .card i { transition:transform .32s var(--ease-out),box-shadow .2s; }
+}
+@media (min-width:761px) and (min-height:501px) {
+  #board.dhumbal, #board.duel.dhumbal:empty:not(.sized) { height:clamp(370px,100svh - 256px,650px); }
+}
+@media (max-width:760px) {
+  .dhumbal button { min-width:78px; padding:0 8px; font-size:16px; }
+  .dhumbal .dhMove { font-size:16px; }
+}
+@media (orientation:landscape) and (max-height:500px) and (min-width:500px) and (pointer:coarse) {
+  #board.dhumbal, #board.duel.dhumbal:empty:not(.sized) { height:max(260px,100svh - 56px); }
+  .dhumbal button { min-height:40px; }
+  .felt:has(> #board.dhumbal) { position:relative; }
+  #board.dhumbal + #handReview { position:absolute; top:var(--hand); left:8px; right:8px; translate:0 -50%; display:grid; grid-template-columns:var(--side) 1fr var(--side); gap:5px 0; justify-items:center; margin:0; pointer-events:none; }
+  #board.dhumbal + #handReview p { grid-area:1 / 1 / span 2; align-self:center; font-size:15px; padding:0; }
+  #board.dhumbal + #handReview button { grid-column:3; min-height:40px; pointer-events:auto; }
+  .dhumbal .dhMove { font-size:15px; }
+}

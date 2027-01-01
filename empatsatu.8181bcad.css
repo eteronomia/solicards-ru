@@ -1,0 +1,32 @@
+#board.empatsatu { min-height:0; overflow:visible; }
+.empatsatu .card { touch-action:manipulation; cursor:default; }
+.empatsatu .card.mine { cursor:pointer; }
+.empatsatu.ready .card { transition:transform .43s cubic-bezier(.3,.1,.2,1); }
+.empatsatu.ready .card i { transition:transform .4s, box-shadow .2s; }
+.empatsatu .card.hint i { animation:none; box-shadow:0 0 0 3px var(--color-brass); }
+.empatsatu .tag { overflow:hidden; text-overflow:ellipsis; }
+.empatsatu .points, .empatsatu .instruction, .empatsatu .choices {
+  position:absolute; z-index:620; translate:-50% -50%; margin:0; color:var(--color-paper);
+  font:700 16px/1.2 var(--font-body); white-space:nowrap; text-align:center;
+}
+.empatsatu .instruction { font:700 19px/1.2 var(--font-display); }
+.empatsatu .choices { display:flex; gap:12px; }
+.empatsatu .choices button { min-height:42px; padding:0 16px; }
+.empatsatu .choices .hint { outline:3px solid var(--color-brass); outline-offset:2px; }
+.empatsatu .spoken { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); }
+@media (orientation:landscape) and (max-height:500px) and (min-width:500px) {
+  .empatsatu .choices { flex-direction:column; gap:6px; }
+  .empatsatu .instruction { width:22%; white-space:normal; font-size:16px; }
+}
+.empatsatu .dropGoal { position:absolute; width:var(--cw); height:var(--ch); border:3px solid var(--color-brass); border-radius:6px; }
+.felt:has(> #board.empatsatu) { position:relative; }
+body .felt:has(> #board.empatsatu) > #last-move {
+  position:absolute; inset:var(--replay-y,50%) 10px auto auto; translate:0 -50%; margin:0;
+}
+@media (max-width:760px) {
+  body:not(.embed) .felt:has(> #board.empatsatu.duel) > #last-move { inset:var(--replay-y,50%) 10px auto auto; }
+}
+@media (orientation:landscape) and (max-height:500px) and (min-width:500px) and (pointer:coarse) {
+  #board.empatsatu + #handReview { position:absolute; inset:auto 5px 5px auto; width:24%; margin:0; flex-direction:column; }
+  #board.empatsatu + #handReview p { padding:0; }
+}

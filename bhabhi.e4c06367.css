@@ -1,0 +1,41 @@
+#board.bhabhi {
+  color:var(--color-chalk);
+  font:600 clamp(14px,1.52vw,20px)/1.35 var(--font-body);
+  font-variant-numeric:tabular-nums;
+  text-align:center;
+}
+.bhabhi + #scoreline { display:none; }
+.bh-seat,.bh-trick,.bh-own,.bh-target,.bhabhi #hand { position:absolute; }
+.bh-seat { display:grid; gap:8px; justify-items:center; }
+#board.bhabhi .tag {
+  position:static; transform:none; color:inherit; font:inherit; white-space:normal;
+  max-width:100%; overflow-wrap:anywhere; transition:none;
+}
+.bhabhi.finished .bh-seat .bh-fan:empty { display:none; }
+.bhabhi .bh-seat bdi { display:inline-block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; }
+.bhabhi .bh-own bdi { display:inline-block; max-width:7em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; }
+.bh-seat.on,.bh-own.on { color:#ffd257; }
+.bh-fan { position:relative; width:100%; display:flex; justify-content:center; }
+.bh-fan .back { display:block; width:var(--bk); flex:none; border-radius:3px; }
+.bh-fan .back + .back { margin-left:calc(var(--gap) - var(--bk)); }
+.bh-seat:not(.shade) .back { box-shadow:0 0 0 1px var(--color-shade),0 2px 4px var(--color-shade); }
+.bh-own { left:48px; right:48px; height:54px; display:flex; gap:8px; align-items:center; justify-content:center; }
+.bh-own button { min-height:40px; padding:4px 10px; font:inherit; }
+.bh-trick { left:50%; }
+.bhabhi #hand { inset:auto 8px 8px; }
+.bhabhi .card.up:not(.mine) { cursor:default; }
+.bhabhi .card.no { filter:brightness(.65); }
+.bhabhi .card.drawn { translate:0 -6px; }
+.bhabhi .card.suggest { translate:0 -9px; }
+.bh-target { width:var(--cw); height:var(--ch); border-radius:var(--radius); pointer-events:none; }
+.bhabhi .suggest,.bhabhi .mine:focus-visible { outline:3px solid var(--color-focus); outline-offset:1px; }
+.bhabhi .bh-own button.suggest { outline-offset:2px; }
+.bhabhi .underway .card { height:auto; aspect-ratio:1 / var(--ratio); }
+body:not(.embed) .felt:has(> #board.table4.bhabhi) > #last-move { position:absolute; inset:var(--beside,0) 7px auto auto; z-index:5; }
+
+@media (max-width:760px) and (orientation:portrait) {
+  main.told .felt:has(> #board.bhabhi:empty) { --opening-height:0; }
+  #board.duel.bhabhi:empty:not(.sized) { height:clamp(390px,100svh - 235px,830px); }
+  .bh-own button { padding-inline:6px; }
+  .bh-own { gap:6px; }
+}
