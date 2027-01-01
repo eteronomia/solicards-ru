@@ -1,0 +1,15 @@
+.feixingqi .route .preview .landing { stroke:#ffce24; stroke-width:.2; }
+.feixingqi .pawn.hint { translate:-50% -64%; }
+.feixingqi .turn > div { min-height:2.6em; display:flex; flex-direction:column; justify-content:center; }
+.feixingqi .seats span { white-space:normal; }
+.feixingqi .men .pawn { z-index:1; }
+.feixingqi .men .pawn.play { z-index:3; }
+.feixingqi .men .pawn:is(.recent,.move-paper)::after { display:none; }
+.feixingqi .men .pawn.recent:not(.play) { outline:2px solid var(--move-paper); }
+.feixingqi .cross:not(.tracing) .route { z-index:0; }
+.feixingqi .cross .route .landing { stroke-width:.12; }
+.feixingqi .cross .route .preview .landing { stroke-width:.22; }
+.feixingqi .seats .active { font-weight:700; }
+@media (orientation:portrait) and (max-width:480px) {
+  #board.feixingqi .race { width:100%; }
+}

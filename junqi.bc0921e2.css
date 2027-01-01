@@ -1,0 +1,163 @@
+.felt > #last-move[hidden]:has(+ #board.junqi) { display:none; }
+#board.junqi {
+  --jq-height:clamp(355px,calc(100vh - 253px),760px);
+  --jq-height:clamp(355px,calc(100svh - 253px),760px);
+  --jq-rack:clamp(35px,8vw,64px);
+  --jq-gap:clamp(5px,1.8vw,18px);
+  color:var(--color-chalk);
+  text-align:center;
+}
+.junqi .jqSeats,.junqi .jqFoot {
+  display:flex;
+  align-items:center;
+  justify-content:space-around;
+  margin:auto;
+  max-width:620px;
+  min-height:24px;
+  font:600 clamp(14px,1.7vw,18px)/1.2 var(--font-body);
+}
+.junqi .jqSeats { margin-bottom:9px; }
+.junqi .jqSeats b { flex:1; white-space:nowrap; }
+.junqi .jqSeats small { margin-left:.65em; font-weight:500; font-size:.84em; }
+.junqi .jqSeats .on { color:#ffd257; }
+.junqi .jqFoot { margin-top:10px; min-height:38px; padding-inline:5px; }
+.junqi .jqLayout {
+  display:grid;
+  grid-template-columns:var(--jq-rack) minmax(0,calc(var(--jq-height)*.79)) var(--jq-rack);
+  justify-content:center;
+  gap:var(--jq-gap);
+  height:var(--jq-height);
+}
+.junqi .jqField {
+  position:relative;
+  display:grid;
+  grid-template:repeat(12,minmax(0,1fr))/repeat(5,minmax(0,1fr));
+  border:3px double #846133;
+  background:#efd49c;
+  box-shadow:0 2px 6px #001c16a6, inset 0 0 12px #a2611b3d;
+  border-radius:4px;
+  container-type:size;
+}
+.junqi .jqField [role=row] { display:contents; }
+.junqi .jqField svg { position:absolute; width:100%; height:100%; inset:0; }
+.junqi .jqField path { fill:none; vector-effect:non-scaling-stroke; }
+.junqi .jqRoad { stroke:#766243; stroke-width:1.55; }
+.junqi .jqRail { stroke:#2f332a; stroke-width:5.5; }
+.junqi .jqStripe { stroke:#fff4d8; stroke-width:3; stroke-dasharray:4 3; }
+.junqi .jqField button,.junqi .jqField button:hover,.junqi .jqField button:active {
+  position:relative;
+  display:grid;
+  place-items:center;
+  min-width:0;
+  min-height:0;
+  width:100%;
+  height:100%;
+  padding:0;
+  margin:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  transform:none;
+  font:inherit;
+  touch-action:manipulation;
+}
+.junqi .jqField button[aria-disabled=true] { cursor:default; }
+.junqi .jqField button::before {
+  content:"";
+  position:absolute;
+  width:69%;
+  height:55%;
+  background:#f6dfa9;
+  border:1.5px solid #625234;
+  border-radius:3px;
+  box-sizing:border-box;
+}
+.junqi .jqField button.jqCamp::before {
+  width:auto;
+  height:75%;
+  aspect-ratio:1;
+  border:3px double #185a3d;
+  border-radius:50%;
+  background:#d0d597;
+}
+.junqi .jqField button.jqBase::before {
+  width:93%;
+  height:93%;
+  border:2px solid #99391f;
+  border-radius:48% 48% 3px 3px;
+  background:#edb579;
+}
+.junqi .jqPiece {
+  display:grid;
+  place-items:center;
+  position:relative;
+  width:81%;
+  height:72%;
+  min-width:34px;
+  border-radius:clamp(3px,.55vw,6px);
+  background:#fff8df;
+  box-shadow:inset 0 1px 1px #fff,inset 0 -1px 2px #c6b38d,0 2px #aa9166,0 3px 3px #463118ab;
+  color:#182020;
+  font:800 16px/1 var(--font-body);
+  font-size:min(6.4cqw,4.75cqh);
+  white-space:nowrap;
+}
+.junqi .jqRed { color:#b01912; }
+.junqi .jqBack { background:#eee2c6; }
+.junqi .jqBack::after {
+  content:"";
+  position:absolute;
+  inset:13% 9%;
+  border-radius:2px;
+  border:1px solid #caba97;
+  box-shadow:0 1px #fff8df,inset 0 1px #fff8df;
+}
+.junqi .jqPiece.jqTravel { position:absolute; z-index:6; pointer-events:none; }
+:lang(en) .junqi .jqPiece { font-size:12px; font-size:min(4.65cqw,4.2cqh); }
+.junqi .jqField button:focus-visible { outline:3px solid #165db0; outline-offset:-2px; z-index:3; }
+.junqi .jqField .jqLast .jqPiece { background:#ffdf88; }
+.junqi .jqField .jqLast:empty::before { background:#ffdf88; }
+.junqi .jqField :is(.jqPick,.suggest,.jqTarget) .jqPiece,
+.junqi .jqField :is(.jqTarget,.suggest):empty::before {
+  outline:2px solid #ffca24;
+  box-shadow:0 0 0 3px #704007,0 3px 4px #5c3808;
+  z-index:2;
+}
+.junqi .jqField :is(.jqPick,.suggest) .jqPiece { translate:0 -2px; }
+.junqi .jqField :is(.jqTarget,.suggest):empty::before { background:#ffcf38; }
+@media (hover:hover) {
+  .junqi .jqField button[aria-disabled=false]:hover .jqPiece { filter:brightness(1.09); }
+}
+.junqi .jqTray { display:grid; grid-template-rows:repeat(12,1fr); align-items:center; }
+.junqi .jqTray > div { position:relative; height:68%; }
+#board.junqi .jqTray .jqPiece { width:100%; height:100%; font-size:clamp(14px,2vw,20px); }
+:lang(en) #board.junqi .jqTray .jqPiece { font-size:clamp(10px,1.65vw,16px); }
+.junqi .jqStack { height:100%; }
+.junqi .jqStack[data-n="2"] { box-shadow:0 4px #d5c7ac,0 5px #9f865f; border-radius:4px; }
+.junqi .jqStack[data-n="3"] { box-shadow:0 4px #d5c7ac,0 5px #9f865f,0 7px #d5c7ac,0 8px #9f865f; border-radius:4px; }
+.junqi .jqSet:not([hidden]) { display:flex; gap:6px; justify-content:center; }
+.junqi .jqSet :is(select,button) { height:38px; padding:0 12px; border-radius:var(--radius); font-size:15px; }
+.junqi .jqSet button { background:var(--color-red,#ac241d); color:white; }
+@media (max-width:740px) {
+  #board.junqi { --jq-height:clamp(326px,calc(100svh - 290px),650px); }
+  .junqi .jqSeats { margin-bottom:8px; }
+  .junqi .jqFoot { margin-top:8px; }
+  .junqi .jqSet :is(select,button) { height:36px; padding:0 6px; font-size:14px; }
+  .junqi.jqPreparing .jqStatus { font-size:13px; }
+  :lang(en) .junqi .jqSeats b { font-size:13px; }
+  :lang(en) .junqi .jqSeats small { font-size:11px; margin-left:5px; }
+}
+@media (orientation:landscape) and (max-height:520px) {
+  #board.junqi { --jq-height:clamp(146px,calc(100svh - 239px),300px); --jq-gap:6px; }
+  .junqi .jqLayout { grid-template-columns:var(--jq-rack) minmax(0,max(510px,calc(var(--jq-height)*4.2))) var(--jq-rack); }
+  .junqi .jqField { grid-template:repeat(5,minmax(0,1fr))/repeat(12,minmax(0,1fr)); }
+  .junqi .jqSeats { min-height:18px; margin-bottom:7px; }
+  .junqi .jqFoot { min-height:36px; margin-top:7px; }
+  .junqi .jqPiece { font-size:min(2.85cqw,11cqh); }
+  :lang(en) .junqi .jqPiece { font-size:min(1.95cqw,10cqh); }
+  .junqi .jqTray { grid-template-rows:repeat(6,1fr); grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px 4px; }
+  .junqi .jqStack { height:85%; }
+  #board.junqi .jqTray .jqPiece { min-width:0; font-size:11px; }
+  :lang(en) #board.junqi .jqTray .jqPiece { font-size:8px; }
+}

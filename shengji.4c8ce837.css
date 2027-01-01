@@ -1,0 +1,26 @@
+#board.shengji { min-height:0; color:var(--color-chalk); font:600 16px/1.2 var(--font-body); }
+.shengji .card { transform-origin:top left; cursor:default; }
+.shengji :is(.sjLine,.sjScore,.sjMessage,.sjSummary,.sjActions) {
+  position:absolute; translate:-50% -50%; width:max-content; white-space:nowrap; text-align:center;
+}
+.shengji .sjActions { display:flex; align-items:center; min-height:42px; gap:9px; z-index:620; }
+.shengji .sjActions button { background:var(--color-paper); color:#292319; border:0; border-radius:var(--radius); min-width:64px; min-height:42px; padding:6px 13px; font:inherit; }
+.shengji .sjActions .sjPlay { background:#ab2824; color:white; }
+.shengji .sjActions button:disabled { opacity:.64; }
+.shengji .sjActions .suggest { outline:3px solid var(--color-brass); outline-offset:2px; }
+.shengji .sjSummary,.shengji .sjMessage { color:var(--color-paper); z-index:605; }
+.shengji .card.mine:is(.suggest,.sel) { translate:0 -7px; }
+.shengji .card.sjWon .face,.shengji .card.suggest .face { box-shadow:0 0 0 3px var(--color-brass); }
+.shengji .card.sjNew .face { background-color:#ffed9f; background-blend-mode:multiply; }
+#board.shengji .card.mine:hover .face { transform:none; }
+@media (max-width:620px),(max-height:500px) {
+  #board.shengji { font-size:14px; }
+  .shengji .sjActions button { min-width:52px; min-height:40px; padding:5px 10px; }
+  .shengji .sjScore,.shengji .sjLine,.shengji .sjSummary { font-size:13px; }
+}
+.shengji .sjReview { position:absolute; translate:-50% -50%; border:0; border-radius:var(--radius); background:var(--color-paper); padding:7px; color:#292319; font:inherit; max-width:30%; }
+.sjResult { width:min(94vw,640px); max-height:90svh; overflow:auto; }
+.sjResult .done { margin-bottom:12px; }
+.sjResult .took .mini { outline:2px solid var(--color-brass); outline-offset:2px; }
+.shengji .card.mine.no { cursor:default; }
+.shengji .card.mine.no .face { filter:brightness(.8); }
