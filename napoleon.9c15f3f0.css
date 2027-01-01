@@ -1,0 +1,208 @@
+#board.napoleon {
+  width:min(100%,1080px);
+  height:var(--room,460px);
+  margin:auto;
+  color:var(--color-paper);
+  font:600 clamp(14px,1.55vw,19px)/1.16 var(--font-body);
+  text-align:center;
+  container-type:inline-size;
+  --cw:var(--laid);
+}
+:is(.napoleon,#npResult) .card {
+  display:block;
+  position:relative;
+  flex:none;
+  height:calc(var(--cw)*var(--ratio));
+  pointer-events:none;
+}
+.napoleon :is(.npSeat,.npOwn,.npStatus,.npActions,.npTrick) {
+  position:absolute;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
+  gap:8px;
+  left:50%;
+  translate:-50% 0;
+}
+.napoleon .npSeat {
+  width:36%;
+  gap:10px;
+  top:9px;
+  --cw:min(8.4cqw,calc(var(--room)*.10/var(--ratio)));
+}
+.napoleon .npP1 { left:13%; }
+.napoleon .npP2 { left:28%; }
+.napoleon .npP3 { left:72%; }
+.napoleon .npP4 { left:87%; }
+.napoleon.fourSeats .npSeat.npP2 { left:50%; }
+.napoleon.fourSeats .npP2 .npName { display:flex; justify-content:center; gap:8px; align-items:baseline; }
+.napoleon.fourSeats .npP2 .npName small:empty { display:none; }
+.napoleon .npSeat:is(.npP4,.npP1) {
+  width:22%;
+  top:var(--centre);
+  translate:-50% -50%;
+  --cw:min(6cqw,calc(var(--room)*.1/var(--ratio)));
+}
+.napoleon [data-hand] { display:flex; justify-content:center; min-height:calc(var(--cw)*var(--ratio)); }
+.napoleon .npFan .card + .card { margin-left:calc(-.79*var(--cw)); }
+.napoleon .shade { filter:brightness(.63); --dim:transparent; }
+.napoleon .npName { display:block; width:100%; }
+.napoleon .npName > span,.napoleon .npStatus > * { display:block; white-space:nowrap; max-width:100%; }
+#board.napoleon .npName.on { color:#ffd257; }
+.napoleon .npName small { display:block; font-size:.8em; margin-top:3px; min-height:1.16em; }
+.napoleon .npPile {
+  --cw:min(5.2cqw,calc(var(--room)*.067/var(--ratio)));
+  position:absolute;
+  left:50%;
+  top:calc(100% + 10px);
+  translate:-50% 0;
+  width:var(--cw);
+}
+.napoleon .npPile .card { rotate:90deg; }
+.napoleon .npPile .back { box-shadow:1px 1px #fff,2px 2px #433b32,3px 3px #eee,4px 4px 3px #0006; }
+.napoleon .npP2 .npPile { left:0; top:10px; }
+.napoleon .npP3 .npPile { left:100%; top:10px; }
+.napoleon .npTrick {
+  top:var(--centre);
+  --cw:var(--laid);
+  --dy:calc(var(--cw)*var(--ratio)*.57);
+}
+.napoleon .npSlot {
+  position:absolute;
+  left:0;
+  top:0;
+  width:var(--cw);
+  height:calc(var(--cw)*var(--ratio));
+  translate:-50% -50%;
+}
+.napoleon [data-info] { cursor:pointer; }
+.napoleon .npSlot.npP0 { top:var(--dy); }
+.napoleon .npSlot.npP1 { left:calc(-1.63*var(--cw)); }
+.napoleon .npSlot.npP2 { left:calc(-.54*var(--cw)); top:calc(-1*var(--dy)); }
+.napoleon.fourSeats .npSlot.npP2 { left:0; }
+.napoleon .npSlot.npP3 { left:calc(.54*var(--cw)); top:calc(-1*var(--dy)); }
+.napoleon .npSlot.npP4 { left:calc(1.63*var(--cw)); }
+.napoleon .npOwn { bottom:9px; gap:13px; width:100%; --cw:var(--ownWidth); }
+.napoleon .npOwn .npName { display:flex; width:70%; gap:8px; align-items:baseline; justify-content:center; }
+.napoleon .npOwn .npName small { margin:0; }
+.napoleon .npOwn .npPile { top:-6px; left:10%; }
+.napoleon .npOwn [data-hand] { height:var(--handHeight); align-content:center; flex-wrap:wrap; gap:5px 4px; width:var(--row); }
+#board.napoleon [data-card] {
+  display:block;
+  width:var(--cw);
+  padding:0;
+  min-width:0;
+  min-height:0;
+  height:auto;
+  background:none;
+  box-shadow:none;
+  border:none;
+  opacity:1;
+  touch-action:manipulation;
+}
+.napoleon [data-card] .no { filter:brightness(.69); }
+.napoleon :is(.suggest,.hint,.target,.picked),.napoleon [data-legal]:hover .card { outline:3px solid #ffd257; outline-offset:0; border-radius:var(--radius); }
+.napoleon .npOwn :is(.suggest,.picked) { translate:0 -5px; z-index:1; }
+.napoleon .target { outline-style:dashed; }
+.napoleon .npStatus {
+  width:60%;
+  bottom:var(--line);
+  gap:4px;
+  min-height:2.4em;
+}
+.napoleon .npActions {
+  top:var(--centre);
+  translate:-50% -50%;
+  flex-flow:row wrap;
+  gap:8px 5px;
+  width:min(48%,280px);
+}
+.napoleon .npKitty { --cw:min(6cqw,calc(var(--room)*.06/var(--ratio))); display:flex; gap:3px; width:100%; justify-content:center; }
+.napoleon .npActions :is(select,button) {
+  width:calc(50% - 3px);
+  min-width:0;
+  padding-inline:4px;
+  height:40px;
+  padding-block:0;
+  text-align:center;
+  font-size:clamp(15px,1.5vw,19px);
+}
+.napoleon .npActions label,.napoleon .npActions select,.napoleon .npActions button:only-of-type { width:100%; }
+.napoleon .npStatus button { font-size:.96em; padding:6px 9px; min-height:35px; }
+#npResult { text-align:center; width:min(94%,480px); max-height:94dvh; overflow-wrap:anywhere; padding:16px; }
+#npResult h2 { font-size:20px; white-space:normal; overflow-wrap:anywhere; text-align:center; }
+#npResult p { margin:12px auto; }
+#npResult .npShow { margin-top:14px; container-type:inline-size; }
+#npResult .npShow > div { --cw:calc((100cqw - 10px)/6); display:flex; flex-wrap:wrap; justify-content:center; gap:2px; margin-top:8px; }
+#npResult .joker .face { background:white var(--print) center/contain no-repeat; }
+#npResult table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+#npResult :is(th,td) { text-align:right; padding:5px 3px; }
+#npResult tbody th { text-align:left; }
+#npResult .done { display:block; margin:auto; }
+.napoleon.finished .npSeat .npFan { display:grid; grid-template-columns:repeat(5,1fr); gap:1px; --cw:min(4cqw,calc(var(--room)*.056/var(--ratio))); }
+.napoleon.finished.fourSeats .npSeat .npFan { grid-template-columns:repeat(6,1fr); }
+.napoleon.finished .npSeat .npFan .card { margin:0; }
+.napoleon.finished .npSeat:is(.npP1,.npP4) .npFan { --cw:min(3.35cqw,calc(var(--room)*.06/var(--ratio))); }
+@media (min-width:660px) {
+  .napoleon .npSeat:is(.npP3,.npP2) { width:26%; }
+  .napoleon .npOwn .npPile { left:24%; }
+  .napoleon .npSeat.npP2 { left:19%; }
+  .napoleon .npSeat.npP3 { left:81%; }
+  .napoleon .npSeat:is(.npP4,.npP1) { top:49%; }
+  .napoleon .npActions { width:min(32%,260px); }
+}
+@media screen and (scripting:enabled) and (max-width:760px) and (orientation:portrait) {
+   
+  .bar:has(+ .desk #board.napoleon:empty) .bar-actions button { height:46px; }
+  .bar:has(+ .desk #board.napoleon:empty) :is(#rules,#hint,#new) { flex-basis:max-content; white-space:nowrap; padding-inline:7px; }
+  .bar:has(+ .desk #board.napoleon:empty) #undo { flex:1 1 40px; min-width:38px; font-size:11px; }
+  .bar:has(+ .desk #board.napoleon:empty) #opt { flex-basis:88px; }
+  main.told .felt:has(> #board.napoleon:empty) { --opening-height:0; }
+  #board.duel.napoleon:empty:not(.sized) { height:clamp(410px,100svh - 236px,860px); }
+  @media (max-height:700px) {
+    #board.duel.napoleon:empty:not(.sized) { height:clamp(410px,100svh - 219px,860px); }
+  }
+}
+@media (max-height:510px) and (min-width:570px) {
+  #board.napoleon { font-size:14px; }
+  .napoleon .npStatus { width:74%; flex-direction:row; gap:9px; min-height:1em; }
+  .napoleon .npKitty { display:none; }
+  .napoleon.finished .npStatus { flex-direction:column; left:15%; width:26%; bottom:9px; }
+  .napoleon.finished .npOwn { left:63%; width:74%; }
+}
+:is(.napoleon,#npResult) .npTen .face b { scale:.84 1; transform-origin:left; }
+.napoleon .npOwn small:empty { display:none; }
+.napoleon .npActions .primary { color:white; background:var(--color-red,#82212b); }
+.napoleon .npSeat .npName small { white-space:nowrap; }
+.napoleon .npStatus span { font-size:.94em; }
+.napoleon .npActions .hint { outline-offset:2px; }
+.napoleon .npOwn :is(.picked,.suggest) .face { box-shadow:0 0 0 3px #ffd257; }
+.napoleon .npOwn :is(.picked,.suggest) { outline:none; }
+.napoleon.fourSeats > .npKitty { position:absolute; top:14px; left:83%; width:25%; translate:-50% 0; gap:0; }
+.napoleon.fourSeats > .npKitty .card + .card { margin-left:calc(-.34 * var(--cw)); }
+.napoleon.finished .npStatus { gap:8px; }
+.napoleon.finished .npStatus button { margin-bottom:3px; }
+.felt:has(> #board.napoleon) { position:relative; }
+body:not(.embed) .felt:has(> #board.napoleon) > #last-move { position:absolute; margin:0; top:8px; right:8px; bottom:auto; left:auto; }
+@media (max-height:510px) and (min-width:570px) {
+  body:not(.embed) .desk:has(#board.napoleon) { padding:0; }
+  body:not(.embed) .felt:has(> #board.napoleon) { padding-block:4px; }
+  .napoleon .npOwn { bottom:7px; gap:14px; }
+  .napoleon .npSeat { gap:8px; }
+  .napoleon .npP1 { left:8%; }
+  .napoleon .npP4 { left:92%; }
+  .napoleon .npSeat:is(.npP1,.npP4) { width:15%; top:49%; }
+  .napoleon .npSeat:is(.npP2,.npP3) { width:18%; }
+  .napoleon .npSeat.npP2 { left:24%; }
+  .napoleon .npSeat.npP3 { left:76%; }
+  .napoleon.fourSeats .npSeat.npP2 { flex-direction:row; width:38%; gap:10px; }
+  .napoleon.fourSeats .npSeat.npP2 .npName { width:auto; }
+  .napoleon .npActions { gap:8px 5px; }
+  .napoleon .npActions :is(select,button) { min-height:36px; height:36px; }
+  .napoleon.fourSeats .npActions { flex-wrap:nowrap; gap:10px; width:48%; }
+  .napoleon.fourSeats .npActions label { white-space:nowrap; width:auto; }
+  .napoleon .npPile { top:calc(100% + 6px); }
+  .napoleon .npOwn .npPile { top:0; }
+  .napoleon .npSeat:is(.npP2,.npP3) .npPile { top:5px; }
+}

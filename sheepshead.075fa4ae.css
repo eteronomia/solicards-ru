@@ -1,0 +1,61 @@
+#board.sheepshead {
+  color:var(--color-chalk);
+  font:600 16px/1.2 var(--font-body);
+  direction:ltr;
+}
+#board.sheepshead .tag,
+.sheepshead .shLine,
+.sheepshead .shActions {
+  position:absolute;
+  white-space:nowrap;
+  z-index:610;
+  translate:-50% -50%;
+}
+#board.sheepshead .tag {
+  transform:none;
+  transition:none;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.sheepshead .shActions { display:flex; align-items:center; gap:10px; }
+#board.sheepshead .act {
+  position:static;
+  translate:none;
+  min-width:40px;
+  min-height:40px;
+  padding:6px 12px;
+  font-size:16px;
+}
+.sheepshead .shCount { font-size:14px; }
+#board.sheepshead .card { cursor:default; }
+#board.sheepshead .card[role=button] { cursor:pointer; }
+#board.sheepshead .card.no .face { filter:brightness(.7); }
+#board.sheepshead .shNew .face { background-color:#ffedab; box-shadow:inset 0 0 0 100px #ffe16d55; }
+#board.sheepshead .card:is(.suggest,.sel) i,
+#board.sheepshead .shTook .face { box-shadow:0 0 0 3px #ffd257,0 2px 6px #0005; }
+#board.sheepshead .card.mine:is(.suggest,.sel) .face { transform:translateY(-8px); }
+#board.sheepshead .card.sel { box-shadow:none; }
+#board.sheepshead .act.suggest,.sheepshead .shGoal { outline:3px solid #ffd257; outline-offset:2px; }
+.sheepshead .shGoal {
+  width:var(--cw);
+  height:var(--ch);
+  position:absolute;
+  border-radius:var(--radius);
+  translate:-50% -50%;
+}
+#board.sheepshead .shMoving { transition:transform .28s var(--ease-out); }
+.sheepshead .shWin { color:#ffd257; }
+.sheepshead .shOutcome { font-size:19px; }
+.shReview { text-align:center; }
+.shReview table { width:100%; table-layout:auto; font-size:15px; }
+.shReview :is(th,td) { padding:4px 2px; }
+.shReview td:first-child { max-width:110px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.shReview .shEvidence { margin:16px auto; }
+@media (max-width:760px) {
+  #board.sheepshead { font-size:14px; }
+  .shReview table { font-size:13px; }
+  #board.sheepshead .act { font-size:15px; padding-inline:9px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #board.sheepshead .shMoving { transition:none; }
+}
